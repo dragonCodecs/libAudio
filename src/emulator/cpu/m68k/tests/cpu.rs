@@ -1445,7 +1445,55 @@ fn run_divu()
 	assert_eq!(cpu.read_addr_register(7), 0x00800000);
 }
 
-// XXX: Need to implement a test for EOR execution here (normal and CCR/SR forms)
+#[test]
+fn run_eor()
+{
+	let (mut cpu, mut memory_map) = new_m68k();
+	memory_map.write_address(0x000000, 0xb300u16); // eor.b d1, d0
+	memory_map.write_address(0x000002, 0xb141u16); // eor.w d0, d1
+	memory_map.write_address(0x000004, 0xb380u16); // eor.l d1, d0
+	memory_map.write_address(0x000006, 0xb350u16); // eor.w d1, (a0)
+	memory_map.write_address(0x000008, 0x4e75u16); // rts to end the test
+	memory_map.write_address(0x000100, 0x0ff0u16);
+	// Set the CPU to execute this sequence
+	cpu.execute_from(0x00000000, 0x00800000, true);
+	// Set up a0 with a pointer to the test's value playground
+	cpu.write_addr_register(0, 0x00000100);
+	// Set up d0 and d1 with interesting values for the test
+	cpu.write_data_register(0, 0x45a03c00);
+	cpu.write_data_register(1, 0x00000084);
+	// Set the status register to some improbable value that makes it easy to see if it changes
+	cpu.write_status(0x001f);
+	// Validate starting conditions
+	assert_eq!(cpu.read_program_counter(), 0x00000000);
+	assert_eq!(cpu.read_addr_register(7), 0x007ffffc);
+	// Step the first instruction and validate
+	run_step(&mut cpu, false);
+	assert_eq!(cpu.read_program_counter(), 0x00000002);
+	assert_eq!(cpu.read_data_register(0), 0x45a03c84);
+	assert_eq!(cpu.read_status(), 0x0018);
+	// Step the second instruction and validate
+	run_step(&mut cpu, false);
+	assert_eq!(cpu.read_program_counter(), 0x00000004);
+	assert_eq!(cpu.read_data_register(1), 0x00003c00);
+	assert_eq!(cpu.read_status(), 0x0010);
+	// Set the status register to some other improbable value so we can check X does not change
+	cpu.write_status(0x000f);
+	// Step the third instruction and validate
+	run_step(&mut cpu, false);
+	assert_eq!(cpu.read_program_counter(), 0x00000006);
+	assert_eq!(cpu.read_data_register(0), 0x45a00084);
+	assert_eq!(cpu.read_status(), 0x0000);
+	// Step the fourth instruction and validate
+	run_step(&mut cpu, false);
+	assert_eq!(cpu.read_program_counter(), 0x00000008);
+	assert_eq!(memory_map.read_address::<u16>(0x000100), 0x33f0);
+	assert_eq!(cpu.read_status(), 0x0000);
+	// Step the final instruction to complete the test
+	run_step(&mut cpu, false);
+	assert_eq!(cpu.read_program_counter(), 0xffffffff);
+	assert_eq!(cpu.read_addr_register(7), 0x00800000);
+}
 
 #[test]
 fn run_eori()

@@ -1941,15 +1941,16 @@ impl<'a> Motorola68kInner<'a>
 		let operation_size = insn.unpack_size();
 		// Figure out the effective address operand as much as possible so we know where to go poking
 		let effective_address = self.compute_effective_address(insn.mode, insn.ry, operation_size);
-		// Grab the LHS using the computed address
+		// Grab the LHS using the computed address (XOR is commutative, so it doesn't matter this is "backwards")
 		let lhs = self.read_value_sized::<u32>(insn.mode, insn.ry, effective_address, operation_size);
 		// Grab the data to use for the RHS
 		let rhs = self.read_data_register(insn.rx as usize);
 		// Apply the exclusive or operation
 		let result = lhs ^ rhs;
 
-		// Compute which bit is the sign bit of the result
+		// Compute which bit is the sign bit of the result and build a value mask from it
 		let sign_bit = 1 << ((8 * operation_size) - 1);
+		let mask = sign_bit | (sign_bit - 1);
 		// Recompute all the flags, starting with the negative bit
 		if (result & sign_bit) != 0 {
 			self.status |= M68kStatusBits::Negative;
@@ -1957,7 +1958,7 @@ impl<'a> Motorola68kInner<'a>
 			self.status &= !M68kStatusBits::Negative;
 		}
 		// Then the zero bit
-		if result == 0 {
+		if (result & mask) == 0 {
 			self.status |= M68kStatusBits::Zero;
 		} else {
 			self.status &= !M68kStatusBits::Zero;
