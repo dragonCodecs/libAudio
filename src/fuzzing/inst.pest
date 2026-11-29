@@ -9,8 +9,8 @@ value = { hex_value | ASCII_DIGIT+ }
 register = { (!";" ~ !"*" ~ !"=" ~ ANY)+ }
 register_value_pair = { register ~ "=" ~ value }
 address_value_pair = { "*" ~ address ~ "=" ~ value}
-inputs = { ((register_value_pair | address_value_pair) ~ ", "?)+ }
-outputs = { ((register_value_pair | address_value_pair) ~ ", "?)+ }
+inputs = { ((register_value_pair | address_value_pair) ~ ","?)+ }
+outputs = { ((register_value_pair | address_value_pair) ~ ","?)+ }
 instruction = { address ~ "[" ~ inst ~ "]" ~ "\"" ~ dissassembly ~ "\"" ~ inputs? ~ ("=>" ~ outputs)? ~ ";" }
 comment = @{ "//" ~ (!NEWLINE ~ ANY)+ }
 
