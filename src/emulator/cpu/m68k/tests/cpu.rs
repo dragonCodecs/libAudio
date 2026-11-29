@@ -4,6 +4,7 @@
 use super::{Motorola68k, StepResult};
 use crate::emulator::MemoryMap;
 use crate::emulator::ram::Ram;
+use crate::fuzzing::parse_inst_stream;
 
 const STE_RAM_SIZE: usize = 8 * 1024 * 1024;
 
@@ -3045,4 +3046,31 @@ fn run_tst()
 	run_step(&mut cpu, false);
 	assert_eq!(cpu.read_program_counter(), 0xffffffff);
 	assert_eq!(cpu.read_addr_register(7), 0x00800000);
+}
+
+#[test]
+fn run_fuzzer() {
+    let content = include_bytes!("fuzzer_tests.ins");
+    let fuzzer_tests = parse_inst_stream(&String::from_utf8_lossy(content));
+
+    let (mut cpu, mut memory_map) = new_m68k();
+    cpu.execute_from(0x00000000, 0x00800000, true);
+    for fuzzer in fuzzer_tests {
+        memory_map.write_address(fuzzer.address.into(), fuzzer.instruction);
+        for input in fuzzer.inputs {
+            match &input.register[0..1] {
+                "D" => cpu.write_data_register(usize::from_str_radix(&input.register[1..], 10).unwrap(), input.value.into()),
+                "A" => cpu.write_addr_register(usize::from_str_radix(&input.register[1..], 10).unwrap(), input.value.into()),
+                _ => unreachable!(),
+            };
+        }
+        run_step(&mut cpu, false);
+        for output in fuzzer.outputs {
+            match &output.register[0..1] {
+                "D" => assert_eq!(cpu.read_data_register(usize::from_str_radix(&output.register[1..], 10).unwrap()), output.value.into()),
+                "A" => assert_eq!(cpu.read_addr_register(usize::from_str_radix(&output.register[1..], 10).unwrap()), output.value.into()),
+                _ => unreachable!(),
+            };
+        }
+    }
 }
