@@ -410,7 +410,46 @@ fn run_addq()
 	assert_eq!(cpu.read_addr_register(7), 0x00800000);
 }
 
-// XXX: Build a test for the `ADDX` instruction
+#[test]
+fn run_addx()
+{
+	let (mut cpu, mut memory_map) = new_m68k();
+	memory_map.write_address(0x000000, 0xd101u16); // addx.b d1, d0
+	memory_map.write_address(0x000002, 0xd380u16); // addx.l d0, d1
+	memory_map.write_address(0x000004, 0xd141u16); // addx.w d1, d0
+	memory_map.write_address(0x000006, 0x4e75u16); // rts to end the test
+	// Set the CPU to execute this sequence
+	cpu.execute_from(0x00000000, 0x00800000, true);
+	// Set up d0 and d1 with some interesting values
+	cpu.write_data_register(0, 0x12345678);
+	cpu.write_data_register(1, 0x80866502);
+	// Set up the status register with Z set and X configured to add to the value computed
+	cpu.write_status(0x001f);
+	// Validate starting conditions
+	assert_eq!(cpu.read_program_counter(), 0x00000000);
+	assert_eq!(cpu.read_addr_register(7), 0x007ffffc);
+	// Step the first instruction and validate
+	run_step(&mut cpu, false);
+	assert_eq!(cpu.read_program_counter(), 0x00000002);
+	assert_eq!(cpu.read_data_register(0), 0x1234567b);
+	assert_eq!(cpu.read_status(), 0x0000);
+	// Step the second instruction and validate
+	run_step(&mut cpu, false);
+	assert_eq!(cpu.read_program_counter(), 0x00000004);
+	assert_eq!(cpu.read_data_register(1), 0x92babb7d);
+	assert_eq!(cpu.read_status(), 0x0008);
+	// Set up the status register again so extend plays a role
+	cpu.write_status(0x001f);
+	// Step the third instruction and validate
+	run_step(&mut cpu, false);
+	assert_eq!(cpu.read_program_counter(), 0x00000006);
+	assert_eq!(cpu.read_data_register(0), 0x123411f9);
+	assert_eq!(cpu.read_status(), 0x0011);
+	// Step the final instruction to complete the test
+	run_step(&mut cpu, false);
+	assert_eq!(cpu.read_program_counter(), 0xffffffff);
+	assert_eq!(cpu.read_addr_register(7), 0x00800000);
+}
 
 #[test]
 fn run_and()
