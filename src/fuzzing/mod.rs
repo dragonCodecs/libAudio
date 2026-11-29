@@ -1,5 +1,6 @@
 use std::fmt::Debug;
 
+use num_traits::Num;
 use pest::Parser;
 use pest_derive::Parser;
 
@@ -35,7 +36,9 @@ pub(crate) struct FuzzerInstruction
 
 pub(crate) fn parse_inst_stream(stream: &str) -> Vec<FuzzerInstruction>
 {
-	fn parse_number_value(value: &str) -> u16
+	fn parse_number_value<T: Num>(value: &str) -> T
+	where
+		<T as Num>::FromStrRadixErr: Debug,
 	{
 		let mut radix: u32 = 10;
 		let mut value = value.trim().to_string();
@@ -44,7 +47,7 @@ pub(crate) fn parse_inst_stream(stream: &str) -> Vec<FuzzerInstruction>
 			value = value[2..].replace(" ", "");
 			radix = 16;
 		}
-		u16::from_str_radix(&value, radix).expect(&value)
+		T::from_str_radix(&value, radix).expect(&value)
 	}
 
 	let parsed_file = InstParser::parse(Rule::file, stream)
