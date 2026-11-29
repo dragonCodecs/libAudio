@@ -445,7 +445,7 @@ else
 		'libAudioCxx',
 		libAudioSrcs + extraSrcs,
 		dependencies: requiredDependencies + extraDeps,
-		cpp_args: ['-DlibAUDIO_STATIC'],
+		cpp_args: ['-DlibAUDIO_STATIC'] + extraArgs,
 		include_directories: includes,
 		gnu_symbol_visibility: 'inlineshidden',
 		name_prefix: '',
