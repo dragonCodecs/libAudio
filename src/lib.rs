@@ -9,6 +9,8 @@ pub(crate) mod console;
 pub(crate) mod emulator;
 pub mod formats;
 pub(crate) mod sndh;
+#[cfg(test)]
+mod fuzzing;
 
 #[derive(Default)]
 pub struct FileInfo

@@ -1,0 +1,120 @@
+use std::fmt::Debug;
+
+use pest::Parser;
+use pest_derive::Parser;
+
+/// This is being parsed expecting this layout:
+/// ┏━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━━┓
+/// ┃ Address ┃ Instruction ┃ Disassembly ┃ Inputs?   ┃ Outputs?   ┃
+/// ┣━━━━━━━━━╋━━━━━━━━━━━━━╋━━━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━━┫
+/// ┃ 0x10000 ┃ [d2 01]     ┃ "Add D1,D1" ┃ D1 = 100  ┃ D1 = 0xC8  ┃
+/// ┗━━━━━━━━━┻━━━━━━━━━━━━━┻━━━━━━━━━━━━━┻━━━━━━━━━━━┻━━━━━━━━━━━━┛
+/// Entries marked ? are optional
+/// Any number field can be either a hexidecimal or decimal value.
+/// Hexidecimal values must be prefixed by 0x
+#[derive(Parser)]
+#[grammar = "fuzzing/inst.pest"]
+pub(crate) struct InstParser;
+
+#[derive(Debug)]
+pub(crate) struct FuzzerRegisterValue
+{
+	pub(crate) register: String,
+	pub(crate) value: u16,
+}
+
+#[derive(Default, Debug)]
+pub(crate) struct FuzzerInstruction
+{
+	pub(crate) address: u32,
+	pub(crate) instruction: u16,
+	pub(crate) disassembly: String,
+	pub(crate) inputs: Vec<FuzzerRegisterValue>,
+	pub(crate) outputs: Vec<FuzzerRegisterValue>,
+}
+
+pub(crate) fn parse_inst_stream(stream: &str) -> Vec<FuzzerInstruction>
+{
+	fn parse_number_value(value: &str) -> u16
+	{
+		let mut radix: u32 = 10;
+		let mut value = value.trim().to_string();
+		if value.starts_with("0x") {
+			// hexadecimal
+			value = value[2..].replace(" ", "");
+			radix = 16;
+		}
+		u16::from_str_radix(&value, radix).expect(&value)
+	}
+
+	let parsed_file = InstParser::parse(Rule::file, stream)
+		.expect("unsuccessful parse") // unwrap the parse result
+		.next()
+		.unwrap(); // get and unwrap the `file` rule; never fails
+
+	let mut instructions = Vec::new();
+	for inst in parsed_file.into_inner() {
+		// The structure goes file > instruction > ...
+		match inst.as_rule() {
+			Rule::instruction => {
+				let mut instruction = FuzzerInstruction::default();
+				let mut parsed_inputs = Vec::new();
+				let mut parsed_outputs = Vec::new();
+				for inst_part in inst.into_inner() {
+					match inst_part.as_rule() {
+						Rule::address => {
+							let value = inst_part.as_str().trim();
+							instruction.address = parse_number_value(value);
+						},
+						Rule::inst => {
+							instruction.instruction =
+								u16::from_str_radix(&inst_part.as_str().replace(" ", ""), 16).unwrap()
+						},
+						Rule::dissassembly => instruction.disassembly = inst_part.as_str().to_string(),
+						Rule::inputs => {
+							for inputs in inst_part.into_inner() {
+								match inputs.as_rule() {
+									Rule::register_value_pair => {
+										let mut inner_inputs = inputs.into_inner();
+										let register = inner_inputs.next().unwrap().as_str().to_string();
+										let register_value = parse_number_value(inner_inputs.next().unwrap().as_str());
+										let register_pair = FuzzerRegisterValue {
+											register,
+											value: register_value,
+										};
+										parsed_inputs.push(register_pair);
+									},
+									_ => unreachable!(),
+								}
+							}
+						},
+						Rule::outputs => {
+							for outputs in inst_part.into_inner() {
+								match outputs.as_rule() {
+									Rule::register_value_pair => {
+										let mut inner_outputs = outputs.into_inner();
+										let register = inner_outputs.next().unwrap().as_str().to_string();
+										let register_value = parse_number_value(inner_outputs.next().unwrap().as_str());
+										let register_pair = FuzzerRegisterValue {
+											register,
+											value: register_value,
+										};
+										parsed_outputs.push(register_pair);
+									},
+									_ => unreachable!(),
+								}
+							}
+						},
+						_ => unreachable!(),
+					}
+				}
+				instruction.inputs = parsed_inputs;
+				instruction.outputs = parsed_outputs;
+				instructions.push(instruction);
+			},
+			Rule::EOI => {},
+			_ => unreachable!(),
+		}
+	}
+	instructions
+}
