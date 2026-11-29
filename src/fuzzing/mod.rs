@@ -149,7 +149,7 @@ pub(crate) fn parse_inst_stream(stream: &str) -> Vec<FuzzerInstruction>
 				instruction.outputs = parsed_outputs;
 				instructions.push(instruction);
 			},
-			Rule::EOI => {},
+			Rule::comment | Rule::EOI => {},
 			_ => unreachable!(),
 		}
 	}
