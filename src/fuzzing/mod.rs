@@ -24,14 +24,28 @@ pub(crate) struct FuzzerRegisterValue
 	pub(crate) value: u16,
 }
 
+#[derive(Debug)]
+pub(crate) struct FuzzerAddressValue
+{
+	pub(crate) address: u32,
+	pub(crate) value: u16,
+}
+
+#[derive(Debug)]
+pub(crate) enum FuzzerValue
+{
+	Register(FuzzerRegisterValue),
+	Address(FuzzerAddressValue),
+}
+
 #[derive(Default, Debug)]
 pub(crate) struct FuzzerInstruction
 {
 	pub(crate) address: u32,
 	pub(crate) instruction: u16,
 	pub(crate) disassembly: String,
-	pub(crate) inputs: Vec<FuzzerRegisterValue>,
-	pub(crate) outputs: Vec<FuzzerRegisterValue>,
+	pub(crate) inputs: Vec<FuzzerValue>,
+	pub(crate) outputs: Vec<FuzzerValue>,
 }
 
 pub(crate) fn parse_inst_stream(stream: &str) -> Vec<FuzzerInstruction>
@@ -85,7 +99,17 @@ pub(crate) fn parse_inst_stream(stream: &str) -> Vec<FuzzerInstruction>
 											register,
 											value: register_value,
 										};
-										parsed_inputs.push(register_pair);
+										parsed_inputs.push(FuzzerValue::Register(register_pair));
+									},
+									Rule::address_value_pair => {
+										let mut inner_inputs = inputs.into_inner();
+										let address = parse_number_value(inner_inputs.next().unwrap().as_str());
+										let address_value = parse_number_value(inner_inputs.next().unwrap().as_str());
+										let address_pair = FuzzerAddressValue {
+											address,
+											value: address_value,
+										};
+										parsed_inputs.push(FuzzerValue::Address(address_pair));
 									},
 									_ => unreachable!(),
 								}
@@ -102,7 +126,17 @@ pub(crate) fn parse_inst_stream(stream: &str) -> Vec<FuzzerInstruction>
 											register,
 											value: register_value,
 										};
-										parsed_outputs.push(register_pair);
+										parsed_outputs.push(FuzzerValue::Register(register_pair));
+									},
+									Rule::address_value_pair => {
+										let mut inner_outputs = outputs.into_inner();
+										let address = parse_number_value(inner_outputs.next().unwrap().as_str());
+										let address_value = parse_number_value(inner_outputs.next().unwrap().as_str());
+										let address_pair = FuzzerAddressValue {
+											address,
+											value: address_value,
+										};
+										parsed_outputs.push(FuzzerValue::Address(address_pair));
 									},
 									_ => unreachable!(),
 								}
