@@ -1060,10 +1060,23 @@ impl<'a> Motorola68kInner<'a>
 		}
 	}
 
-	fn recompute_status_flags(&mut self, lhs: u32, rhs: u32, result: u64, operation_size: usize, inhibit_extend: bool)
+	fn recompute_status_flags(
+		&mut self,
+		lhs: u32,
+		rhs: u32,
+		result: u64,
+		operation_size: usize,
+		inhibit_extend: bool,
+		signed: bool,
+	)
 	{
-		// Compute which bit is the sign bit of the result
+		// Compute which bit is the sign bit of the result, and which is the carry
 		let sign_bit = 1 << ((8 * operation_size) - 1);
+		let carry_bit = if signed {
+			1 << 32
+		} else {
+			1 << (8 * operation_size)
+		};
 
 		// Recompute all the flags, starting with the negative bit
 		if ((result as u32) & sign_bit) != 0 {
@@ -1095,14 +1108,14 @@ impl<'a> Motorola68kInner<'a>
 		// Check if we should not be modifying the extend bit
 		if inhibit_extend {
 			// And finally check and see if the calculation would generate a carry
-			if (result & (1 << 32)) != 0 {
+			if (result & carry_bit) != 0 {
 				self.status |= M68kStatusBits::Carry;
 			} else {
 				self.status &= !M68kStatusBits::Carry;
 			}
 		} else {
 			// And finally check and see if the calculation would generate a carry
-			if (result & (1 << 32)) != 0 {
+			if (result & carry_bit) != 0 {
 				self.status |= M68kStatusBits::Extend | M68kStatusBits::Carry;
 			} else {
 				self.status &= !(M68kStatusBits::Extend | M68kStatusBits::Carry);
@@ -1214,7 +1227,7 @@ impl<'a> Motorola68kInner<'a>
 		let result = (lhs as u64) + (rhs as u64);
 
 		// Recompute all the flags
-		self.recompute_status_flags(lhs, rhs, result, operation_size, false);
+		self.recompute_status_flags(lhs, rhs, result, operation_size, false, true);
 
 		// Store the result back
 		if insn.op_mode == 0 {
@@ -1251,7 +1264,7 @@ impl<'a> Motorola68kInner<'a>
 		let result = (lhs as u64) + (rhs as u64);
 
 		// Recompute all the flags
-		self.recompute_status_flags(lhs, rhs, result, operation_size, false);
+		self.recompute_status_flags(lhs, rhs, result, operation_size, false, true);
 
 		// Store the result back and return that this instruction succeeded and was valid
 		self.write_value_sized(insn.mode, insn.ry, effective_address, operation_size, result as u32);
@@ -1277,7 +1290,7 @@ impl<'a> Motorola68kInner<'a>
 
 		// Recompute all the flags if not poking an address register
 		if insn.mode != 1 {
-			self.recompute_status_flags(lhs, rhs, result, operation_size, false);
+			self.recompute_status_flags(lhs, rhs, result, operation_size, false, true);
 		}
 
 		// Store the result back
@@ -1311,7 +1324,7 @@ impl<'a> Motorola68kInner<'a>
 
 		let zero_set = self.status.contains(M68kStatusBits::Zero);
 		// Recompute all the flags bits and store the result back
-		self.recompute_status_flags(lhs, rhs, result, operation_size, false);
+		self.recompute_status_flags(lhs, rhs, result, operation_size, false, false);
 		self.write_value_sized(mode, insn.rx, rhs_effective_address, operation_size, result as u32);
 		// If the result is zero, restore the zero bit as this instruction should not change that bit
 		if self.status.includes(M68kStatusBits::Zero) && !zero_set {
@@ -1754,7 +1767,7 @@ impl<'a> Motorola68kInner<'a>
 		let result = (lhs as u64).wrapping_sub(rhs as u64);
 
 		// Recompute all the flags
-		self.recompute_status_flags(lhs, (!rhs).wrapping_add(1), result, operation_size, true);
+		self.recompute_status_flags(lhs, (!rhs).wrapping_add(1), result, operation_size, true, true);
 
 		// Say that this instruction succeeded and was valid
 		StepResult::Valid
@@ -1771,7 +1784,7 @@ impl<'a> Motorola68kInner<'a>
 		let result = (lhs as u64).wrapping_sub(rhs as u64);
 
 		// Recompute all the flags
-		self.recompute_status_flags(lhs, (!rhs).wrapping_add(1), result, insn.operation_size as usize, true);
+		self.recompute_status_flags(lhs, (!rhs).wrapping_add(1), result, insn.operation_size as usize, true, true);
 
 		// Say that this instruction succeeded and was valid
 		StepResult::Valid
@@ -1790,7 +1803,7 @@ impl<'a> Motorola68kInner<'a>
 		let result = (lhs as u64).wrapping_sub(rhs as u64);
 
 		// Recompute all the flags
-		self.recompute_status_flags(lhs, (!rhs).wrapping_add(1), result, operation_size, true);
+		self.recompute_status_flags(lhs, (!rhs).wrapping_add(1), result, operation_size, true, true);
 
 		// Say that this instruction succeeded and was valid
 		StepResult::Valid
@@ -2822,7 +2835,7 @@ impl<'a> Motorola68kInner<'a>
 		let result = (lhs as u64).wrapping_sub(rhs as u64);
 
 		// Recompute all the flags
-		self.recompute_status_flags(lhs, (!rhs).wrapping_add(1), result, operation_size, false);
+		self.recompute_status_flags(lhs, (!rhs).wrapping_add(1), result, operation_size, false, true);
 
 		// Store the result back
 		if ea_as_source {
@@ -2859,7 +2872,7 @@ impl<'a> Motorola68kInner<'a>
 		let result = (lhs as u64).wrapping_sub(rhs as u64);
 
 		// Recompute all the flags
-		self.recompute_status_flags(lhs, (!rhs).wrapping_add(1), result, operation_size, false);
+		self.recompute_status_flags(lhs, (!rhs).wrapping_add(1), result, operation_size, false, true);
 
 		// Store the result back and say that this instruction succeeded and was valid
 		self.write_value_sized(insn.mode, insn.ry, effective_address, operation_size, result as u32);
@@ -2885,7 +2898,7 @@ impl<'a> Motorola68kInner<'a>
 
 		// Recompute all the flags if not poking an address register
 		if insn.mode != 1 {
-			self.recompute_status_flags(lhs, (!rhs).wrapping_add(1), result, operation_size, false);
+			self.recompute_status_flags(lhs, (!rhs).wrapping_add(1), result, operation_size, false, true);
 		}
 
 		// Store the result back
