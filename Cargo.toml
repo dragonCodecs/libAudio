@@ -16,3 +16,7 @@ crate-type = ["staticlib", "rlib"]
 bitmask-enum = "2.2.5"
 num-traits = "0.2.19"
 rand = "0.10.3"
+
+[dev-dependencies]
+pest = "2.9.7"
+pest_derive = "2.9.7"
