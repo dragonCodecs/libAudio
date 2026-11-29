@@ -6,10 +6,11 @@ address = { hex_value | ASCII_DIGIT+ }
 inst = @{ (ASCII_HEX_DIGIT{2} ~ " "?)* }
 dissassembly = { (!"\"" ~ ANY)* }
 value = { hex_value | ASCII_DIGIT+ }
-register = { (!";" ~ !"=" ~ ANY)+ }
+register = { (!";" ~ !"*" ~ !"=" ~ ANY)+ }
 register_value_pair = { register ~ "=" ~ value }
-inputs = { (register_value_pair ~ ", "?)+ }
-outputs = { (register_value_pair ~ ", "?)+ }
+address_value_pair = { "*" ~ address ~ "=" ~ value}
+inputs = { ((register_value_pair | address_value_pair) ~ ", "?)+ }
+outputs = { ((register_value_pair | address_value_pair) ~ ", "?)+ }
 instruction = { address ~ "[" ~ inst ~ "]" ~ "\"" ~ dissassembly ~ "\"" ~ inputs? ~ ("=>" ~ outputs)? ~ ";" }
 comment = _{ "//" ~ (!NEWLINE ~ ANY)+ }
 
