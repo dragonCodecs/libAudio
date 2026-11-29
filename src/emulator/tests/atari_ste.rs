@@ -84,6 +84,8 @@ fn copy_to_ram()
 	let (sndh_name, mut sndh_file) = sndh_file("copy_to_ram");
 	// Start by trying to read all of the SNDH data into RAM, having made sure it's valid
 	let mut decruncher = SndhDecruncher::new(&mut sndh_file).expect("Valid SNDH file results in valid decrunched data");
+	drop(sndh_file);
+	assert!(fs::remove_file(&sndh_name).is_ok());
 	assert!(emulator.copy_to_ram(&mut decruncher).is_ok());
 	// Having done this, put the SNDH source data back to the start
 	decruncher.seek_start();
@@ -98,6 +100,51 @@ fn copy_to_ram()
 		// Read the matching byte back out from memory and check it
 		assert_eq!(mmio.read_address::<u8>(0x010000 + offset as u32), expected_byte);
 	}
+}
+
+#[test]
+fn init_and_exit()
+{
+	// Set the emulator up with the contents of our test SNDH file
+	let mut emulator = AtariSTe::new();
+	let mmio = emulator.memory_map();
+	let (sndh_name, mut sndh_file) = sndh_file("init_and_exit");
+	let mut decruncher = SndhDecruncher::new(&mut sndh_file).expect("Valid SNDH file results in valid decrunched data");
 	drop(sndh_file);
 	assert!(fs::remove_file(&sndh_name).is_ok());
+	assert!(emulator.copy_to_ram(&mut decruncher).is_ok());
+	drop(decruncher);
+	// Try to initialised the first subtune
+	assert!(emulator.init(1));
+	// Now check that the area the program uses for PSG register backups is properly populated
+	assert_eq!(mmio.read_address::<u8>(0x01007c), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x01007d), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x01007e), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x01007f), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x010080), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x010081), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x010082), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x010083), 0x3f);
+	assert_eq!(mmio.read_address::<u8>(0x010084), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x010085), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x010086), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x010087), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x010088), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x010089), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x01008a), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x01008b), 0x00);
+	// And check that the area the program uses for DMA register backups is properly populated
+	assert_eq!(mmio.read_address::<u8>(0x01008c), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x01008d), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x01008e), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x01008f), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x010090), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x010091), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x010092), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x010093), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x010094), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x010095), 0x00);
+	assert_eq!(mmio.read_address::<u8>(0x010096), 0x83);
+	// And try and deinitialise the tune
+	assert!(emulator.exit());
 }
