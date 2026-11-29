@@ -34,6 +34,7 @@ struct Decruncher<'a>
 #[derive(Clone, Copy)]
 struct Downcounter(usize);
 
+#[derive(Debug)]
 pub enum Error
 {
 	Io(io::Error),
