@@ -1305,17 +1305,18 @@ impl<'a> Motorola68kInner<'a>
 		// Now do the same for the RHS using the value held using the destination register
 		let rhs = self.read_value_sized::<u32>(mode, insn.rx, rhs_effective_address, operation_size);
 		// Do the addition with the extend bit too
-		let result = (lhs as u64).wrapping_add(rhs as u64).wrapping_add(
-			if self.status.includes(M68kStatusBits::Extend) {
-				1
-			} else {
-				0
-			},
-		);
+		let result = (lhs as u64)
+			.wrapping_add(rhs as u64)
+			.wrapping_add(self.status.includes(M68kStatusBits::Extend) as u64);
 
+		let zero_set = self.status.contains(M68kStatusBits::Zero);
 		// Recompute all the flags bits and store the result back
 		self.recompute_status_flags(lhs, rhs, result, operation_size, false);
 		self.write_value_sized(mode, insn.rx, rhs_effective_address, operation_size, result as u32);
+		// If the result is zero, restore the zero bit as this instruction should not change that bit
+		if self.status.includes(M68kStatusBits::Zero) && !zero_set {
+			self.status &= M68kStatusBits::Zero;
+		}
 
 		// Say that this instruction succeeded and was valid
 		StepResult::Valid
