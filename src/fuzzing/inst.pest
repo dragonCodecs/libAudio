@@ -11,5 +11,6 @@ register_value_pair = { register ~ "=" ~ value }
 inputs = { (register_value_pair ~ ", "?)+ }
 outputs = { (register_value_pair ~ ", "?)+ }
 instruction = { address ~ "[" ~ inst ~ "]" ~ "\"" ~ dissassembly ~ "\"" ~ inputs? ~ ("=>" ~ outputs)? ~ ";" }
+comment = _{ "//" ~ (!NEWLINE ~ ANY)+ }
 
-file = { SOI ~ (instruction | NEWLINE)* ~ EOI }
+file = { SOI ~ (comment | instruction | NEWLINE)* ~ EOI }
