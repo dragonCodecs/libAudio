@@ -5,6 +5,7 @@ use super::{Motorola68k, StepResult};
 use crate::emulator::MemoryMap;
 use crate::emulator::ram::Ram;
 use crate::fuzzing::{FuzzerValue, parse_inst_stream};
+use crate::emulator::cpu::m68k::instruction::DecodedOperation;
 
 const STE_RAM_SIZE: usize = 8 * 1024 * 1024;
 
@@ -3057,6 +3058,8 @@ fn run_fuzzer() {
     cpu.execute_from(0x00000000, 0x00800000, true);
     for fuzzer in fuzzer_tests {
         memory_map.write_address(fuzzer.address.into(), fuzzer.instruction);
+        let decoded_instruction: DecodedOperation = fuzzer.instruction.into();
+        assert_eq!(format!("{}", decoded_instruction), fuzzer.disassembly);
         for input in fuzzer.inputs {
             match input {
                 FuzzerValue::Register(register_value) => {
