@@ -2618,6 +2618,44 @@ impl Display for DecodedOperation
 					write!(fmt, "d{}, d{}", self.rx, self.ry)?;
 				}
 			},
+			Instruction::Move => display_move(fmt, self)?,
+			Instruction::Movea => {
+				write!(fmt, "movea.{} ", operand_size(self.operation_size as usize))?;
+				display_ea(fmt, self.mode, self.ry)?;
+				write!(fmt, ", ")?;
+				display_ea(fmt, 1, self.rx)?;
+			},
+			Instruction::Movem => {
+				write!(fmt, "movem.{} ", operand_size(self.operation_size as usize))?;
+				if self.op_mode != 0 {
+					display_ea(fmt, self.mode, self.ry)?;
+					write!(fmt, ", regs")?;
+				} else {
+					write!(fmt, "regs, ")?;
+					display_ea(fmt, self.mode, self.ry)?;
+				}
+			},
+			Instruction::Movep => {
+				write!(fmt, "movep.{} ", operand_size(self.operation_size as usize))?;
+				if self.op_mode != 0 {
+					write!(fmt, "d{}, ", self.rx)?;
+					display_ea(fmt, 5, self.ry)?;
+				} else {
+					display_ea(fmt, 5, self.ry)?;
+					write!(fmt, ", d{}", self.rx)?;
+				}
+			},
+			Instruction::Moveq => write!(fmt, "moveq #{}, d{}", self.ry, self.rx)?,
+			Instruction::Muls => {
+				write!(fmt, "muls.w ")?;
+				display_ea(fmt, self.mode, self.ry)?;
+				write!(fmt, ", d{}", self.rx)?;
+			},
+			Instruction::Mulu => {
+				write!(fmt, "mulu.w ")?;
+				display_ea(fmt, self.mode, self.ry)?;
+				write!(fmt, ", d{}", self.rx)?;
+			},
 			_ => write!(fmt, "XXX: fixme {:?}", self.operation)?,
 		}
 		Ok(())
@@ -2744,5 +2782,56 @@ fn decode_mem_not_reg(flags: OperationFlags) -> u8
 		4
 	} else {
 		0
+	}
+}
+
+fn display_move_special_ccr(fmt: &mut fmt::Formatter<'_>, insn: &DecodedOperation) -> fmt::Result
+{
+	if insn.rx == 8 {
+		write!(fmt, "move ccr, ")?;
+		display_ea(fmt, insn.mode, insn.ry)
+	} else {
+		write!(fmt, "move ")?;
+		display_ea(fmt, insn.mode, insn.rx)?;
+		write!(fmt, ", ccr")
+	}
+}
+
+fn display_move_special_sr(fmt: &mut fmt::Formatter<'_>, insn: &DecodedOperation) -> fmt::Result
+{
+	if insn.rx == 9 {
+		write!(fmt, "move sr, ")?;
+		display_ea(fmt, insn.mode, insn.ry)
+	} else {
+		write!(fmt, "move ")?;
+		display_ea(fmt, insn.mode, insn.rx)?;
+		write!(fmt, ", sr")
+	}
+}
+
+fn display_move_special_usp(fmt: &mut fmt::Formatter<'_>, insn: &DecodedOperation) -> fmt::Result
+{
+	if insn.rx == 10 {
+		write!(fmt, "move usp, ")?;
+		display_ea(fmt, insn.mode, insn.ry)
+	} else {
+		write!(fmt, "move ")?;
+		display_ea(fmt, insn.mode, insn.rx)?;
+		write!(fmt, ", usp")
+	}
+}
+
+fn display_move(fmt: &mut fmt::Formatter<'_>, insn: &DecodedOperation) -> fmt::Result
+{
+	match u8::max(insn.rx, insn.ry) {
+		8 => display_move_special_ccr(fmt, insn),
+		9 => display_move_special_sr(fmt, insn),
+		10 => display_move_special_usp(fmt, insn),
+		_ => {
+			write!(fmt, "move.{} ", operand_size(insn.operation_size as usize))?;
+			display_ea(fmt, insn.mode & 0x07, insn.ry)?;
+			write!(fmt, ", ")?;
+			display_ea(fmt, (insn.mode & 0x38) >> 3, insn.rx)
+		},
 	}
 }
