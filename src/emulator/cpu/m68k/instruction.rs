@@ -2677,6 +2677,40 @@ impl Display for DecodedOperation
 			},
 			Instruction::Rte => write!(fmt, "rte")?,
 			Instruction::Rts => write!(fmt, "rts")?,
+			Instruction::Scc => {
+				write!(fmt, "s{} ", condition(self.op_mode))?;
+				display_ea(fmt, self.mode, self.ry)?;
+			},
+			Instruction::Sub => {
+				write!(fmt, "sub.{} ", operand_size(self.unpack_size()))?;
+				if self.op_mode != 0 {
+					write!(fmt, "d{}, ", self.rx)?;
+					display_ea(fmt, self.mode, self.ry)?;
+				} else {
+					display_ea(fmt, self.mode, self.ry)?;
+					write!(fmt, ", d{}", self.rx)?;
+				}
+			},
+			Instruction::Suba => {
+				write!(fmt, "suba.{} ", operand_size(self.operation_size as usize))?;
+				display_ea(fmt, self.mode, self.ry)?;
+				write!(fmt, ", ")?;
+				display_ea(fmt, 1, self.rx)?;
+			},
+			Instruction::Subi => {
+				write!(fmt, "subi.{} #<val>, ", operand_size(self.unpack_size()))?;
+				display_ea(fmt, self.mode, self.ry)?;
+			},
+			Instruction::Subq => {
+				write!(fmt, "subq.{} #{}, ", operand_size(self.unpack_size()), unpack_quick(self.rx))?;
+				display_ea(fmt, self.mode, self.ry)?;
+			},
+			Instruction::Swap => write!(fmt, "swap d{}", self.rx)?,
+			Instruction::Trap => write!(fmt, "trap #{}", self.rx)?,
+			Instruction::Tst => {
+				write!(fmt, "tst.{} ", operand_size(self.unpack_size()))?;
+				display_ea(fmt, self.mode, self.ry)?;
+			},
 			_ => write!(fmt, "XXX: fixme {:?}", self.operation)?,
 		}
 		Ok(())
