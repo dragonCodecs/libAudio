@@ -2598,6 +2598,11 @@ impl Display for DecodedOperation
 				write!(fmt, ", ")?;
 				display_ea(fmt, 1, self.rx)?;
 			},
+			Instruction::Link => {
+				write!(fmt, "link.{} ", operand_size(self.trailing_bytes as usize))?;
+				display_ea(fmt, 1, self.rx)?;
+				write!(fmt, ", #<disp{}>", self.trailing_bytes * 8)?;
+			},
 			Instruction::Lsl => {
 				write!(fmt, "lsl.{} ", operand_size(self.unpack_size()))?;
 				if self.flags.contains(OperationFlags::ImmediateNotRegister) {
@@ -2710,6 +2715,10 @@ impl Display for DecodedOperation
 			Instruction::Tst => {
 				write!(fmt, "tst.{} ", operand_size(self.unpack_size()))?;
 				display_ea(fmt, self.mode, self.ry)?;
+			},
+			Instruction::Unlk => {
+				write!(fmt, "unlk ")?;
+				display_ea(fmt, 1, self.rx)?;
 			},
 			_ => write!(fmt, "XXX: fixme {:?}", self.operation)?,
 		}

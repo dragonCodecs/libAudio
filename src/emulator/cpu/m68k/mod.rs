@@ -485,6 +485,7 @@ impl<'a> Motorola68kInner<'a>
 			Instruction::Jmp => return self.dispatch_jmp(insn),
 			Instruction::Jsr => return self.dispatch_jsr(insn),
 			Instruction::Lea => return self.dispatch_lea(insn),
+			Instruction::Link => return self.dispatch_link(insn),
 			Instruction::Lsl => return self.dispatch_lsl(insn),
 			Instruction::Lsr => return self.dispatch_lsr(insn),
 			Instruction::Move => return self.dispatch_move(insn),
@@ -509,6 +510,7 @@ impl<'a> Motorola68kInner<'a>
 			Instruction::Swap => return self.dispatch_swap(insn),
 			Instruction::Trap => return self.dispatch_trap(insn),
 			Instruction::Tst => return self.dispatch_tst(insn),
+			Instruction::Unlk => return self.dispatch_unlk(insn),
 			_ => {},
 		}
 
@@ -2150,6 +2152,24 @@ impl<'a> Motorola68kInner<'a>
 		StepResult::Valid
 	}
 
+	fn dispatch_link(&mut self, insn: &DecodedOperation) -> StepResult
+	{
+		// Extract the displacement for this instruction and
+		// set the program counter for just after the instruction
+		let displacement = self.read_immediate_displacement(insn);
+		self.program_counter += insn.trailing_bytes as u32;
+		// Grab and adjust the stack pointer to stuff into the address register
+		let stack_pointer = self.active_stack_pointer() - 4;
+		// Write the address register to the new stack location
+		self.peripherals
+			.write_address(stack_pointer, *self.addr_register(insn.rx as usize));
+		// Now stuff the stack pointer value into the register
+		*self.addr_register_mut(insn.rx as usize) = stack_pointer;
+		// And finally write the stack pointer back having applied the displacement
+		*self.active_stack_pointer_mut() = stack_pointer.wrapping_add_signed(displacement);
+		StepResult::Valid
+	}
+
 	fn dispatch_lsl(&mut self, insn: &DecodedOperation) -> StepResult
 	{
 		// LSL has 3 forms, check if this is the effective addressed form
@@ -3006,6 +3026,18 @@ impl<'a> Motorola68kInner<'a>
 			self.status &= !M68kStatusBits::Negative;
 		}
 
+		// Say that this instruction succeeded and was valid
+		StepResult::Valid
+	}
+
+	fn dispatch_unlk(&mut self, insn: &DecodedOperation) -> StepResult
+	{
+		// Extract the restored stack pointer from the instruction address register
+		let stack_pointer = *self.addr_register(insn.rx as usize);
+		// Restore the address register from that stack location
+		*self.addr_register_mut(insn.rx as usize) = self.peripherals.read_address(stack_pointer);
+		// De-adjust the stack pointer and restore it
+		*self.active_stack_pointer_mut() = stack_pointer + 4;
 		// Say that this instruction succeeded and was valid
 		StepResult::Valid
 	}
