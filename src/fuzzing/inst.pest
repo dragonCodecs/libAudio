@@ -13,6 +13,6 @@ address_value_pair = { "*" ~ address ~ ("." ~ field_size)? ~ "=" ~ value}
 inputs = { ((register_value_pair | address_value_pair) ~ ","?)+ }
 outputs = { ((register_value_pair | address_value_pair) ~ ","?)+ }
 instruction = { address ~ "[" ~ inst ~ "]" ~ "\"" ~ dissassembly ~ "\"" ~ inputs? ~ ("=>" ~ outputs)? ~ ";" }
-comment = @{ "//" ~ (!NEWLINE ~ ANY)+ }
+comment = @{ "//" ~ (!NEWLINE ~ ANY)* }
 
 file = { SOI ~ (comment | instruction | NEWLINE)* ~ EOI }
