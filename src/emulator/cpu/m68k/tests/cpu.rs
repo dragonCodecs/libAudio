@@ -3058,6 +3058,12 @@ fn run_fuzzer() {
     cpu.execute_from(0x00000000, 0x00800000, true);
     for fuzzer in fuzzer_tests {
         memory_map.write_address(fuzzer.address.into(), fuzzer.instruction);
+        if let Some(immediate) = fuzzer.immediate {
+            let imm_address = fuzzer.address + 2;
+            for (index, value) in immediate.iter().enumerate() {
+                memory_map.write_address(imm_address + index as u32, *value);
+            }
+        }
         let decoded_instruction: DecodedOperation = fuzzer.instruction.into();
         assert_eq!(format!("{}", decoded_instruction), fuzzer.disassembly);
         for input in fuzzer.inputs {
