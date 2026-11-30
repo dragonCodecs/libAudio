@@ -509,7 +509,7 @@ impl<'a> Motorola68kInner<'a>
 			Instruction::Trap => return self.dispatch_trap(insn),
 			Instruction::Tst => return self.dispatch_tst(insn),
 			_ => {
-				console::debug!("Unimplemented instruction {raw_insn:04} encountered, aborting");
+				console::debug!("Unimplemented instruction {raw_insn:04x} encountered, aborting");
 			},
 		}
 
