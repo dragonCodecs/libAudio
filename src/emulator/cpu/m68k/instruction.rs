@@ -2562,6 +2562,17 @@ impl Display for DecodedOperation
 				write!(fmt, "cpushp {}, ", cache_name(self.ry))?;
 				display_ea(fmt, 2, self.rx)?;
 			},
+			Instruction::Dbcc => write!(fmt, "db{} d{}, disp16", condition(self.op_mode), self.ry)?,
+			Instruction::Divs => {
+				write!(fmt, "divs.w ")?;
+				display_ea(fmt, self.mode, self.ry)?;
+				write!(fmt, ", d{}", self.rx)?;
+			},
+			Instruction::Divu => {
+				write!(fmt, "divu.w ")?;
+				display_ea(fmt, self.mode, self.ry)?;
+				write!(fmt, ", d{}", self.rx)?;
+			},
 			_ => write!(fmt, "XXX: fixme {:?}", self.operation)?,
 		}
 		Ok(())
