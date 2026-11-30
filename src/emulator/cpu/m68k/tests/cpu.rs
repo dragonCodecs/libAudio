@@ -3061,15 +3061,19 @@ fn run_fuzzer() {
             match input {
                 FuzzerValue::Register(register_value) => {
                     match &register_value.register[0..1] {
-                        "D" => cpu.write_data_register(usize::from_str_radix(&register_value.register[1..], 10).unwrap(), register_value.value.into()),
-                        "A" => cpu.write_addr_register(usize::from_str_radix(&register_value.register[1..], 10).unwrap(), register_value.value.into()),
+                        "D" => cpu.write_data_register(usize::from_str_radix(&register_value.register[1..], 10).unwrap(), register_value.value),
+                        "A" => cpu.write_addr_register(usize::from_str_radix(&register_value.register[1..], 10).unwrap(), register_value.value),
                         _ => match register_value.register.as_str() {
-                            "CCR" => cpu.write_status(cpu.read_status() >> 5 << 5 ^ register_value.value),
+                            "CCR" => cpu.write_status(cpu.read_status() >> 5 << 5 ^ (register_value.value as u16)),
                             _ => unreachable!(),
                         },
                     };
                 },
-                FuzzerValue::Address(address_value) => memory_map.write_address(address_value.address, address_value.value),
+                FuzzerValue::Address(address_value) => match address_value.value_size {
+                    crate::fuzzing::FuzzerValueSize::Byte => memory_map.write_address(address_value.address, address_value.value as u8),
+                    crate::fuzzing::FuzzerValueSize::Word => memory_map.write_address(address_value.address, address_value.value as u16),
+                    crate::fuzzing::FuzzerValueSize::Long => memory_map.write_address(address_value.address, address_value.value as u32),
+                }
             };
         }
         run_step(&mut cpu, false);
@@ -3082,7 +3086,13 @@ fn run_fuzzer() {
                         _ => unreachable!(),
                     };
                 },
-                FuzzerValue::Address(address_value) => assert_eq!(memory_map.read_address::<u32>(address_value.address), address_value.value.into()),
+                FuzzerValue::Address(address_value) => {
+                    match address_value.value_size {
+                        crate::fuzzing::FuzzerValueSize::Byte => assert_eq!(memory_map.read_address::<u8>(address_value.address), address_value.value as u8),
+                        crate::fuzzing::FuzzerValueSize::Word => assert_eq!(memory_map.read_address::<u16>(address_value.address), address_value.value as u16),
+                        crate::fuzzing::FuzzerValueSize::Long => assert_eq!(memory_map.read_address::<u32>(address_value.address), address_value.value as u32),
+                    }
+                }
             }
         }
     }
