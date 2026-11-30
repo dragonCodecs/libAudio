@@ -4,8 +4,8 @@
 
 // 0b1101_001_100_010_001
 0x6 [d3 11] "add (A1), D1"
-    D1 = 2, A1 = 0x3000, *0x3000 = 4
-    => D1 = 6;
+    D1 = 2, A1 = 0x3000, *0x3000.B = 4
+    => *0x3000.B = 6;
 
 // ADDA address to address testing
 0x8 [d2 cb] "ADDA A3, A1"
