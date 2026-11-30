@@ -108,18 +108,17 @@ pub(crate) fn parse_inst_stream(stream: &str) -> Vec<FuzzerInstruction>
 							instruction.address = parse_number_value(value);
 						},
 						Rule::inst => {
-							instruction.instruction =
-								u16::from_str_radix(&inst_part.as_str().replace(" ", "")[0..4], 16).unwrap();
+							let mut data = inst_part
+								.as_str()
+								.split(" ")
+								.map(|s| u8::from_str_radix(s, 16).expect("Invalid number"))
+								.collect::<Vec<u8>>();
+
+							instruction.instruction = u16::from_be_bytes(data[0..2].try_into().unwrap());
 							// We have some!
-							if inst_part.as_str().chars().count() > 4 {
-								instruction.immediate = Some(
-									inst_part.as_str().replace(" ", "")[4..]
-										.chars()
-										.collect::<Vec<char>>()
-										.chunks(2)
-										.map(|s| u8::from_str_radix(&s.iter().collect::<String>(), 16).unwrap())
-										.collect(),
-								);
+							if data.len() > 2 {
+								data.drain(0..2);
+								instruction.immediate = Some(data);
 							}
 						},
 						Rule::dissassembly => instruction.disassembly = inst_part.as_str().to_string(),
