@@ -67,6 +67,7 @@ pub enum StepResult
 	Valid,
 	Trap,
 	Invalid,
+	Stop,
 }
 
 trait Cast<T>: Sized
@@ -499,6 +500,7 @@ impl<'a> Motorola68kInner<'a>
 			Instruction::Rte => return self.dispatch_rte(),
 			Instruction::Rts => return self.dispatch_rts(),
 			Instruction::Scc => return self.dispatch_scc(insn),
+			Instruction::Stop => return self.dispatch_stop(insn),
 			Instruction::Sub => return self.dispatch_sub(insn),
 			Instruction::Suba => return self.dispatch_suba(insn),
 			Instruction::Subi => return self.dispatch_subi(insn),
@@ -2811,6 +2813,22 @@ impl<'a> Motorola68kInner<'a>
 		);
 		// Say that this instruction succeeded and was valid
 		StepResult::Valid
+	}
+
+	fn dispatch_stop(&mut self, insn: &DecodedOperation) -> StepResult
+	{
+		// If we're in supervisor mode, do one thing, otherwise do another
+		if self.status.includes(M68kStatusBits::Supervisor) {
+			// Extract the immediate that follows this instruction and then shove that into the status register
+			let status = self.read_immediate_unsigned(insn.trailing_bytes as usize) as u16;
+			self.status.bits = status;
+
+			// Say that this instruction succeeded and was valid but requires us to stop
+			StepResult::Stop
+		} else {
+			// Turn this into a TRAP instruction
+			StepResult::Trap
+		}
 	}
 
 	fn dispatch_sub(&mut self, insn: &DecodedOperation) -> StepResult
