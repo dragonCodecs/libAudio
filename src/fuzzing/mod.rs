@@ -80,14 +80,12 @@ pub(crate) fn parse_inst_stream(stream: &str) -> Vec<FuzzerInstruction>
 	where
 		<T as Num>::FromStrRadixErr: Debug,
 	{
-		let mut radix: u32 = 10;
-		let mut value = value.trim().to_string();
-		if value.starts_with("0x") {
-			// hexadecimal
-			value = value[2..].replace(" ", "");
-			radix = 16;
+		let value = value.trim();
+		if let Some(data) = value.strip_prefix("0x") {
+			T::from_str_radix(data, 16).expect(&value)
+		} else {
+			T::from_str_radix(value, 10).expect(&value)
 		}
-		T::from_str_radix(&value, radix).expect(&value)
 	}
 
 	let parsed_file = InstParser::parse(Rule::file, stream)
