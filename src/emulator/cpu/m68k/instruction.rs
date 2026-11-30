@@ -2573,6 +2573,25 @@ impl Display for DecodedOperation
 				display_ea(fmt, self.mode, self.ry)?;
 				write!(fmt, ", d{}", self.rx)?;
 			},
+			Instruction::Eor => {
+				write!(fmt, "eor.{} d{}, ", operand_size(self.unpack_size()), self.rx)?;
+				display_ea(fmt, self.mode, self.ry)?;
+			},
+			Instruction::Eori => {
+				write!(fmt, "eori.{} #<val>, ", operand_size(self.unpack_size()))?;
+				display_ea(fmt, self.mode, self.ry)?;
+			},
+			Instruction::Ext => write!(fmt, "ext.{} d{}", operand_size(self.operation_size as usize * 2), self.rx)?,
+			Instruction::Extb => write!(fmt, "extb.l d{}", self.rx)?,
+			Instruction::Illegal => write!(fmt, "illegal")?,
+			Instruction::Jmp => {
+				write!(fmt, "jmp ")?;
+				display_ea(fmt, self.mode, self.ry)?;
+			},
+			Instruction::Jsr => {
+				write!(fmt, "jsr ")?;
+				display_ea(fmt, self.mode, self.ry)?;
+			},
 			_ => write!(fmt, "XXX: fixme {:?}", self.operation)?,
 		}
 		Ok(())
