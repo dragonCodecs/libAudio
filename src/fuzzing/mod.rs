@@ -17,18 +17,43 @@ use pest_derive::Parser;
 #[grammar = "fuzzing/inst.pest"]
 pub(crate) struct InstParser;
 
+#[derive(Debug, Default)]
+pub(crate) enum FuzzerValueSize
+{
+	#[default]
+	Byte,
+	Word,
+	Long,
+}
+
+impl TryFrom<&str> for FuzzerValueSize
+{
+	type Error = &'static str;
+
+	fn try_from(value: &str) -> Result<Self, Self::Error>
+	{
+		match value {
+			"B" => Ok(FuzzerValueSize::Byte),
+			"W" => Ok(FuzzerValueSize::Word),
+			"L" => Ok(FuzzerValueSize::Long),
+			_ => Err("Failed to parse"),
+		}
+	}
+}
+
 #[derive(Debug)]
 pub(crate) struct FuzzerRegisterValue
 {
 	pub(crate) register: String,
-	pub(crate) value: u16,
+	pub(crate) value: u32,
 }
 
 #[derive(Debug)]
 pub(crate) struct FuzzerAddressValue
 {
 	pub(crate) address: u32,
-	pub(crate) value: u16,
+	pub(crate) value: u32,
+	pub(crate) value_size: FuzzerValueSize,
 }
 
 #[derive(Debug)]
@@ -104,10 +129,20 @@ pub(crate) fn parse_inst_stream(stream: &str) -> Vec<FuzzerInstruction>
 									Rule::address_value_pair => {
 										let mut inner_inputs = inputs.into_inner();
 										let address = parse_number_value(inner_inputs.next().unwrap().as_str());
-										let address_value = parse_number_value(inner_inputs.next().unwrap().as_str());
+										let potentially_size = inner_inputs.next().unwrap();
+										let address_value: u32;
+										let value_size: FuzzerValueSize;
+										if potentially_size.as_rule() == Rule::field_size {
+											value_size = potentially_size.as_str().try_into().unwrap();
+											address_value = parse_number_value(inner_inputs.next().unwrap().as_str());
+										} else {
+											value_size = Default::default();
+											address_value = parse_number_value(potentially_size.as_str());
+										}
 										let address_pair = FuzzerAddressValue {
 											address,
 											value: address_value,
+											value_size,
 										};
 										parsed_inputs.push(FuzzerValue::Address(address_pair));
 									},
@@ -131,10 +166,20 @@ pub(crate) fn parse_inst_stream(stream: &str) -> Vec<FuzzerInstruction>
 									Rule::address_value_pair => {
 										let mut inner_outputs = outputs.into_inner();
 										let address = parse_number_value(inner_outputs.next().unwrap().as_str());
-										let address_value = parse_number_value(inner_outputs.next().unwrap().as_str());
+										let potentially_size = inner_outputs.next().unwrap();
+										let address_value: u32;
+										let value_size: FuzzerValueSize;
+										if potentially_size.as_rule() == Rule::field_size {
+											value_size = potentially_size.as_str().try_into().unwrap();
+											address_value = parse_number_value(inner_outputs.next().unwrap().as_str());
+										} else {
+											value_size = Default::default();
+											address_value = parse_number_value(potentially_size.as_str());
+										}
 										let address_pair = FuzzerAddressValue {
 											address,
 											value: address_value,
+											value_size,
 										};
 										parsed_outputs.push(FuzzerValue::Address(address_pair));
 									},
