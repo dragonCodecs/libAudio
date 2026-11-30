@@ -2477,7 +2477,7 @@ impl Display for DecodedOperation
 				}
 			},
 			Instruction::Asr => {
-				write!(fmt, "ast.{} ", operand_size(self.unpack_size()))?;
+				write!(fmt, "asr.{} ", operand_size(self.unpack_size()))?;
 				if self.flags.contains(OperationFlags::ImmediateNotRegister) {
 					write!(fmt, "#{}, d{}", unpack_quick(self.rx), self.ry)?;
 				} else if self.flags.contains(OperationFlags::MemoryNotRegister) {
@@ -2591,6 +2591,32 @@ impl Display for DecodedOperation
 			Instruction::Jsr => {
 				write!(fmt, "jsr ")?;
 				display_ea(fmt, self.mode, self.ry)?;
+			},
+			Instruction::Lea => {
+				write!(fmt, "lea.l ")?;
+				display_ea(fmt, self.mode, self.ry)?;
+				write!(fmt, ", ")?;
+				display_ea(fmt, 1, self.rx)?;
+			},
+			Instruction::Lsl => {
+				write!(fmt, "lsl.{} ", operand_size(self.unpack_size()))?;
+				if self.flags.contains(OperationFlags::ImmediateNotRegister) {
+					write!(fmt, "#{}, d{}", unpack_quick(self.rx), self.ry)?;
+				} else if self.flags.contains(OperationFlags::MemoryNotRegister) {
+					display_ea(fmt, self.mode, self.ry)?;
+				} else {
+					write!(fmt, "d{}, d{}", self.rx, self.ry)?;
+				}
+			},
+			Instruction::Lsr => {
+				write!(fmt, "lsr.{} ", operand_size(self.unpack_size()))?;
+				if self.flags.contains(OperationFlags::ImmediateNotRegister) {
+					write!(fmt, "#{}, d{}", unpack_quick(self.rx), self.ry)?;
+				} else if self.flags.contains(OperationFlags::MemoryNotRegister) {
+					display_ea(fmt, self.mode, self.ry)?;
+				} else {
+					write!(fmt, "d{}, d{}", self.rx, self.ry)?;
+				}
 			},
 			_ => write!(fmt, "XXX: fixme {:?}", self.operation)?,
 		}
