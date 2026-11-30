@@ -6,7 +6,7 @@ address = { hex_value | ASCII_DIGIT+ }
 inst = @{ (ASCII_HEX_DIGIT{2} ~ " "?)* }
 dissassembly = { (!"\"" ~ ANY)* }
 value = { hex_value | ASCII_DIGIT+ }
-register = { (!";" ~ !"*" ~ !"=" ~ ANY)+ }
+register = { (!";" ~ !"*" ~ !"=" ~ (LETTER | ASCII_DIGIT))+ }
 register_value_pair = { register ~ "=" ~ value }
 address_value_pair = { "*" ~ address ~ "=" ~ value}
 inputs = { ((register_value_pair | address_value_pair) ~ ","?)+ }
