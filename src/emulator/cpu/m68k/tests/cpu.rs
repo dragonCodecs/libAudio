@@ -3063,7 +3063,10 @@ fn run_fuzzer() {
                     match &register_value.register[0..1] {
                         "D" => cpu.write_data_register(usize::from_str_radix(&register_value.register[1..], 10).unwrap(), register_value.value.into()),
                         "A" => cpu.write_addr_register(usize::from_str_radix(&register_value.register[1..], 10).unwrap(), register_value.value.into()),
-                        _ => unreachable!(),
+                        _ => match register_value.register.as_str() {
+                            "CCR" => cpu.write_status(cpu.read_status() >> 5 << 5 ^ register_value.value),
+                            _ => unreachable!(),
+                        },
                     };
                 },
                 FuzzerValue::Address(address_value) => memory_map.write_address(address_value.address, address_value.value),
