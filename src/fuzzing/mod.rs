@@ -69,6 +69,7 @@ pub(crate) struct FuzzerInstruction
 	pub(crate) address: u32,
 	pub(crate) instruction: u16,
 	pub(crate) disassembly: String,
+	pub(crate) immediate: Option<Vec<u8>>,
 	pub(crate) inputs: Vec<FuzzerValue>,
 	pub(crate) outputs: Vec<FuzzerValue>,
 }
@@ -110,7 +111,18 @@ pub(crate) fn parse_inst_stream(stream: &str) -> Vec<FuzzerInstruction>
 						},
 						Rule::inst => {
 							instruction.instruction =
-								u16::from_str_radix(&inst_part.as_str().replace(" ", ""), 16).unwrap()
+								u16::from_str_radix(&inst_part.as_str().replace(" ", "")[0..4], 16).unwrap();
+							// We have some!
+							if inst_part.as_str().chars().count() > 4 {
+								instruction.immediate = Some(
+									inst_part.as_str().replace(" ", "")[4..]
+										.chars()
+										.collect::<Vec<char>>()
+										.chunks(2)
+										.map(|s| u8::from_str_radix(&s.iter().collect::<String>(), 16).unwrap())
+										.collect(),
+								);
+							}
 						},
 						Rule::dissassembly => instruction.disassembly = inst_part.as_str().to_string(),
 						Rule::inputs => {
