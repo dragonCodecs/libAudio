@@ -652,7 +652,7 @@ fn run_asl()
 	run_step(&mut cpu, false);
 	assert_eq!(cpu.read_program_counter(), 0x00000006);
 	assert_eq!(cpu.read_data_register(1), 0x00000800);
-	assert_eq!(cpu.read_status(), 0x0004); // XXX: X bit should actually be unaffacted by this.
+	assert_eq!(cpu.read_status(), 0x0014);
 	// Step the fourth instruction and validate
 	run_step(&mut cpu, false);
 	assert_eq!(cpu.read_program_counter(), 0x00000008);

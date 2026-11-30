@@ -1493,7 +1493,12 @@ impl<'a> Motorola68kInner<'a>
 		};
 
 		// Recompute all the status bits
+		let extend = self.status.includes(M68kStatusBits::Extend);
 		self.recompute_status_flags_arithmetic(result, carry, overflow, sign_bit);
+		// if this was a shift of 0 bits, restore the extend bit if it was set
+		if shift == 0 && extend {
+			self.status |= M68kStatusBits::Extend;
+		}
 
 		// Finally, write the result back and get done
 		self.write_data_register_sized(insn.ry, operation_size, result);
