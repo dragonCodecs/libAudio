@@ -2431,6 +2431,61 @@ impl Display for DecodedOperation
 					write!(fmt, ", d{}", self.rx)?;
 				}
 			},
+			Instruction::Adda => {
+				write!(fmt, "adda.{} ", operand_size(self.operation_size as usize))?;
+				display_ea(fmt, self.mode, self.ry)?;
+				write!(fmt, ", a{}", self.rx)?;
+			},
+			Instruction::Addi => {
+				write!(fmt, "addi.{} #<val>, ", operand_size(self.operation_size as usize))?;
+				display_ea(fmt, self.mode, self.ry)?;
+			},
+			Instruction::Addq => {
+				write!(
+					fmt,
+					"addq.{} #{}, ",
+					operand_size(self.operation_size as usize),
+					unpack_quick(self.rx)
+				)?;
+				display_ea(fmt, self.mode, self.ry)?;
+			},
+			Instruction::Addx => {
+				let mode = decode_mem_not_reg(self.flags);
+				write!(fmt, "addx.{} ", operand_size(self.unpack_size()))?;
+				display_ea(fmt, mode, self.ry)?;
+				write!(fmt, ", ")?;
+				display_ea(fmt, mode, self.rx)?;
+			},
+			Instruction::Andi => {
+				if self.ry == 8 {
+					write!(fmt, "andi #<val>, ccr")?;
+				} else if self.ry == 9 {
+					write!(fmt, "andi #<val>, sr")?;
+				} else {
+					write!(fmt, "andi.{} #<val>, ", operand_size(self.operation_size as usize))?;
+					display_ea(fmt, self.mode, self.ry)?;
+				}
+			},
+			Instruction::Asl => {
+				write!(fmt, "asl.{} ", operand_size(self.unpack_size()))?;
+				if self.flags.contains(OperationFlags::ImmediateNotRegister) {
+					write!(fmt, "#{}, d{}", unpack_quick(self.rx), self.ry)?;
+				} else if self.flags.contains(OperationFlags::MemoryNotRegister) {
+					display_ea(fmt, self.mode, self.ry)?;
+				} else {
+					write!(fmt, "d{}, d{}", self.rx, self.ry)?;
+				}
+			},
+			Instruction::Asr => {
+				write!(fmt, "ast.{} ", operand_size(self.unpack_size()))?;
+				if self.flags.contains(OperationFlags::ImmediateNotRegister) {
+					write!(fmt, "#{}, d{}", unpack_quick(self.rx), self.ry)?;
+				} else if self.flags.contains(OperationFlags::MemoryNotRegister) {
+					display_ea(fmt, self.mode, self.ry)?;
+				} else {
+					write!(fmt, "d{}, d{}", self.rx, self.ry)?;
+				}
+			},
 			_ => write!(fmt, "XXX: fixme {:?}", self.operation)?,
 		}
 		Ok(())
@@ -2495,5 +2550,23 @@ fn operand_size(size: usize) -> char
 		'w'
 	} else {
 		'l'
+	}
+}
+
+fn unpack_quick(value: u8) -> u8
+{
+	if value == 0 {
+		8
+	} else {
+		value
+	}
+}
+
+fn decode_mem_not_reg(flags: OperationFlags) -> u8
+{
+	if flags.contains(OperationFlags::MemoryNotRegister) {
+		4
+	} else {
+		0
 	}
 }
