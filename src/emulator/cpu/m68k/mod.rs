@@ -204,9 +204,9 @@ impl<'a> Motorola68k<'a>
 		let mut inner = self.inner.borrow_mut();
 		// Unpack if the instruction trapped
 		inner.trap_state = result == StepResult::Trap;
-		// If this was not a trap instruction and was not a valid instruction, reset the program counter back
+		// If this was a trap instruction or was not a valid instruction, reset the program counter back
 		// an instruction so display works right
-		if result == StepResult::Invalid {
+		if result == StepResult::Invalid || inner.trap_state {
 			inner.program_counter -= 2;
 		}
 		// Return if the instruction was valid
@@ -1909,7 +1909,9 @@ impl<'a> Motorola68kInner<'a>
 		let rhs = self.read_effective_address::<u32>(insn.mode, insn.ry, 2) as u16;
 		// Check that we're not about to try dividing by zero (if we are, trap)
 		if rhs == 0 {
-			return StepResult::Trap;
+			// Stack the DBZ exception vector and return
+			self.stage_irq_call(0x00000014);
+			return StepResult::Valid;
 		}
 		// Now do the division, getting both the quotient and remainder
 		let quotient = lhs / rhs as u32;

@@ -110,6 +110,8 @@ impl<'a> AtariSTe<'a>
 
 		// Set up the illegal instruction handler using STOP
 		this.memory_map.write_address(0x000010, STOP_ADDRESS);
+		// Set up the integer divide by zero handler
+		this.memory_map.write_address(0x000014, RTE_ADDRESS);
 
 		// Set up the TRAP handlers using the dummy STOP for unused ones
 		this.memory_map.write_address(0x000080, STOP_ADDRESS);
