@@ -1,21 +1,21 @@
-0x0 [d2 01] "add D1, D1" D1 = 5 => D1 = 10;
-0x2 [d2 01] "add D1, D1" => D1 = 20;
-0x4 [d2 01] "add D1, D1" D1 = 2 => D1 = 4;
+0x0 [d2 01] "add.b d1, d1" D1 = 5 => D1 = 10;
+0x2 [d2 01] "add.b d1, d1" => D1 = 20;
+0x4 [d2 01] "add.b d1, d1" D1 = 2 => D1 = 4;
 
 // 0b1101_001_100_010_001
-0x6 [d3 11] "add (A1), D1"
+0x6 [d3 11] "add.b d1, (a1)"
     D1 = 2, A1 = 0x3000, *0x3000.B = 4
     => *0x3000.B = 6;
 
 // ADDA address to address testing
-0x8 [d2 cb] "ADDA A3, A1"
+0x8 [d2 cb] "adda.w a3, a1"
     A1 = 0x4, A3 = 0x3002
     => A1 = 0x3006;
 
-0xA [d4 c3] "ADDA D3, A2"
+0xA [d4 c3] "adda.w d3, a2"
     D3 = 0x4, A2 = 0x100
     => A2 = 0x104;
 
-0xC [d3 d2] "ADDA (A2), A1"
-    A2 = 0x200, *0x200 = 2, A1 = 3
+0xC [d3 d2] "adda.l (a2), a1"
+    A2 = 0x200, *0x200.L = 2, A1 = 3
     => A1 = 5;
