@@ -2486,6 +2486,45 @@ impl Display for DecodedOperation
 					write!(fmt, "d{}, d{}", self.rx, self.ry)?;
 				}
 			},
+			Instruction::Bcc => {
+				write!(fmt, "b{} ", condition(self.op_mode))?;
+				display_displacement(fmt, self.rx)?;
+			},
+			Instruction::Bclr => {
+				write!(fmt, "bclr ")?;
+				if self.flags.contains(OperationFlags::ImmediateNotRegister) {
+					write!(fmt, "#<val>, ")?;
+				} else {
+					write!(fmt, "d{}, ", self.rx)?;
+				}
+				display_ea(fmt, self.mode, self.ry)?;
+			},
+			Instruction::Bra => {
+				write!(fmt, "bra ")?;
+				display_displacement(fmt, self.rx)?;
+			},
+			Instruction::Bset => {
+				write!(fmt, "bset ")?;
+				if self.flags.contains(OperationFlags::ImmediateNotRegister) {
+					write!(fmt, "#<val>, ")?;
+				} else {
+					write!(fmt, "d{}, ", self.rx)?;
+				}
+				display_ea(fmt, self.mode, self.ry)?;
+			},
+			Instruction::Bsr => {
+				write!(fmt, "bsr ")?;
+				display_displacement(fmt, self.rx)?;
+			},
+			Instruction::Btst => {
+				write!(fmt, "btst ")?;
+				if self.flags.contains(OperationFlags::ImmediateNotRegister) {
+					write!(fmt, "#<val>, ")?;
+				} else {
+					write!(fmt, "d{}, ", self.rx)?;
+				}
+				display_ea(fmt, self.mode, self.ry)?;
+			},
 			_ => write!(fmt, "XXX: fixme {:?}", self.operation)?,
 		}
 		Ok(())
@@ -2539,6 +2578,40 @@ fn display_ea(fmt: &mut fmt::Formatter<'_>, mode: u8, reg: u8) -> fmt::Result
 			_ => unreachable!(),
 		},
 		_ => unreachable!(),
+	}
+}
+
+fn condition(condition: u8) -> &'static str
+{
+	match condition {
+		0x0 => "t",
+		0x1 => "f",
+		0x2 => "hi",
+		0x3 => "ls",
+		0x4 => "cc",
+		0x5 => "cs",
+		0x6 => "ne",
+		0x7 => "eq",
+		0x8 => "vc",
+		0x9 => "vs",
+		0xa => "pl",
+		0xb => "mi",
+		0xc => "ge",
+		0xd => "lt",
+		0xe => "gt",
+		0xf => "le",
+		_ => unreachable!(),
+	}
+}
+
+fn display_displacement(fmt: &mut fmt::Formatter<'_>, displacement: u8) -> fmt::Result
+{
+	if displacement == 0x00 {
+		write!(fmt, "disp16")
+	} else if displacement == 0xff {
+		write!(fmt, "disp32")
+	} else {
+		write!(fmt, "${}", displacement as i8)
 	}
 }
 
