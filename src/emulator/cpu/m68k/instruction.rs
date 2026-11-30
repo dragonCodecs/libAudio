@@ -2656,6 +2656,27 @@ impl Display for DecodedOperation
 				display_ea(fmt, self.mode, self.ry)?;
 				write!(fmt, ", d{}", self.rx)?;
 			},
+			Instruction::Neg => {
+				write!(fmt, "neg.{} ", operand_size(self.unpack_size()))?;
+				display_ea(fmt, self.mode, self.ry)?;
+			},
+			Instruction::Nop => write!(fmt, "nop")?,
+			Instruction::Or => {
+				write!(fmt, "or.{} ", operand_size(self.unpack_size()))?;
+				if self.op_mode != 0 {
+					write!(fmt, "d{}, ", self.rx)?;
+					display_ea(fmt, self.mode, self.ry)?;
+				} else {
+					display_ea(fmt, self.mode, self.ry)?;
+					write!(fmt, ", d{}", self.rx)?;
+				}
+			},
+			Instruction::Ori => {
+				write!(fmt, "ori.{} #<val>, ", operand_size(self.unpack_size()))?;
+				display_ea(fmt, self.mode, self.ry)?;
+			},
+			Instruction::Rte => write!(fmt, "rte")?,
+			Instruction::Rts => write!(fmt, "rts")?,
 			_ => write!(fmt, "XXX: fixme {:?}", self.operation)?,
 		}
 		Ok(())
