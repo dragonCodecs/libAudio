@@ -1652,7 +1652,42 @@ fn run_ext()
 	assert_eq!(cpu.read_addr_register(7), 0x00800000);
 }
 
-// XXX: Build a test for the `ILLEGAL` instruction
+#[test]
+fn run_illegal()
+{
+	let (mut cpu, mut memory_map) = new_m68k();
+	memory_map.write_address(0x000000, 0x4afcu16); // illegal
+	memory_map.write_address(0x000002, 0x4e75u16); // rts to end the test
+	memory_map.write_address(0x000010, 0x00000100u32); // Vector address of RTE for illegal instruction handler
+	memory_map.write_address(0x000100, 0x4e73u16); // rte to return just after illegal instruction
+	// Set the CPU to execute this sequence
+	cpu.execute_from(0x00000000, 0x00800000, true);
+	// Set up the supervisor stack
+	cpu.write_status(0x2000);
+	cpu.write_addr_register(7, 0x00700000);
+	cpu.write_status(0x0000);
+	// Validate starting conditions
+	assert_eq!(cpu.read_program_counter(), 0x00000000);
+	assert_eq!(cpu.read_addr_register(7), 0x007ffffc);
+	assert_eq!(cpu.read_status(), 0x0000);
+	// Step the first instruction and validate
+	run_step(&mut cpu, false);
+	assert_eq!(cpu.read_program_counter(), 0x00000100);
+	assert_eq!(cpu.read_addr_register(7), 0x006ffff8);
+	assert_eq!(cpu.read_status(), 0x2000);
+	assert_eq!(memory_map.read_address::<u16>(0x006ffffe), 0x0010);
+	assert_eq!(memory_map.read_address::<u32>(0x006ffffa), 0x00000002);
+	assert_eq!(memory_map.read_address::<u16>(0x006ffff8), 0x0000);
+	// Step the second instruction and validate
+	run_step(&mut cpu, false);
+	assert_eq!(cpu.read_program_counter(), 0x00000002);
+	assert_eq!(cpu.read_addr_register(7), 0x007ffffc);
+	assert_eq!(cpu.read_status(), 0x0000);
+	// Step the final instruction to complete the test
+	run_step(&mut cpu, false);
+	assert_eq!(cpu.read_program_counter(), 0xffffffff);
+	assert_eq!(cpu.read_addr_register(7), 0x00800000);
+}
 
 #[test]
 fn run_jsr()
