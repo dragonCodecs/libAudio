@@ -119,8 +119,9 @@ impl<'a> Motorola68k<'a>
 			let result = self.step();
 			// Check that something bad didn't happen
 			if matches!(result, StepResult::Trap | StepResult::Invalid) {
-				// Something bad happened, so display the program counter at the faulting instruction
-				console::debug!("Bad instruction at {program_counter:06x}");
+				// Something bad happened, so display the program counter at the faulting instruction and restore it
+				console::debug!("Bad instruction at 0x{program_counter:06x}");
+				self.inner.borrow_mut().program_counter = program_counter;
 				return false;
 			}
 			// Check for the sentinel program counter value
@@ -188,7 +189,7 @@ impl<'a> Motorola68k<'a>
 			// There was, so return a step result indicating we "executed" an "instruction"
 			return StepResult::Valid;
 		}
-		// Start by fetching a uint16_t for the instruction and trying to decode it
+		// Start by fetching a u16 for the instruction and trying to decode it
 		let raw_insn = self.peripherals.read_address::<u16>(self.read_program_counter());
 		let insn: DecodedOperation = raw_insn.into();
 		let mut inner = self.inner.borrow_mut();
@@ -508,11 +509,10 @@ impl<'a> Motorola68kInner<'a>
 			Instruction::Swap => return self.dispatch_swap(insn),
 			Instruction::Trap => return self.dispatch_trap(insn),
 			Instruction::Tst => return self.dispatch_tst(insn),
-			_ => {
-				console::debug!("Unimplemented instruction {raw_insn:04x} encountered, aborting");
-			},
+			_ => {},
 		}
 
+		console::debug!("Unimplemented instruction {raw_insn:04x} encountered, aborting");
 		StepResult::Invalid
 	}
 
