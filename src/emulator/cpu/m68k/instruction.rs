@@ -2525,6 +2525,43 @@ impl Display for DecodedOperation
 				}
 				display_ea(fmt, self.mode, self.ry)?;
 			},
+			Instruction::Cinva => write!(fmt, "cinva {}", cache_name(self.ry))?,
+			Instruction::Cinvl => {
+				write!(fmt, "cinvl {}, ", cache_name(self.ry))?;
+				display_ea(fmt, 2, self.rx)?;
+			},
+			Instruction::Cinvp => {
+				write!(fmt, "cinvp {}, ", cache_name(self.ry))?;
+				display_ea(fmt, 2, self.rx)?;
+			},
+			Instruction::Clr => {
+				write!(fmt, "clr.{} ", operand_size(self.unpack_size()))?;
+				display_ea(fmt, self.mode, self.ry)?;
+			},
+			Instruction::Cmp => {
+				write!(fmt, "cmp.{} ", operand_size(self.unpack_size()))?;
+				display_ea(fmt, self.mode, self.ry)?;
+				write!(fmt, ", d{}", self.rx)?;
+			},
+			Instruction::Cmpa => {
+				write!(fmt, "cmpa.{} ", operand_size(self.unpack_size()))?;
+				display_ea(fmt, self.mode, self.ry)?;
+				write!(fmt, ", ")?;
+				display_ea(fmt, 1, self.rx)?;
+			},
+			Instruction::Cmpi => {
+				write!(fmt, "cmpi.{} #<val>, ", operand_size(self.unpack_size()))?;
+				display_ea(fmt, self.mode, self.ry)?;
+			},
+			Instruction::Cpusha => write!(fmt, "cpusha {}", cache_name(self.ry))?,
+			Instruction::Cpushl => {
+				write!(fmt, "cpushl {}, ", cache_name(self.ry))?;
+				display_ea(fmt, 2, self.rx)?;
+			},
+			Instruction::Cpushp => {
+				write!(fmt, "cpushp {}, ", cache_name(self.ry))?;
+				display_ea(fmt, 2, self.rx)?;
+			},
 			_ => write!(fmt, "XXX: fixme {:?}", self.operation)?,
 		}
 		Ok(())
@@ -2578,6 +2615,16 @@ fn display_ea(fmt: &mut fmt::Formatter<'_>, mode: u8, reg: u8) -> fmt::Result
 			_ => unreachable!(),
 		},
 		_ => unreachable!(),
+	}
+}
+
+fn cache_name(cache: u8) -> &'static str
+{
+	match cache {
+		1 => "dc",
+		2 => "ic",
+		3 => "bc",
+		_ => "nc",
 	}
 }
 
