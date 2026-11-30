@@ -573,8 +573,9 @@ impl<'a> Motorola68kInner<'a>
 
 		// Display the current instruction pointed to by the program counter
 		let raw_instruction = self.peripherals.read_address::<u16>(self.program_counter);
-		let _instruction: DecodedOperation = raw_instruction.into();
+		let instruction: DecodedOperation = raw_instruction.into();
 		console::debug!("insn: {raw_instruction:04x}");
+		instruction.display_at(self.program_counter);
 	}
 
 	fn read_index(&mut self, extension: u16) -> i32

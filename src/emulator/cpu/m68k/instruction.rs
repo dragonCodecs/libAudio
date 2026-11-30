@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
+use std::fmt;
+use std::fmt::Display;
+
 use bitmask_enum::bitmask;
+
+use crate::console;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct DecodedOperation
@@ -27,7 +32,7 @@ pub enum OperationFlags
 	Postincrement,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Instruction
 {
 	// Data movement instructions
@@ -2400,5 +2405,95 @@ impl From<u16> for DecodedOperation
 			_ => {},
 		};
 		DecodedOperation::default()
+	}
+}
+
+impl DecodedOperation
+{
+	pub fn display_at(&self, program_counter: u32)
+	{
+		console::debug!("{program_counter:06x}: {self}");
+	}
+}
+
+impl Display for DecodedOperation
+{
+	fn fmt(&self, fmt: &mut fmt::Formatter<'_>) -> fmt::Result
+	{
+		match self.operation {
+			Instruction::Add => {
+				write!(fmt, "add.{} ", operand_size(self.unpack_size()))?;
+				if self.op_mode != 0 {
+					write!(fmt, "d{}, ", self.rx)?;
+					display_ea(fmt, self.mode, self.ry)?;
+				} else {
+					display_ea(fmt, self.mode, self.ry)?;
+					write!(fmt, ", d{}", self.rx)?;
+				}
+			},
+			_ => write!(fmt, "XXX: fixme {:?}", self.operation)?,
+		}
+		Ok(())
+	}
+}
+
+fn display_ea(fmt: &mut fmt::Formatter<'_>, mode: u8, reg: u8) -> fmt::Result
+{
+	let addr_reg = |fmt: &mut fmt::Formatter<'_>| {
+		if reg == 7 {
+			write!(fmt, "sp")
+		} else {
+			write!(fmt, "a{reg}")
+		}
+	};
+
+	match mode {
+		0 => write!(fmt, "d{reg}"),
+		1 => addr_reg(fmt),
+		2 => {
+			write!(fmt, "(")?;
+			addr_reg(fmt)?;
+			write!(fmt, ")")
+		},
+		3 => {
+			write!(fmt, "(")?;
+			addr_reg(fmt)?;
+			write!(fmt, ")+")
+		},
+		4 => {
+			write!(fmt, "-(")?;
+			addr_reg(fmt)?;
+			write!(fmt, ")")
+		},
+		5 => {
+			write!(fmt, "disp16(")?;
+			addr_reg(fmt)?;
+			write!(fmt, ")")
+		},
+		6 => {
+			write!(fmt, "disp8(")?;
+			addr_reg(fmt)?;
+			write!(fmt, ", idx)")
+		},
+		7 => match reg {
+			0 => write!(fmt, "(addr16).w"),
+			1 => write!(fmt, "(addr32).l"),
+			2 => write!(fmt, "disp16(pc)"),
+			3 => write!(fmt, "disp8(pc, idx).w"),
+			4 => write!(fmt, "#<val>"),
+			_ => unreachable!(),
+		},
+		_ => unreachable!(),
+	}
+}
+
+fn operand_size(size: usize) -> char
+{
+	if size == 1 {
+		'b'
+	} else if size == 2 {
+		'w'
+	} else {
+		'l'
 	}
 }
