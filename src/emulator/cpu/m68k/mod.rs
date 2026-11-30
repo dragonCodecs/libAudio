@@ -1856,7 +1856,9 @@ impl<'a> Motorola68kInner<'a>
 		let rhs = self.read_effective_address::<i32>(insn.mode, insn.ry, 2) as i16;
 		// Check that we're not about to try dividing by zero (if we are, trap)
 		if rhs == 0 {
-			return StepResult::Trap;
+			// Stack the DBZ exception vector and return
+			self.stage_irq_call(0x00000014);
+			return StepResult::Valid;
 		}
 		// If we're about to try dividing the smallest negative number by -1, special-case
 		if lhs == i32::MIN && rhs == -1 {
