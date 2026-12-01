@@ -14,6 +14,8 @@
 #pragma warning(disable:4251)
 #endif
 
+struct FileInfo;
+
 struct libAUDIO_CLS_API fileInfo_t final
 {
 private:
@@ -34,6 +36,7 @@ public:
 	~fileInfo_t() noexcept;
 
 	void operator =(const fileInfo_t &info) noexcept;
+	void operator =(const FileInfo *info) noexcept;
 
 	fileInfo_t(const fileInfo_t &) = delete;
 

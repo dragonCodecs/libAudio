@@ -106,6 +106,36 @@ pub unsafe fn file_info_channels(file_info: *mut FileInfo) -> u8
 	file_info.channels
 }
 
+// Using a [`FileInfo`] pointer, extract the title of the tune
+/// # Safety
+/// As long as the pointer given is from one of the *_file_info calls, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn file_info_title(file_info: *mut FileInfo) -> Slice<u8>
+{
+	let file_info = unsafe { NonNull::new_unchecked(file_info).as_ref() };
+	Slice::from_slice(file_info.title.as_bytes())
+}
+
+// Using a [`FileInfo`] pointer, extract the artist for the tune
+/// # Safety
+/// As long as the pointer given is from one of the *_file_info calls, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn file_info_artist(file_info: *mut FileInfo) -> Slice<u8>
+{
+	let file_info = unsafe { NonNull::new_unchecked(file_info).as_ref() };
+	Slice::from_slice(file_info.artist.as_bytes())
+}
+
+// Using a [`FileInfo`] pointer, extract the album name for the tune
+/// # Safety
+/// As long as the pointer given is from one of the *_file_info calls, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn file_info_album(file_info: *mut FileInfo) -> Slice<u8>
+{
+	let file_info = unsafe { NonNull::new_unchecked(file_info).as_ref() };
+	Slice::from_slice(file_info.album.as_bytes())
+}
+
 // Allocate a new [`Sndh`] loader and "leak" that pointer into C++ land
 /// # Safety
 /// As long as the file_name pointer given represents a valid OS-native file name, this is safe

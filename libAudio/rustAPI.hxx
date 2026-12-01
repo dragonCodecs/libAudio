@@ -13,10 +13,15 @@ struct stringSlice_t
 
 	[[nodiscard]] std::unique_ptr<char []> clone() const
 	{
-		auto result = std::make_unique<char []>(len + 1);
-		std::memcpy(result.get(), ptr, len);
-		result[len] = '\0';
-		return result;
+		if (len != 0)
+		{
+			auto result = std::make_unique<char []>(len + 1);
+			std::memcpy(result.get(), ptr, len);
+			result[len] = '\0';
+			return result;
+		}
+		else
+			return nullptr;
 	}
 };
 

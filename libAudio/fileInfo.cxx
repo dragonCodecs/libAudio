@@ -2,6 +2,18 @@
 // SPDX-FileCopyrightText: 2023 Rachel Mant <git@dragonmux.network>
 #include "libAudio.h"
 #include "fileInfo.hxx"
+#include "rustAPI.hxx"
+
+extern "C"
+{
+	uint64_t file_info_total_time(const FileInfo *);
+	uint8_t file_info_bits_per_sample(const FileInfo *);
+	uint32_t file_info_sample_rate(const FileInfo *);
+	uint8_t file_info_channels(const FileInfo *);
+	stringSlice_t file_info_title(const FileInfo *);
+	stringSlice_t file_info_artist(const FileInfo *);
+	stringSlice_t file_info_album(const FileInfo *);
+}
 
 fileInfo_t::fileInfo_t() noexcept = default;
 fileInfo_t::fileInfo_t(fileInfo_t &&) noexcept = default;
@@ -16,6 +28,18 @@ void fileInfo_t::operator =(const fileInfo_t &info) noexcept
 	_bitsPerSample = info._bitsPerSample;
 	_bitRate = info._bitRate;
 	_channels = info._channels;
+}
+
+void fileInfo_t::operator =(const FileInfo *info) noexcept
+{
+	_totalTime = file_info_total_time(info);
+	_bitsPerSample = file_info_bits_per_sample(info);
+	_bitRate = file_info_sample_rate(info);
+	_channels = file_info_channels(info);
+	_title = file_info_title(info).clone();
+	_artist = file_info_artist(info).clone();
+	_album = file_info_album(info).clone();
+	// XXX: Handle the "_other" member
 }
 
 uint64_t fileInfo_t::totalTime() const noexcept
