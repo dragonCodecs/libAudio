@@ -10,11 +10,11 @@ use std::os::fd::{FromRawFd, IntoRawFd};
 use std::os::windows::io::{FromRawHandle, IntoRawHandle, RawHandle};
 use std::ptr::{NonNull, null_mut};
 
-use crate::console;
 use crate::emulator::atari_ste::AtariSTe;
 use crate::formats::sndh::{self, Sndh};
 use crate::sndh::ice_decrunch::SndhDecruncher;
 use crate::sndh::loader::{SndhLoader, SndhMetadata, SndhTimer};
+use crate::{FileInfo, console};
 
 #[repr(C)]
 pub struct Slice<T>
@@ -66,6 +66,46 @@ where
 	}
 }
 
+// Using a [`FileInfo`] pointer, extract the total run time (in seconds) of a tune
+/// # Safety
+/// As long as the pointer given is from one of the *_file_info calls, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn file_info_total_time(file_info: *mut FileInfo) -> u64
+{
+	let file_info = unsafe { NonNull::new_unchecked(file_info).as_ref() };
+	file_info.total_time
+}
+
+// Using a [`FileInfo`] pointer, extract the bits per sample for a tune
+/// # Safety
+/// As long as the pointer given is from one of the *_file_info calls, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn file_info_bits_per_sample(file_info: *mut FileInfo) -> u8
+{
+	let file_info = unsafe { NonNull::new_unchecked(file_info).as_ref() };
+	file_info.bits_per_sample
+}
+
+// Using a [`FileInfo`] pointer, extract the sample rate for a tune
+/// # Safety
+/// As long as the pointer given is from one of the *_file_info calls, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn file_info_sample_rate(file_info: *mut FileInfo) -> u32
+{
+	let file_info = unsafe { NonNull::new_unchecked(file_info).as_ref() };
+	file_info.sample_rate
+}
+
+// Using a [`FileInfo`] pointer, extract the channel count for a tune
+/// # Safety
+/// As long as the pointer given is from one of the *_file_info calls, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn file_info_channels(file_info: *mut FileInfo) -> u8
+{
+	let file_info = unsafe { NonNull::new_unchecked(file_info).as_ref() };
+	file_info.channels
+}
+
 // Allocate a new [`Sndh`] loader and "leak" that pointer into C++ land
 /// # Safety
 /// As long as the file_name pointer given represents a valid OS-native file name, this is safe
@@ -95,6 +135,16 @@ pub unsafe fn sndh_drop(sndh: *mut Sndh<'_>)
 {
 	let sndh = unsafe { Box::from_raw(sndh) };
 	drop(sndh);
+}
+
+/// Using the pointer from `sndh_open_read`, extract the associated file info
+/// # Safety
+/// As long as the pointer given is from `sndh_open_read`, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn sndh_file_info(sndh: *mut Sndh<'_>) -> *const FileInfo
+{
+	let sndh = unsafe { NonNull::new_unchecked(sndh).as_ref() };
+	sndh.file_info()
 }
 
 /// Using the pointer from `sndh_open_read`, extract the associated playback buffer slice
