@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
 use core::slice;
+use std::ffi::{CStr, OsStr, c_char, c_void};
 use std::fs::File;
 #[cfg(not(target_family = "windows"))]
 use std::os::fd::{FromRawFd, IntoRawFd};
@@ -11,6 +12,7 @@ use std::ptr::{NonNull, null_mut};
 
 use crate::console;
 use crate::emulator::atari_ste::AtariSTe;
+use crate::formats::sndh::{self, Sndh};
 use crate::sndh::ice_decrunch::SndhDecruncher;
 use crate::sndh::loader::{SndhLoader, SndhMetadata, SndhTimer};
 
@@ -62,6 +64,86 @@ where
 	{
 		unsafe { slice::from_raw_parts_mut(self.ptr, self.len) }
 	}
+}
+
+// Allocate a new [`Sndh`] loader and "leak" that pointer into C++ land
+/// # Safety
+/// As long as the file_name pointer given represents a valid OS-native file name, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn sndh_open_read<'a>(file_name: *const c_char) -> *mut Sndh<'a>
+{
+	let file_name = unsafe { CStr::from_ptr(file_name) };
+	let file_name = unsafe { OsStr::from_encoded_bytes_unchecked(file_name.to_bytes()) };
+	match Sndh::open_read(file_name) {
+		Ok(sndh) => {
+			let sndh = Box::new(sndh);
+			Box::into_raw(sndh)
+		},
+		Err(error) => {
+			console::error!("Failed to load SNDH file");
+			console::error!("{error}");
+			null_mut()
+		},
+	}
+}
+
+/// Consume the pointer for a [`Sndh`] allocated with `sndh_open_read` and deallocate it cleanly
+/// # Safety
+/// As long as the pointer given is from `sndh_open_read`, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn sndh_drop(sndh: *mut Sndh<'_>)
+{
+	let sndh = unsafe { Box::from_raw(sndh) };
+	drop(sndh);
+}
+
+/// Using the pointer from `sndh_open_read`, extract the associated playback buffer slice
+/// # Safety
+/// As long as the pointer given is from `sndh_open_read`, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn sndh_playback_buffer(sndh: *mut Sndh<'_>) -> Slice<u8>
+{
+	let sndh = unsafe { NonNull::new_unchecked(sndh).as_ref() };
+	Slice::from_slice(sndh.playback_buffer())
+}
+
+/// Using the pointer from `sndh_open_read`, fill the provided buffer with data for playback
+/// # Safety
+/// As long as the pointer given is from `sndh_open_read`, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn sndh_fill_buffer(sndh: *mut Sndh<'_>, buffer_ptr: *mut c_void, length: usize) -> i64
+{
+	let sndh = unsafe { NonNull::new_unchecked(sndh).as_mut() };
+	match sndh.fill_buffer(unsafe { slice::from_raw_parts_mut(buffer_ptr as *mut u8, length) }) {
+		Ok(filled) => filled as i64,
+		Err(error) => match error {
+			sndh::Error::EndOfFile => -1,
+			sndh::Error::EmulationFailure => -2,
+			_ => {
+				console::error!("{error}");
+				-3
+			},
+		},
+	}
+}
+
+/// With a file descriptor from C++ land, determine if a file is a valid SNDH file
+#[unsafe(no_mangle)]
+pub fn is_sndh(fd: i32) -> bool
+{
+	#[cfg(target_family = "windows")]
+	let mut file = {
+		let handle = unsafe { _get_osfhandle(fd) as RawHandle };
+		unsafe { File::from_raw_handle(handle) }
+	};
+	#[cfg(not(target_family = "windows"))]
+	let mut file = unsafe { File::from_raw_fd(fd) };
+	let result = Sndh::is_sndh(&mut file);
+	#[cfg(target_family = "windows")]
+	let _handle = file.into_raw_handle();
+	#[cfg(not(target_family = "windows"))]
+	let _fd = file.into_raw_fd();
+	result
 }
 
 /// Allocate a new [`SndhLoader`] and "leak" that pointer into C++ land
