@@ -7,4 +7,5 @@ pub mod api;
 #[allow(unused)]
 pub(crate) mod console;
 pub(crate) mod emulator;
+pub mod formats;
 pub(crate) mod sndh;
