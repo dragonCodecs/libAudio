@@ -2437,7 +2437,7 @@ impl Display for DecodedOperation
 				write!(fmt, ", a{}", self.rx)?;
 			},
 			Instruction::Addi => {
-				write!(fmt, "addi.{} #<val>, ", operand_size(self.operation_size as usize))?;
+				write!(fmt, "addi.{} #<val>, ", operand_size(self.unpack_size()))?;
 				display_ea(fmt, self.mode, self.ry)?;
 			},
 			Instruction::Addq => {
