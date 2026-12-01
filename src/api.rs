@@ -99,7 +99,7 @@ pub fn sndh_loader_new(fd: i32) -> *mut SndhLoader
 			Box::into_raw(loader)
 		},
 		Err(error) => {
-			console::error(format!("{error}"));
+			console::error!("{error}");
 			null_mut()
 		},
 	}
