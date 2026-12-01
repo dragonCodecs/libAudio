@@ -8,6 +8,7 @@ use std::num::ParseIntError;
 use std::str::Utf8Error;
 
 use super::ice_decrunch::{self, SndhDecruncher};
+use crate::FileInfo;
 
 #[allow(unused)]
 struct SndhEntryPoints
@@ -285,6 +286,25 @@ impl SndhMetadata
 	pub fn tune_names(&self) -> &[String]
 	{
 		&self.tune_names
+	}
+
+	pub fn load_file_info(&self, info: &mut FileInfo)
+	{
+		info.title = self.title.clone();
+		info.artist = self.artist.clone();
+		// If the song includes frame-based length data for the tune we'll play, populate that
+		if !self.tune_frame_counts.is_empty() {
+			info.total_time =
+				(self.tune_frame_counts[self.default_tune as usize - 1] / self.timer_frequency as u32) as u64;
+		}
+		// If the song includes length data for the tune we'll play, populate that
+		else if !self.tune_times.is_empty() {
+			info.total_time = self.tune_times[self.default_tune as usize - 1] as u64;
+		}
+
+		// The playback engine is written to generate data in 16-bit, one channel
+		info.bits_per_sample = 16;
+		info.channels = 1;
 	}
 }
 
