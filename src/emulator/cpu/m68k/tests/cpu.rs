@@ -1818,6 +1818,53 @@ fn run_lea()
 }
 
 #[test]
+fn run_link_unlk()
+{
+	let (mut cpu, mut memory_map) = new_m68k();
+	memory_map.write_address(0x000000, 0x4e51u16);
+	memory_map.write_address(0x000002, 0xfff8u16); // link.w a1, #-8
+	memory_map.write_address(0x000004, 0x480au16);
+	memory_map.write_address(0x000006, 0xfffffff0u32); // link.l a2, #-16
+	memory_map.write_address(0x00000a, 0x4e5au16); // unlk a2
+	memory_map.write_address(0x00000c, 0x4e59u16); // unlk a1
+	memory_map.write_address(0x00000e, 0x4e75u16); // rts to end the test
+	// Set the CPU to execute this sequence
+	cpu.execute_from(0x00000000, 0x00800000, true);
+	// Set up a1 and a2 to fun but noticable values
+	cpu.write_addr_register(1, 0xabad8051);
+	cpu.write_addr_register(2, 0x6502f00d);
+	// Validate starting conditions
+	assert_eq!(cpu.read_program_counter(), 0x00000000);
+	assert_eq!(cpu.read_addr_register(7), 0x007ffffc);
+	// Step the first instruction and validate
+	run_step(&mut cpu, false);
+	assert_eq!(cpu.read_program_counter(), 0x00000004);
+	assert_eq!(cpu.read_addr_register(1), 0x007ffff8);
+	assert_eq!(cpu.read_addr_register(7), 0x007ffff0);
+	assert_eq!(memory_map.read_address::<u32>(0x007ffff8), 0xabad8051);
+	// Step the second instruction and validate
+	run_step(&mut cpu, false);
+	assert_eq!(cpu.read_program_counter(), 0x0000000a);
+	assert_eq!(cpu.read_addr_register(2), 0x007fffec);
+	assert_eq!(cpu.read_addr_register(7), 0x007fffdc);
+	assert_eq!(memory_map.read_address::<u32>(0x007fffec), 0x6502f00d);
+	// Step the third instruction and validate
+	run_step(&mut cpu, false);
+	assert_eq!(cpu.read_program_counter(), 0x0000000c);
+	assert_eq!(cpu.read_addr_register(7), 0x007ffff0);
+	assert_eq!(cpu.read_addr_register(2), 0x6502f00d);
+	// Step the fourth instruction and validate
+	run_step(&mut cpu, false);
+	assert_eq!(cpu.read_program_counter(), 0x0000000e);
+	assert_eq!(cpu.read_addr_register(7), 0x007ffffc);
+	assert_eq!(cpu.read_addr_register(1), 0xabad8051);
+	// Step the final instruction to complete the test
+	run_step(&mut cpu, false);
+	assert_eq!(cpu.read_program_counter(), 0xffffffff);
+	assert_eq!(cpu.read_addr_register(7), 0x00800000);
+}
+
+#[test]
 fn run_lsl()
 {
 	let (mut cpu, mut memory_map) = new_m68k();
