@@ -3073,7 +3073,7 @@ fn run_fuzzer() {
                         "D" => cpu.write_data_register(usize::from_str_radix(&register_value.register[1..], 10).unwrap(), register_value.value),
                         "A" => cpu.write_addr_register(usize::from_str_radix(&register_value.register[1..], 10).unwrap(), register_value.value),
                         _ => match register_value.register.as_str() {
-                            "CCR" => cpu.write_status(cpu.read_status() >> 5 << 5 ^ (register_value.value as u16)),
+                            "CCR" => cpu.write_status((cpu.read_status() & !0x001f) ^ (register_value.value as u16)),
                             _ => unreachable!(),
                         },
                     };
