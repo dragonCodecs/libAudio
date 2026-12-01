@@ -346,12 +346,6 @@ formats += {
 	'WAV': true,
 }
 
-sndhSrcs = [
-	'emulator/atariSTe.cxx',
-	'sndh/loader.cxx',
-	'loadSNDH.cpp',
-]
-
 genericModuleSrcs = [
 	'genericModule/ModuleFile.cpp',
 	'genericModule/ModuleHeader.cpp',
@@ -373,7 +367,7 @@ libAudioSrcs = [
 	'loadAudio.cpp',
 	'saveAudio.cpp',
 	'fileInfo.cxx',
-	sndhSrcs,
+	'loadSNDH.cpp',
 	'loadWAV.cpp',
 	'fixedPoint/fixedPoint.cpp',
 	'openAL.cxx',

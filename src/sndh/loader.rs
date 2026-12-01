@@ -228,26 +228,19 @@ impl SndhMetadata
 		Ok(())
 	}
 
-	pub fn title(&self) -> &str
-	{
-		&self.title
-	}
-
-	pub fn artist(&self) -> &str
-	{
-		&self.artist
-	}
-
+	#[allow(unused)]
 	pub fn ripper(&self) -> &str
 	{
 		&self.ripper
 	}
 
+	#[allow(unused)]
 	pub fn converter(&self) -> &str
 	{
 		&self.converter
 	}
 
+	#[allow(unused)]
 	pub fn tune_count(&self) -> u8
 	{
 		self.tune_count
@@ -263,6 +256,7 @@ impl SndhMetadata
 		self.timer_frequency
 	}
 
+	#[allow(unused)]
 	pub fn year(&self) -> u32
 	{
 		self.year
@@ -273,16 +267,12 @@ impl SndhMetadata
 		self.timer
 	}
 
-	pub fn tune_times(&self) -> &[u16]
-	{
-		&self.tune_times
-	}
-
 	pub fn tune_frame_counts(&self) -> &[u32]
 	{
 		&self.tune_frame_counts
 	}
 
+	#[allow(unused)]
 	pub fn tune_names(&self) -> &[String]
 	{
 		&self.tune_names
