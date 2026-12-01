@@ -97,7 +97,9 @@ if not meson.is_subproject() and buildUtilities
 endif
 subdir('test', if_found: [crunchMake])
 if not meson.is_subproject()
-	subdir('harness')
+	if buildUtilities
+		subdir('harness')
+	endif
 	if get_option('bindings')
 		subdir('bindings')
 	endif
