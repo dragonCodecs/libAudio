@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
+use std::fmt::{self, Display};
 use std::fs::File;
 use std::io;
 use std::io::{Read, Seek, SeekFrom};
@@ -19,6 +20,7 @@ pub struct Sndh<'a>
 
 struct DecoderContext<'a>
 {
+	playback_buffer: Box<[u8]>,
 	emulator: AtariSTe<'a>,
 	total_playback_samples: usize,
 	generated_samples: usize,
@@ -58,8 +60,10 @@ impl Sndh<'_>
 		let metadata = loader.metadata();
 
 		// Copy the metadata for this SNDH into the [`FileInfo`]
-		let mut info = FileInfo::default();
-		info.sample_rate = atari_ste::SAMPLE_RATE;
+		let mut info = FileInfo {
+			sample_rate: atari_ste::SAMPLE_RATE,
+			..FileInfo::default()
+		};
 		metadata.load_file_info(&mut info);
 		// If there was a total play length set as a result, convert that into a total samples count
 		if info.total_time != 0 {
@@ -114,6 +118,11 @@ impl Sndh<'_>
 		}
 	}
 
+	pub fn file_info(&self) -> &FileInfo
+	{
+		&self.file_info
+	}
+
 	pub fn fill_buffer(&mut self, buffer: &mut [u8]) -> Result<usize, Error>
 	{
 		let ctx = self.decoder_ctx.as_mut();
@@ -145,6 +154,21 @@ impl Sndh<'_>
 		// Return how much we filled the buffer by
 		Ok(samples * 2)
 	}
+
+	pub fn playback_buffer(&self) -> &[u8]
+	{
+		&self.decoder_ctx.as_ref().playback_buffer
+	}
+}
+
+impl Drop for Sndh<'_>
+{
+	fn drop(&mut self)
+	{
+		let ctx = self.decoder_ctx.as_mut();
+		// Make sure to cleanly deinitialise the tune
+		ctx.emulator.exit();
+	}
 }
 
 impl DecoderContext<'_>
@@ -152,6 +176,7 @@ impl DecoderContext<'_>
 	pub fn new() -> Self
 	{
 		Self {
+			playback_buffer: unsafe { Box::new_zeroed_slice(8192).assume_init() },
 			emulator: AtariSTe::new(),
 			total_playback_samples: 0,
 			generated_samples: 0,
@@ -181,5 +206,21 @@ impl From<ice_decrunch::Error> for Error
 	fn from(error: ice_decrunch::Error) -> Self
 	{
 		Self::Decruncher(error)
+	}
+}
+
+impl Display for Error
+{
+	fn fmt(&self, fmt: &mut fmt::Formatter<'_>) -> fmt::Result
+	{
+		match self {
+			Self::Io(error) => write!(fmt, "I/O error: {error}"),
+			Self::Loader(error) => write!(fmt, "Loader error: {error}"),
+			Self::Decruncher(error) => write!(fmt, "Decruncher error: {error}"),
+			Self::InvalidSNDH => write!(fmt, "Invalid SNDH file"),
+			Self::InitFailure => write!(fmt, "Initialisation failed"),
+			Self::EmulationFailure => write!(fmt, "Emulation failure while playing SNDH file"),
+			Self::EndOfFile => write!(fmt, "End of SNDH file reached"),
+		}
 	}
 }
