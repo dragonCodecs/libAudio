@@ -429,21 +429,22 @@ public:
 };
 #endif // ENABLE_WAVPACK
 
+struct Sndh;
+
 struct sndh_t final : public audioFile_t
 {
 private:
-	struct decoderContext_t;
-	std::unique_ptr<decoderContext_t> decoderCtx;
+	Sndh *self{nullptr};
 
 	void ensurePlayable() noexcept override;
 
 public:
-	sndh_t(fd_t &&fd) noexcept;
+	sndh_t() noexcept;
+	~sndh_t() noexcept final;
 	static sndh_t *openR(const char *fileName) noexcept;
 	static bool isSNDH(const char *fileName) noexcept;
 	static bool isSNDH(int32_t fd) noexcept;
-	decoderContext_t *context() const noexcept { return decoderCtx.get(); }
-	bool valid() const noexcept { return bool(decoderCtx) && _fd.valid(); }
+	bool valid() const noexcept { return self != nullptr; }
 
 	int64_t fillBuffer(void *buffer, uint32_t length) final;
 };

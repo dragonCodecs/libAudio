@@ -41,4 +41,6 @@ template<typename T> struct slice_t
 	}
 };
 
+struct u8Slice_t : public slice_t<uint8_t> {};
+
 #endif /*RUST_API_HXX*/
