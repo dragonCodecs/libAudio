@@ -60,7 +60,7 @@ const STACK_TOP: u32 = STACK_BASE + STACK_SIZE;
 const HEAP_BASE: u32 = 0x700000;
 const HEAP_SIZE: u32 = 0x100000;
 
-const SAMPLE_RATE: u32 = 48_000;
+pub const SAMPLE_RATE: u32 = 48_000;
 
 impl<'a> AtariSTe<'a>
 {
