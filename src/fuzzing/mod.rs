@@ -82,9 +82,9 @@ pub(crate) fn parse_inst_stream(stream: &str) -> Vec<FuzzerInstruction>
 	{
 		let value = value.trim();
 		if let Some(data) = value.strip_prefix("0x") {
-			T::from_str_radix(data, 16).expect(&value)
+			T::from_str_radix(data, 16).expect(value)
 		} else {
-			T::from_str_radix(value, 10).expect(&value)
+			T::from_str_radix(value, 10).expect(value)
 		}
 	}
 
