@@ -96,8 +96,24 @@ libVorbisFile = dependency('vorbisfile', required: requiresVorbis, allow_fallbac
 libVorbisEnc = dependency('vorbisenc', required: requiresVorbis, allow_fallback: true, disabler: true)
 
 requiresOpus = extraFormats.contains('opus')
-libOpusFile = dependency('opusfile', required: requiresOpus, allow_fallback: true)
-libOpusEnc = dependency('libopusenc', required: requiresOpus, allow_fallback: true)
+libOpusFile = dependency(
+	'opusfile',
+	required: requiresOpus,
+	allow_fallback: true,
+	default_options: [
+		# Don't bother with the Opus testsuite by default
+		'opus:tests=false'
+	],
+)
+libOpusEnc = dependency(
+	'libopusenc',
+	required: requiresOpus,
+	allow_fallback: true,
+	default_options: [
+		# Don't bother with the Opus testsuite by default
+		'opus:tests=false'
+	],
+)
 
 requiresFlac = extraFormats.contains('flac')
 libFLAC = dependency('flac', required: requiresFlac, allow_fallback: true, disabler: true)
