@@ -3,9 +3,9 @@
 
 use super::{Motorola68k, StepResult};
 use crate::emulator::MemoryMap;
+use crate::emulator::cpu::m68k::instruction::DecodedOperation;
 use crate::emulator::ram::Ram;
 use crate::fuzzing::{FuzzerValue, parse_inst_stream};
-use crate::emulator::cpu::m68k::instruction::DecodedOperation;
 
 const STE_RAM_SIZE: usize = 8 * 1024 * 1024;
 
@@ -3050,59 +3050,81 @@ fn run_tst()
 }
 
 #[test]
-fn run_fuzzer() {
-    let content = include_bytes!("fuzzer_tests.ins");
-    let fuzzer_tests = parse_inst_stream(&String::from_utf8_lossy(content));
+fn run_fuzzer()
+{
+	let content = include_bytes!("fuzzer_tests.ins");
+	let fuzzer_tests = parse_inst_stream(&String::from_utf8_lossy(content));
 
-    let (mut cpu, mut memory_map) = new_m68k();
-    cpu.execute_from(0x00000000, 0x00800000, true);
-    for fuzzer in fuzzer_tests {
-        memory_map.write_address(fuzzer.address.into(), fuzzer.instruction);
-        if let Some(immediate) = fuzzer.immediate {
-            let imm_address = fuzzer.address + 2;
-            for (index, value) in immediate.iter().enumerate() {
-                memory_map.write_address(imm_address + index as u32, *value);
-            }
-        }
-        let decoded_instruction: DecodedOperation = fuzzer.instruction.into();
-        assert_eq!(format!("{}", decoded_instruction), fuzzer.disassembly);
-        for input in fuzzer.inputs {
-            match input {
-                FuzzerValue::Register(register_value) => {
-                    match &register_value.register[0..1] {
-                        "D" => cpu.write_data_register(usize::from_str_radix(&register_value.register[1..], 10).unwrap(), register_value.value),
-                        "A" => cpu.write_addr_register(usize::from_str_radix(&register_value.register[1..], 10).unwrap(), register_value.value),
-                        _ => match register_value.register.as_str() {
-                            "CCR" => cpu.write_status((cpu.read_status() & !0x001f) ^ (register_value.value as u16)),
-                            _ => unreachable!(),
-                        },
-                    };
-                },
-                FuzzerValue::Address(address_value) => match address_value.value_size {
-                    crate::fuzzing::FuzzerValueSize::Byte => memory_map.write_address(address_value.address, address_value.value as u8),
-                    crate::fuzzing::FuzzerValueSize::Word => memory_map.write_address(address_value.address, address_value.value as u16),
-                    crate::fuzzing::FuzzerValueSize::Long => memory_map.write_address(address_value.address, address_value.value as u32),
-                }
-            };
-        }
-        run_step(&mut cpu, false);
-        for output in fuzzer.outputs {
-            match output {
-                FuzzerValue::Register(register_value) => {
-                    match &register_value.register[0..1] {
-                        "D" => assert_eq!(cpu.read_data_register(usize::from_str_radix(&register_value.register[1..], 10).unwrap()), register_value.value.into()),
-                        "A" => assert_eq!(cpu.read_addr_register(usize::from_str_radix(&register_value.register[1..], 10).unwrap()), register_value.value.into()),
-                        _ => unreachable!(),
-                    };
-                },
-                FuzzerValue::Address(address_value) => {
-                    match address_value.value_size {
-                        crate::fuzzing::FuzzerValueSize::Byte => assert_eq!(memory_map.read_address::<u8>(address_value.address), address_value.value as u8),
-                        crate::fuzzing::FuzzerValueSize::Word => assert_eq!(memory_map.read_address::<u16>(address_value.address), address_value.value as u16),
-                        crate::fuzzing::FuzzerValueSize::Long => assert_eq!(memory_map.read_address::<u32>(address_value.address), address_value.value as u32),
-                    }
-                }
-            }
-        }
-    }
+	let (mut cpu, mut memory_map) = new_m68k();
+	cpu.execute_from(0x00000000, 0x00800000, true);
+	for fuzzer in fuzzer_tests {
+		memory_map.write_address(fuzzer.address, fuzzer.instruction);
+		if let Some(immediate) = fuzzer.immediate {
+			let imm_address = fuzzer.address + 2;
+			for (index, value) in immediate.iter().enumerate() {
+				memory_map.write_address(imm_address + index as u32, *value);
+			}
+		}
+		let decoded_instruction: DecodedOperation = fuzzer.instruction.into();
+		assert_eq!(format!("{}", decoded_instruction), fuzzer.disassembly);
+		for input in fuzzer.inputs {
+			match input {
+				FuzzerValue::Register(register_value) => {
+					match &register_value.register[0..1] {
+						"D" => {
+							cpu.write_data_register(register_value.register[1..].parse().unwrap(), register_value.value)
+						},
+						"A" => {
+							cpu.write_addr_register(register_value.register[1..].parse().unwrap(), register_value.value)
+						},
+						_ => match register_value.register.as_str() {
+							"CCR" => cpu.write_status((cpu.read_status() & !0x001f) ^ (register_value.value as u16)),
+							_ => unreachable!(),
+						},
+					};
+				},
+				FuzzerValue::Address(address_value) => match address_value.value_size {
+					crate::fuzzing::FuzzerValueSize::Byte => {
+						memory_map.write_address(address_value.address, address_value.value as u8)
+					},
+					crate::fuzzing::FuzzerValueSize::Word => {
+						memory_map.write_address(address_value.address, address_value.value as u16)
+					},
+					crate::fuzzing::FuzzerValueSize::Long => {
+						memory_map.write_address(address_value.address, address_value.value)
+					},
+				},
+			};
+		}
+		run_step(&mut cpu, false);
+		for output in fuzzer.outputs {
+			match output {
+				FuzzerValue::Register(register_value) => {
+					match &register_value.register[0..1] {
+						"D" => assert_eq!(
+							cpu.read_data_register(register_value.register[1..].parse().unwrap()),
+							register_value.value
+						),
+						"A" => assert_eq!(
+							cpu.read_addr_register(register_value.register[1..].parse().unwrap()),
+							register_value.value
+						),
+						_ => unreachable!(),
+					};
+				},
+				FuzzerValue::Address(address_value) => match address_value.value_size {
+					crate::fuzzing::FuzzerValueSize::Byte => {
+						assert_eq!(memory_map.read_address::<u8>(address_value.address), address_value.value as u8)
+					},
+					crate::fuzzing::FuzzerValueSize::Word => assert_eq!(
+						memory_map.read_address::<u16>(address_value.address),
+						address_value.value as u16
+					),
+					crate::fuzzing::FuzzerValueSize::Long => {
+						assert_eq!(memory_map.read_address::<u32>(address_value.address), address_value.value)
+					},
+				},
+			}
+		}
+	}
 }
