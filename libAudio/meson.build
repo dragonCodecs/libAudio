@@ -7,6 +7,8 @@ forceFallbackFor = get_option('force_fallback_for')
 
 extraArgs = []
 
+staticBuild = get_option('default_library') == 'static'
+
 # Required dependencies
 threading = dependency('threads')
 # Check if OpenAL is being forced into fallback
@@ -208,7 +210,17 @@ elif target_machine.system() == 'windows' and target_machine.cpu_family() == 'x8
 	optimFROGFallback += ['optimfrog-win-x64']
 endif
 
-libOptimFROG = dependency('optimfrog', required: requiresOptimFROG, fallback: optimFROGFallback)
+# If we're forcing fallback and we know we have an OptimFROG for this platform and we're not in a static build mode,
+# then invoke the subproject manually so the fallback becomes available in the dependency() call after.
+if not staticBuild
+	if forcedFallback and optimFROGFallback.length() != 0
+		subproject(optimFROGFallback[0], required: requiresOptimFROG)
+	endif
+
+	libOptimFROG = dependency('optimfrog', required: requiresOptimFROG, fallback: optimFROGFallback)
+else
+	libOptimFROG = disabler()
+endif
 
 extraSrcs = []
 extraDeps = []
@@ -413,7 +425,7 @@ libAudioRS = libAudioPackage.library(rust_abi: 'c')
 
 rust.test('libAudio-rs', libAudioRS)
 
-if get_option('default_library') != 'static'
+if not staticBuild
 	libAudioLibrary = library(
 		'libAudio',
 		libAudioSrcs + extraSrcs,
