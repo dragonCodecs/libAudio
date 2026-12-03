@@ -115,7 +115,16 @@ if not libMPC.found()
 endif
 
 requiresWavpack = extraFormats.contains('wavpack')
-libWavPack = dependency('wavpack', version: '>=5.0.0', required: requiresWavpack, allow_fallback: true)
+libWavPack = dependency(
+	'wavpack',
+	version: '>=5.0.0',
+	required: requiresWavpack,
+	allow_fallback: true,
+	default_options: [
+		# Don't bother with the WavPack testsuite by default
+		'tests=false'
+	],
+)
 
 if libWavPack.found() and libWavPack.type_name() != 'internal'
 	cxx.has_header_symbol('wavpack/wavpack.h', 'WavpackOpenFileInputEx64', dependencies: libWavPack, required: true)
