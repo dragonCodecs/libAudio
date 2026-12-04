@@ -16,12 +16,20 @@ pub struct Wav
 
 struct DecoderContext
 {
+	input_buffer: Box<[u8]>,
+	bytes_available: usize,
+	bytes_used: usize,
 	playback_buffer: Box<[u8]>,
 	file: File,
 	file_length: u64,
 	format: FormatTag,
 	bits_per_sample: u16,
 	data_end_offset: u64,
+}
+
+trait SampleFromData<const N: usize, const M: usize>: Sized
+{
+	fn to_sample(data: &[u8; N]) -> [u8; M];
 }
 
 #[repr(u16)]
@@ -37,6 +45,7 @@ pub enum Error
 	Io(io::Error),
 	InvalidWAV,
 	EndOfFile,
+	UnsupportedBitsPerSample,
 }
 
 const FORMAT_CHUNK: [u8; 4] = *b"fmt ";
@@ -138,7 +147,19 @@ impl Wav
 
 	pub fn fill_buffer(&mut self, buffer: &mut [u8]) -> Result<usize, Error>
 	{
-		Err(Error::EndOfFile)
+		let ctx = self.decoder_ctx.as_mut();
+		// Check if we're already at the end of the file's data
+		let offset = ctx.file.stream_position()?;
+		if offset >= ctx.data_end_offset {
+			Err(Error::EndOfFile)
+		} else {
+			let remaining_bytes = ctx.data_end_offset - offset;
+			match ctx.format {
+				FormatTag::Pcm => ctx.read_pcm_samples(buffer, remaining_bytes),
+				FormatTag::Adpcm => ctx.read_adpcm_samples(buffer, remaining_bytes),
+				FormatTag::IeeeFloat => ctx.read_float_samples(buffer, remaining_bytes),
+			}
+		}
 	}
 
 	pub fn playback_buffer(&self) -> &[u8]
@@ -152,6 +173,9 @@ impl DecoderContext
 	pub fn new(file: File, file_length: u64) -> Self
 	{
 		Self {
+			input_buffer: unsafe { Box::new_zeroed_slice(8192).assume_init() },
+			bytes_available: 0,
+			bytes_used: 0,
 			playback_buffer: unsafe { Box::new_zeroed_slice(8192).assume_init() },
 			file,
 			file_length,
@@ -236,6 +260,129 @@ impl DecoderContext
 			16
 		}
 	}
+
+	pub fn read_pcm_samples(&mut self, buffer: &mut [u8], remaining_bytes: u64) -> Result<usize, Error>
+	{
+		match self.bits_per_sample {
+			// 8-bit sample reader
+			8 => self.read_int_samples::<i8, 1, 1>(buffer, remaining_bytes),
+			// 16-bit sample reader
+			16 => self.read_int_samples::<i16, 2, 2>(buffer, remaining_bytes),
+			// 24-bit sample reader
+			24 => self.read_int_samples::<i16, 3, 2>(buffer, remaining_bytes),
+			// 32-bit sample reader
+			32 => self.read_int_samples::<i16, 4, 2>(buffer, remaining_bytes),
+			_ => Err(Error::UnsupportedBitsPerSample),
+		}
+	}
+
+	pub fn read_adpcm_samples(&mut self, buffer: &mut [u8], remaining_bytes: u64) -> Result<usize, Error>
+	{
+		Err(Error::EndOfFile)
+	}
+
+	pub fn read_float_samples(&mut self, buffer: &mut [u8], remaining_bytes: u64) -> Result<usize, Error>
+	{
+		Err(Error::EndOfFile)
+	}
+
+	fn read_int_samples<T, const N: usize, const M: usize>(
+		&mut self,
+		buffer: &mut [u8],
+		mut remaining_bytes: u64,
+	) -> Result<usize, Error>
+	where
+		T: SampleFromData<N, M>,
+	{
+		// Figure out how many samples we can fit in the buffer
+		let length = buffer.len();
+		let samples = u64::min(length as u64, remaining_bytes) as usize / N;
+		// Now iterate and extract samples, converting them to the output format as we go
+		let mut offset = 0;
+		for _ in 0..samples {
+			let mut data = [0; N];
+			self.copy_data_to(&mut data, remaining_bytes)?;
+			buffer[offset..offset + M].copy_from_slice(&T::to_sample(&data));
+			remaining_bytes -= N as u64;
+			offset += M;
+		}
+		Ok(offset)
+	}
+
+	fn copy_data_to(&mut self, buffer: &mut [u8], remaining_bytes: u64) -> Result<(), Error>
+	{
+		// Read another block of data from the file if required
+		let consumed = self.maybe_read_data(remaining_bytes)?;
+		// Figure out how much data we have to fill the buffer with, and fill it with what we have
+		let amount = usize::min(self.bytes_available - self.bytes_used, buffer.len());
+		let bytes_used = self.bytes_used;
+		buffer[0..amount].copy_from_slice(&self.input_buffer[bytes_used..bytes_used + amount]);
+		self.bytes_used += amount;
+		// If that was enough, early return
+		if amount == buffer.len() {
+			return Ok(());
+		}
+		// If not, try and get a bit more data
+		self.maybe_read_data(remaining_bytes - consumed)?;
+		// Copy in the remainder of the data needed to the end of the buffer
+		let bytes_used = self.bytes_used;
+		let length = buffer.len();
+		let remainder = length - amount;
+		buffer[amount..length].copy_from_slice(&self.input_buffer[bytes_used..bytes_used + remainder]);
+		self.bytes_used += remainder;
+		Ok(())
+	}
+
+	fn maybe_read_data(&mut self, remaining_bytes: u64) -> Result<u64, Error>
+	{
+		// If all the data has been consumed from the buffer, fetch a new one
+		if self.bytes_used == self.bytes_available {
+			// Calculate how many bytes we should be getting next, and get them
+			let amount = u64::min(self.input_buffer.len() as u64, remaining_bytes) as usize;
+			self.file.read_exact(&mut self.input_buffer[0..amount])?;
+			// Update the tracking now we have that data
+			self.bytes_available = amount;
+			self.bytes_used = 0;
+			Ok(amount as u64)
+		} else {
+			Ok(0)
+		}
+	}
+}
+
+impl SampleFromData<1, 1> for i8
+{
+	fn to_sample(data: &[u8; 1]) -> [u8; 1]
+	{
+		[(data[0] & 0x80)]
+	}
+}
+
+impl SampleFromData<2, 2> for i16
+{
+	fn to_sample(data: &[u8; 2]) -> [u8; 2]
+	{
+		let sample = ((data[1] as u16) << 8) | (data[0] as u16);
+		sample.to_ne_bytes()
+	}
+}
+
+impl SampleFromData<3, 2> for i16
+{
+	fn to_sample(data: &[u8; 3]) -> [u8; 2]
+	{
+		let sample = ((data[2] as u16) << 8) | (data[1] as u16);
+		sample.to_ne_bytes()
+	}
+}
+
+impl SampleFromData<4, 2> for i16
+{
+	fn to_sample(data: &[u8; 4]) -> [u8; 2]
+	{
+		let sample = ((data[3] as u16) << 8) | (data[2] as u16);
+		sample.to_ne_bytes()
+	}
 }
 
 impl TryFrom<u16> for FormatTag
@@ -269,6 +416,7 @@ impl Display for Error
 			Self::Io(error) => write!(fmt, "I/O error: {error}"),
 			Self::InvalidWAV => write!(fmt, "Invalid WAV file"),
 			Self::EndOfFile => write!(fmt, "End of WAV file reached"),
+			Self::UnsupportedBitsPerSample => write!(fmt, "Unsupported bits per sample"),
 		}
 	}
 }
