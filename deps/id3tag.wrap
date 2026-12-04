@@ -11,4 +11,4 @@ patch_hash = 0c35e7327c631740e79f9376e795d5bf85d65f67e738ce8d1bf06ad5396173c7
 wrapdb_version = 0.16.4-1
 
 [provide]
-id3tag = id3tag
+dependency_names = id3tag
