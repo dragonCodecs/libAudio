@@ -358,7 +358,7 @@ impl SampleFromData<1, 1> for i8
 {
 	fn to_sample(data: &[u8; 1]) -> [u8; 1]
 	{
-		[(data[0] & 0x80)]
+		[(data[0] ^ 0x80)]
 	}
 }
 
@@ -436,4 +436,10 @@ impl Display for Error
 			Self::UnsupportedBitsPerSample => write!(fmt, "Unsupported bits per sample"),
 		}
 	}
+}
+
+#[cfg(test)]
+mod tests
+{
+	include!("tests/wav.rs");
 }
