@@ -55,17 +55,11 @@ void sndh_t::ensurePlayable() noexcept
 
 void *sndhOpenR(const char *fileName) { return sndh_t::openR(fileName); }
 
-int64_t sndh_t::fillBuffer(void *const bufferPtr, const uint32_t length)
-{
-	return sndh_fill_buffer(self, bufferPtr, length);
-}
+int64_t sndh_t::fillBuffer(void *const buffer, const uint32_t length)
+	{ return sndh_fill_buffer(self, buffer, length); }
 
 bool isSNDH(const char *fileName) { return sndh_t::isSNDH(fileName); }
-
-bool sndh_t::isSNDH(const int32_t fd) noexcept
-{
-	return is_sndh(fd);
-}
+bool sndh_t::isSNDH(const int32_t fd) noexcept { return is_sndh(fd); }
 
 bool sndh_t::isSNDH(const char *const fileName) noexcept
 {
