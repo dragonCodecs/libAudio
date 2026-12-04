@@ -16,6 +16,11 @@
 
 using substrate::make_unique_nothrow;
 
+extern "C"
+{
+	bool is_wav(int32_t fd);
+}
+
 /*!
  * @internal
  * Internal structure for holding the decoding context for a given WAV file
@@ -366,19 +371,7 @@ bool isWAV(const char *fileName) { return wav_t::isWAV(fileName); }
  * @note This function does not check the file extension, but rather
  * the file contents to see if it is a WAV file or not
  */
-bool wav_t::isWAV(const int32_t fd) noexcept
-{
-	std::array<char, 4> riffMagic{};
-	std::array<char, 4> waveMagic{};
-	return
-		fd != -1 &&
-		static_cast<size_t>(read(fd, riffMagic.data(), riffMagic.size())) == riffMagic.size() &&
-		lseek(fd, 4, SEEK_CUR) == 8 &&
-		static_cast<size_t>(read(fd, waveMagic.data(), waveMagic.size())) == waveMagic.size() &&
-		lseek(fd, 0, SEEK_SET) == 0 &&
-		riffMagic == libAudio::wave::riffMagic &&
-		waveMagic == libAudio::wave::waveMagic;
-}
+bool wav_t::isWAV(const int32_t fd) noexcept { return is_wav(fd); }
 
 /*!
  * Checks the file given by \p fileName for whether it is a WAV
