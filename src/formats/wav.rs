@@ -21,6 +21,7 @@ struct DecoderContext
 	file_length: u64,
 	format: FormatTag,
 	bits_per_sample: u16,
+	data_end_offset: u64,
 }
 
 #[repr(u16)]
@@ -39,6 +40,7 @@ pub enum Error
 }
 
 const FORMAT_CHUNK: [u8; 4] = *b"fmt ";
+const DATA_CHUNK: [u8; 4] = *b"data";
 
 const RIFF_MAGIC: [u8; 4] = *b"RIFF";
 const WAVE_MAGIC: [u8; 4] = *b"WAVE";
@@ -73,15 +75,35 @@ impl Wav
 		// Create the decoder context and use that to find the format chunk
 		let mut ctx = Box::new(DecoderContext::new(file, file_length));
 		ctx.skip_to_chunk(FORMAT_CHUNK)?;
-		let offset = ctx.file.stream_position()?;
 		// Read out and validate the chunk's length
 		ctx.file.read_exact(&mut chunk_length)?;
 		let chunk_length = u32::from_le_bytes(chunk_length);
-		if chunk_length < 16 || chunk_length as u64 > file_length.saturating_sub(offset + 4) {
+		let offset = ctx.file.stream_position()?;
+		if chunk_length < 16 || chunk_length as u64 > file_length.saturating_sub(offset) {
 			return Err(Error::InvalidWAV);
 		}
 		// Now read out the format chunk's data
 		ctx.read_format(&mut info)?;
+		// If there are any bytes left in this chunk (eg, because it's an extended WAV file), skip them
+		ctx.file.seek(SeekFrom::Current(chunk_length as i64 - 16))?;
+
+		// Now locate the data chunk and consume + validate its length field
+		ctx.skip_to_chunk(DATA_CHUNK)?;
+		let mut chunk_length = [0; 4];
+		ctx.file.read_exact(&mut chunk_length)?;
+		let chunk_length = u32::from_le_bytes(chunk_length);
+		let offset = ctx.file.stream_position()?;
+		if chunk_length as u64 > file_length.saturating_sub(offset) {
+			return Err(Error::InvalidWAV);
+		}
+
+		// Finally, calculate the total time for this track and where the end of the data chunk should be
+		info.total_time = {
+			let mut total_time = chunk_length / info.channels as u32;
+			total_time /= ctx.bits_per_sample as u32 / 8;
+			total_time / info.sample_rate
+		} as u64;
+		ctx.data_end_offset = chunk_length as u64 + offset;
 
 		Ok(Self {
 			file_info: info,
@@ -135,6 +157,7 @@ impl DecoderContext
 			file_length,
 			format: FormatTag::Pcm,
 			bits_per_sample: 16,
+			data_end_offset: 0,
 		}
 	}
 
@@ -169,6 +192,7 @@ impl DecoderContext
 	{
 		let mut format = [0; 2];
 		self.file.read_exact(&mut format)?;
+		// Convert and see if this is a format we support
 		self.format = u16::from_le_bytes(format).try_into()?;
 		let mut channels = [0; 2];
 		self.file.read_exact(&mut channels)?;
