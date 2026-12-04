@@ -1,7 +1,14 @@
-[wrap-git]
-url = https://github.com/dragonCodecs/libid3tag.git
-revision = head
-clone-recursive = false
+[wrap-file]
+directory = id3tag-0.16.4-source
+source_url = https://codeberg.org/tenacityteam/libid3tag/releases/download/0.16.4/id3tag-0.16.4-source.tar.gz
+source_filename = id3tag-0.16.4-source.tar.gz
+source_hash = 8b6bc96016f6ab3a52b753349ed442e15181de9db1df01884f829e3d4f3d1e78
+source_fallback_url = https://wrapdb.mesonbuild.com/v2/id3tag_0.16.4-1/get_source/id3tag-0.16.4-source.tar.gz
+patch_filename = id3tag_0.16.4-1_patch.zip
+patch_url = https://wrapdb.mesonbuild.com/v2/id3tag_0.16.4-1/get_patch
+patch_fallback_url = https://github.com/mesonbuild/wrapdb/releases/download/id3tag_0.16.4-1/id3tag_0.16.4-1_patch.zip
+patch_hash = 0c35e7327c631740e79f9376e795d5bf85d65f67e738ce8d1bf06ad5396173c7
+wrapdb_version = 0.16.4-1
 
 [provide]
-id3tag = id3tag_dep
+id3tag = id3tag
