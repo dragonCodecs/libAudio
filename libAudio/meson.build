@@ -96,7 +96,15 @@ libVorbisFile = dependency('vorbisfile', required: requiresVorbis, allow_fallbac
 libVorbisEnc = dependency('vorbisenc', required: requiresVorbis, allow_fallback: true, disabler: true)
 
 requiresOpus = extraFormats.contains('opus')
-libOpusFile = dependency('opusfile', required: requiresOpus, allow_fallback: true)
+libOpusFile = dependency(
+	'opusfile',
+	required: requiresOpus,
+	allow_fallback: true,
+	default_options: [
+		# Disable HTTP support in libopusfile - we're not using it, and it saves on needing OpenSSL
+		'http=false',
+	],
+)
 libOpusEnc = dependency('libopusenc', required: requiresOpus, allow_fallback: true)
 
 requiresFlac = extraFormats.contains('flac')
