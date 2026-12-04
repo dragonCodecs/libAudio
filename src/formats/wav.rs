@@ -276,9 +276,9 @@ impl DecoderContext
 		}
 	}
 
-	pub fn read_adpcm_samples(&mut self, buffer: &mut [u8], remaining_bytes: u64) -> Result<usize, Error>
+	pub fn read_adpcm_samples(&mut self, _buffer: &mut [u8], _remaining_bytes: u64) -> Result<usize, Error>
 	{
-		Err(Error::EndOfFile)
+		todo!()
 	}
 
 	pub fn read_float_samples(&mut self, buffer: &mut [u8], remaining_bytes: u64) -> Result<usize, Error>
