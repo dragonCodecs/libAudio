@@ -265,13 +265,13 @@ impl DecoderContext
 	{
 		match self.bits_per_sample {
 			// 8-bit sample reader
-			8 => self.read_int_samples::<i8, 1, 1>(buffer, remaining_bytes),
+			8 => self.read_samples::<i8, 1, 1>(buffer, remaining_bytes),
 			// 16-bit sample reader
-			16 => self.read_int_samples::<i16, 2, 2>(buffer, remaining_bytes),
+			16 => self.read_samples::<i16, 2, 2>(buffer, remaining_bytes),
 			// 24-bit sample reader
-			24 => self.read_int_samples::<i16, 3, 2>(buffer, remaining_bytes),
+			24 => self.read_samples::<i16, 3, 2>(buffer, remaining_bytes),
 			// 32-bit sample reader
-			32 => self.read_int_samples::<i16, 4, 2>(buffer, remaining_bytes),
+			32 => self.read_samples::<i16, 4, 2>(buffer, remaining_bytes),
 			_ => Err(Error::UnsupportedBitsPerSample),
 		}
 	}
@@ -283,10 +283,14 @@ impl DecoderContext
 
 	pub fn read_float_samples(&mut self, buffer: &mut [u8], remaining_bytes: u64) -> Result<usize, Error>
 	{
-		Err(Error::EndOfFile)
+		if self.bits_per_sample == 32 {
+			self.read_samples::<f32, 4, 2>(buffer, remaining_bytes)
+		} else {
+			Err(Error::UnsupportedBitsPerSample)
+		}
 	}
 
-	fn read_int_samples<T, const N: usize, const M: usize>(
+	fn read_samples<T, const N: usize, const M: usize>(
 		&mut self,
 		buffer: &mut [u8],
 		mut remaining_bytes: u64,
@@ -381,6 +385,19 @@ impl SampleFromData<4, 2> for i16
 	fn to_sample(data: &[u8; 4]) -> [u8; 2]
 	{
 		let sample = ((data[3] as u16) << 8) | (data[2] as u16);
+		sample.to_ne_bytes()
+	}
+}
+
+impl SampleFromData<4, 2> for f32
+{
+	fn to_sample(data: &[u8; 4]) -> [u8; 2]
+	{
+		// Convert the sample to a proper float from the input buffer
+		let sample = f32::from_le_bytes(*data);
+		// Scale it and then turn it into the output type
+		let sample = (sample * i16::MAX as f32) as i16;
+		// Convert it back to bytes to return
 		sample.to_ne_bytes()
 	}
 }
