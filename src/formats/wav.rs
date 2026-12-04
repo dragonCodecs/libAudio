@@ -17,7 +17,8 @@ pub struct Wav
 struct DecoderContext
 {
 	playback_buffer: Box<[u8]>,
-	//
+	file: File,
+	file_length: u64,
 }
 pub enum Error
 {
@@ -25,6 +26,8 @@ pub enum Error
 	InvalidWAV,
 	EndOfFile,
 }
+
+const FORMAT_CHUNK: [u8; 4] = *b"fmt ";
 
 const RIFF_MAGIC: [u8; 4] = *b"RIFF";
 const WAVE_MAGIC: [u8; 4] = *b"WAVE";
@@ -40,11 +43,25 @@ impl Wav
 		if !Self::is_wav(&mut file) {
 			return Err(Error::InvalidWAV);
 		}
-		// Create the decoding context and initial FileInfo
-		let mut ctx = Box::new(DecoderContext::new());
+		// Create an initial FileInfo
 		let mut info = FileInfo::default();
 		// Figure out how long the file is exactly
 		let file_length = file.metadata()?.len();
+
+		// As we already know (because of `is_wav`) that there's a RIFF header for a WAVE file,
+		// start by reading out the RIFF chunk's length, validating it, and then skipping to the
+		// end of the RIFF chunk where a new chunk should start, and shouuld be a format chunk.
+		// NB: No WAV file can actually be bigger than 4GiB!
+		file.seek(SeekFrom::Start(4))?;
+		let mut chunk_length = [0; 4];
+		file.read_exact(&mut chunk_length)?;
+		if u32::from_le_bytes(chunk_length) as u64 > file_length.saturating_sub(8) {
+			return Err(Error::InvalidWAV);
+		}
+		file.seek(SeekFrom::Current(4))?;
+		// Create the decoder context and use that to find the format chunk
+		let mut ctx = Box::new(DecoderContext::new(file, file_length));
+		ctx.skip_to_chunk(FORMAT_CHUNK)?;
 
 		Ok(Self {
 			file_info: info,
@@ -64,8 +81,8 @@ impl Wav
 			let Ok(position) = file.seek(SeekFrom::Start(0)) &&
 			position == 0
 		{
-			// All valid WAV files are RIFF files, and immediately following their RIFF headers
-			// are a WAVE header - both denoted by their FourCCs.
+			// All valid WAV files are RIFF files, and in their RIFF headers should be found
+			// the WAVE file format ID - both denoted by their FourCCs.
 			riff_magic == RIFF_MAGIC || wave_magic == WAVE_MAGIC
 		} else {
 			false
@@ -90,11 +107,40 @@ impl Wav
 
 impl DecoderContext
 {
-	pub fn new() -> Self
+	pub fn new(file: File, file_length: u64) -> Self
 	{
 		Self {
 			playback_buffer: unsafe { Box::new_zeroed_slice(8192).assume_init() },
+			file,
+			file_length,
 		}
+	}
+
+	pub fn skip_to_chunk(&mut self, chunk_name: [u8; 4]) -> Result<(), Error>
+	{
+		// First read out the current chunk's FourCC tag
+		let mut chunk_tag = [0; 4];
+		self.file.read_exact(&mut chunk_tag)?;
+
+		// Now get where we are in the file, and make sure that each read doesn't wind up blowing the file size
+		let mut offset = self.file.stream_position()?;
+		while chunk_tag != chunk_name && offset < self.file_length {
+			// Extract the chunk's length
+			let mut chunk_length = [0; 4];
+			self.file.read_exact(&mut chunk_length)?;
+			// Make sure the length does not exceed the file's size
+			let chunk_length = u32::from_le_bytes(chunk_length);
+			if chunk_length as u64 > self.file_length - offset {
+				return Err(Error::InvalidWAV);
+			}
+			// Otherwise seek past this chunk
+			self.file.seek(SeekFrom::Current(chunk_length as i64))?;
+			// Read the new chunk tag and update our offset tally
+			self.file.read_exact(&mut chunk_tag)?;
+			offset += chunk_length as u64 + 8;
+		}
+		// Return if we got a match as an Err or Ok
+		(chunk_tag == chunk_name).ok_or(Error::InvalidWAV)
 	}
 }
 
