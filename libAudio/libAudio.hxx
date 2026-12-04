@@ -205,25 +205,22 @@ public:
 };
 #endif // ENABLE_FLAC
 
+struct Wav;
+
 struct wav_t final : public audioFile_t
 {
 private:
-	struct decoderContext_t;
-	std::unique_ptr<decoderContext_t> decoderCtx;
+	Wav *self{nullptr};
 
 	void ensurePlayable() noexcept override;
 
-	bool skipToChunk(const std::array<char, 4> &chunkName) const noexcept;
-	bool readFormat() noexcept;
-
 public:
 	wav_t() noexcept;
-	wav_t(fd_t &&fd) noexcept;
+	~wav_t() noexcept final;
 	static wav_t *openR(const char *fileName) noexcept;
 	static bool isWAV(const char *fileName) noexcept;
 	static bool isWAV(int32_t fd) noexcept;
-	decoderContext_t *context() const noexcept { return decoderCtx.get(); }
-	bool valid() const noexcept { return bool(decoderCtx) && _fd.valid(); }
+	bool valid() const noexcept { return self != nullptr; }
 
 	int64_t fillBuffer(void *buffer, uint32_t length) final;
 };
