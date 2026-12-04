@@ -19,7 +19,18 @@ struct DecoderContext
 	playback_buffer: Box<[u8]>,
 	file: File,
 	file_length: u64,
+	format: FormatTag,
+	bits_per_sample: u16,
 }
+
+#[repr(u16)]
+enum FormatTag
+{
+	Pcm = 1,
+	Adpcm = 2,
+	IeeeFloat = 3,
+}
+
 pub enum Error
 {
 	Io(io::Error),
@@ -62,6 +73,15 @@ impl Wav
 		// Create the decoder context and use that to find the format chunk
 		let mut ctx = Box::new(DecoderContext::new(file, file_length));
 		ctx.skip_to_chunk(FORMAT_CHUNK)?;
+		let offset = ctx.file.stream_position()?;
+		// Read out and validate the chunk's length
+		ctx.file.read_exact(&mut chunk_length)?;
+		let chunk_length = u32::from_le_bytes(chunk_length);
+		if chunk_length < 16 || chunk_length as u64 > file_length.saturating_sub(offset + 4) {
+			return Err(Error::InvalidWAV);
+		}
+		// Now read out the format chunk's data
+		ctx.read_format(&mut info)?;
 
 		Ok(Self {
 			file_info: info,
@@ -113,6 +133,8 @@ impl DecoderContext
 			playback_buffer: unsafe { Box::new_zeroed_slice(8192).assume_init() },
 			file,
 			file_length,
+			format: FormatTag::Pcm,
+			bits_per_sample: 16,
 		}
 	}
 
@@ -141,6 +163,69 @@ impl DecoderContext
 		}
 		// Return if we got a match as an Err or Ok
 		(chunk_tag == chunk_name).ok_or(Error::InvalidWAV)
+	}
+
+	pub fn read_format(&mut self, info: &mut FileInfo) -> Result<(), Error>
+	{
+		let mut format = [0; 2];
+		self.file.read_exact(&mut format)?;
+		self.format = u16::from_le_bytes(format).try_into()?;
+		let mut channels = [0; 2];
+		self.file.read_exact(&mut channels)?;
+		let channels = u16::from_le_bytes(channels);
+		let mut sample_rate = [0; 4];
+		self.file.read_exact(&mut sample_rate)?;
+		let sample_rate = u32::from_le_bytes(sample_rate);
+		// We don't currently care about this one, but it must be read
+		let mut average_bytes_per_second = [0; 4];
+		self.file.read_exact(&mut average_bytes_per_second)?;
+		// We don't currently care about this one, but it must be read
+		let mut bytes_per_block = [0; 2];
+		self.file.read_exact(&mut bytes_per_block)?;
+		let mut bits_per_sample = [0; 2];
+		self.file.read_exact(&mut bits_per_sample)?;
+		self.bits_per_sample = u16::from_le_bytes(bits_per_sample);
+		// Validate we got sensible values for a bunch of thing here - non-zero channels,
+		// non-zero sample rate, and a bits per sample that's a valid multiple of 8.
+		// We also want there to not be more than 255 channels.
+		if channels == 0 ||
+			channels >= 256 ||
+			sample_rate == 0 ||
+			self.bits_per_sample == 0 ||
+			(self.bits_per_sample & 7) != 0
+		{
+			return Err(Error::InvalidWAV);
+		}
+		// Otherwise, update the FileInfo structure with the information
+		info.sample_rate = sample_rate;
+		info.channels = channels as u8;
+		info.bits_per_sample = self.map_bps();
+		Ok(())
+	}
+
+	fn map_bps(&self) -> u8
+	{
+		// For now, map either to 8- or 16-bit audio.. this is _not_ right, but w/e
+		if self.bits_per_sample == 8 {
+			8
+		} else {
+			16
+		}
+	}
+}
+
+impl TryFrom<u16> for FormatTag
+{
+	type Error = Error;
+
+	fn try_from(format: u16) -> Result<Self, Error>
+	{
+		match format {
+			1 => Ok(Self::Pcm),
+			2 => Ok(Self::Adpcm),
+			3 => Ok(Self::IeeeFloat),
+			_ => Err(Error::InvalidWAV),
+		}
 	}
 }
 
