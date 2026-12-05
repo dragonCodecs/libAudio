@@ -40,6 +40,7 @@ enum FormatTag
 	IeeeFloat = 3,
 }
 
+#[cfg_attr(test, derive(Debug))]
 pub enum Error
 {
 	Io(io::Error),

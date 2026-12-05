@@ -8,11 +8,12 @@ pub mod api;
 pub(crate) mod console;
 pub(crate) mod emulator;
 pub mod formats;
-pub(crate) mod sndh;
 #[cfg(test)]
 mod fuzzing;
+pub(crate) mod sndh;
 
 #[derive(Default)]
+#[cfg_attr(test, derive(Debug, PartialEq, Eq))]
 pub struct FileInfo
 {
 	pub total_time: u64,
