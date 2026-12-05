@@ -130,3 +130,58 @@ fn decode_8b_int()
 	drop(ctx);
 	assert!(fs::remove_file(&file_name).is_ok());
 }
+
+#[test]
+fn decode_16b_int()
+{
+	// Create and open a test file to feed into the decoder
+	let rand_suffix = UnwrapErr(SysRng).next_u64();
+	let file_name = format!("decode_{rand_suffix:016x}.wav");
+	let mut file = File::create_new(&file_name).unwrap();
+	// Write out a hand encoded format header (minus its framing)
+	assert!(file.write_all(&1u16.to_le_bytes()).is_ok()); // PCM
+	assert!(file.write_all(&1u16.to_le_bytes()).is_ok()); // 1 channel
+	assert!(file.write_all(&11025u32.to_le_bytes()).is_ok()); // 11.025kHz
+	assert!(file.write_all(&22050u32.to_le_bytes()).is_ok()); // 22.05kBps
+	assert!(file.write_all(&2u16.to_le_bytes()).is_ok()); // 2Bpb
+	assert!(file.write_all(&16u16.to_le_bytes()).is_ok()); // 16bps
+	// Write out a sequence of test data that's been selected to massage various edge cases
+	assert!(
+		file.write_all(&[
+			0x00, 0x00, 0xff, 0x7f, 0x00, 0x80, 0x01, 0x80, 0x01, 0x00, 0x3f, 0x00, 0xfc, 0xff, 0xfe, 0xff, 0xff, 0xff,
+			0x1f, 0x00, 0x0f, 0x00, 0x00, 0xf0, 0xaa, 0x55, 0x55, 0xaa, 0xf8, 0xff, 0x00, 0x00
+		])
+		.is_ok()
+	);
+	assert!(file.rewind().is_ok());
+	// Now make a context with the test data and have it read the format chunk
+	let mut ctx = DecoderContext::new(file, 32);
+	let mut info = FileInfo::default();
+	assert!(ctx.read_format(&mut info).is_ok());
+	assert_eq!(info.sample_rate, 11025);
+	assert_eq!(info.bits_per_sample, 16);
+	assert_eq!(info.channels, 1);
+	// Try and ask for some samples
+	let mut buffer = [0; 32];
+	assert_matches!(ctx.read_pcm_samples(&mut buffer, 32), Ok(32));
+	// Now we have those sample, make sure they're the ones we expect (reading values as native integers)
+	assert_eq!(u16::from_ne_bytes(*buffer[0..2].as_array::<2>().unwrap()), 0x0000);
+	assert_eq!(u16::from_ne_bytes(*buffer[2..4].as_array::<2>().unwrap()), 0x7fff);
+	assert_eq!(u16::from_ne_bytes(*buffer[4..6].as_array::<2>().unwrap()), 0x8000);
+	assert_eq!(u16::from_ne_bytes(*buffer[6..8].as_array::<2>().unwrap()), 0x8001);
+	assert_eq!(u16::from_ne_bytes(*buffer[8..10].as_array::<2>().unwrap()), 0x0001);
+	assert_eq!(u16::from_ne_bytes(*buffer[10..12].as_array::<2>().unwrap()), 0x003f);
+	assert_eq!(u16::from_ne_bytes(*buffer[12..14].as_array::<2>().unwrap()), 0xfffc);
+	assert_eq!(u16::from_ne_bytes(*buffer[14..16].as_array::<2>().unwrap()), 0xfffe);
+	assert_eq!(u16::from_ne_bytes(*buffer[16..18].as_array::<2>().unwrap()), 0xffff);
+	assert_eq!(u16::from_ne_bytes(*buffer[18..20].as_array::<2>().unwrap()), 0x001f);
+	assert_eq!(u16::from_ne_bytes(*buffer[20..22].as_array::<2>().unwrap()), 0x000f);
+	assert_eq!(u16::from_ne_bytes(*buffer[22..24].as_array::<2>().unwrap()), 0xf000);
+	assert_eq!(u16::from_ne_bytes(*buffer[24..26].as_array::<2>().unwrap()), 0x55aa);
+	assert_eq!(u16::from_ne_bytes(*buffer[26..28].as_array::<2>().unwrap()), 0xaa55);
+	assert_eq!(u16::from_ne_bytes(*buffer[28..30].as_array::<2>().unwrap()), 0xfff8);
+	assert_eq!(u16::from_ne_bytes(*buffer[30..32].as_array::<2>().unwrap()), 0x0000);
+	// Clean up
+	drop(ctx);
+	assert!(fs::remove_file(&file_name).is_ok());
+}
