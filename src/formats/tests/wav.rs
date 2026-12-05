@@ -13,6 +13,45 @@ use super::{DecoderContext, Error};
 use crate::FileInfo;
 
 #[test]
+fn chunk_skipping()
+{
+	// Create and open a test file to feed into the decoder
+	let rand_suffix = UnwrapErr(SysRng).next_u64();
+	let file_name = format!("skip_to_chunk_{rand_suffix:016x}.wav");
+	let mut file = File::create_new(&file_name).unwrap();
+	// Start with a chunk that will be immediately found, no big deal
+	assert!(file.write_all(b"fmt ").is_ok());
+	// Now stick in some junk for a 0-byte chunk so there's something to skip over
+	assert!(file.write_all(b"junk").is_ok());
+	assert!(file.write_all(&0u32.to_le_bytes()).is_ok());
+	// Followed immediately by a data chunk
+	assert!(file.write_all(b"data").is_ok());
+	// Finally, tag another junk chunk in for something to skip past to find EOF
+	assert!(file.write_all(b"junk").is_ok());
+	assert!(file.write_all(&4u32.to_le_bytes()).is_ok());
+
+	assert!(file.rewind().is_ok());
+	// Now make a context and start trying to skip chunks
+	let mut ctx = DecoderContext::new(file, 24);
+	// Look for a format chunk first
+	assert!(ctx.skip_to_chunk(*b"fmt ").is_ok());
+	// Now look for a data chunk
+	assert!(ctx.skip_to_chunk(*b"data").is_ok());
+	// Attempt to look for another chunk but expect it to fail as EOF happens
+	assert_matches!(ctx.skip_to_chunk(*b"meow"), Err(Error::InvalidWAV));
+
+	// Add one more chunk tag and try another read that should fail before of the EOF condition
+	assert!(ctx.file.write_all(b"bark").is_ok());
+	assert!(ctx.file.seek(SeekFrom::Current(-4)).is_ok());
+	// Finally, try and look for a different chunk, and expect it to fail as EOF happens
+	assert_matches!(ctx.skip_to_chunk(*b"meow"), Err(Error::InvalidWAV));
+
+	// Clean up
+	drop(ctx);
+	assert!(fs::remove_file(&file_name).is_ok());
+}
+
+#[test]
 fn bad_format()
 {
 	// Create and open a test file to feed into the decoder

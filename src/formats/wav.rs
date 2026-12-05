@@ -200,7 +200,7 @@ impl DecoderContext
 			self.file.read_exact(&mut chunk_length)?;
 			// Make sure the length does not exceed the file's size
 			let chunk_length = u32::from_le_bytes(chunk_length);
-			if chunk_length as u64 > self.file_length - offset {
+			if chunk_length as u64 > self.file_length - (offset + 4) {
 				return Err(Error::InvalidWAV);
 			}
 			// Otherwise seek past this chunk
