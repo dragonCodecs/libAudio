@@ -9,7 +9,7 @@ use rand::Rng;
 use rand::rand_core::UnwrapErr;
 use rand::rngs::SysRng;
 
-use super::{DecoderContext, Error};
+use super::{DecoderContext, Error, Wav};
 use crate::FileInfo;
 
 #[test]
@@ -278,5 +278,75 @@ fn decode_24b_int()
 	assert_eq!(u16::from_ne_bytes(*buffer[30..32].as_array::<2>().unwrap()), 0x0000);
 	// Clean up
 	drop(ctx);
+	assert!(fs::remove_file(&file_name).is_ok());
+}
+
+#[test]
+fn read_wav()
+{
+	// Create and open a test file to feed into the decoder
+	let rand_suffix = UnwrapErr(SysRng).next_u64();
+	let file_name = format!("read_wav_{rand_suffix:016x}.wav");
+	let mut file = File::create_new(&file_name).unwrap();
+	// Write in a RIFF chunk that's valid for a wave file
+	assert!(file.write_all(b"RIFF").is_ok());
+	// RIFF chunk encompases 68 bytes - 4 for the format tag, 24 for the format chunk, and 40 for the data chunk
+	assert!(file.write_all(&68u32.to_le_bytes()).is_ok());
+	assert!(file.write_all(b"WAVE").is_ok());
+	// Then write in a format chunk
+	assert!(file.write_all(b"fmt ").is_ok());
+	assert!(file.write_all(&16u32.to_le_bytes()).is_ok()); // 16 bytes follow
+	assert!(file.write_all(&1u16.to_le_bytes()).is_ok()); // PCM
+	assert!(file.write_all(&1u16.to_le_bytes()).is_ok()); // 1 channel
+	assert!(file.write_all(&44100u32.to_le_bytes()).is_ok()); // 44.1kHz
+	assert!(file.write_all(&88200u32.to_le_bytes()).is_ok()); // 88.2kBps
+	assert!(file.write_all(&2u16.to_le_bytes()).is_ok()); // 2Bpb
+	assert!(file.write_all(&16u16.to_le_bytes()).is_ok()); // 16Bps
+	// Finally, provide a data chunk with a small test sequence of samples
+	assert!(file.write_all(b"data").is_ok());
+	assert!(file.write_all(&32u32.to_le_bytes()).is_ok()); // 32 bytes follow
+	assert!(
+		file.write_all(&[
+			0x00, 0x00, 0xff, 0x7f, 0x00, 0x80, 0x01, 0x80, 0x01, 0x00, 0x3f, 0x00, 0xfc, 0xff, 0xfe, 0xff, 0xff, 0xff,
+			0x1f, 0x00, 0x0f, 0x00, 0x00, 0xf0, 0xaa, 0x55, 0x55, 0xaa, 0xf8, 0xff, 0x00, 0x00
+		])
+		.is_ok()
+	);
+	// Now we're done, close the file
+	drop(file);
+	// Set up to read the file with the decoder
+	let mut file = Wav::open_read(&file_name).unwrap();
+	// Test the playback buffer is valid
+	assert_eq!(file.playback_buffer().len(), 8192);
+	// Extract the FileInfo that was created and validate it
+	let info = file.file_info();
+	assert_eq!(info.total_time, 0);
+	assert_eq!(info.sample_rate, 44100);
+	assert_eq!(info.bits_per_sample, 16);
+	assert_eq!(info.channels, 1);
+	// Then read out the samples and check they're okay
+	let mut buffer = [0; 32];
+	assert_matches!(file.fill_buffer(&mut buffer), Ok(32));
+	// Now we have those sample, make sure they're the ones we expect (reading values as native integers)
+	assert_eq!(u16::from_ne_bytes(*buffer[0..2].as_array::<2>().unwrap()), 0x0000);
+	assert_eq!(u16::from_ne_bytes(*buffer[2..4].as_array::<2>().unwrap()), 0x7fff);
+	assert_eq!(u16::from_ne_bytes(*buffer[4..6].as_array::<2>().unwrap()), 0x8000);
+	assert_eq!(u16::from_ne_bytes(*buffer[6..8].as_array::<2>().unwrap()), 0x8001);
+	assert_eq!(u16::from_ne_bytes(*buffer[8..10].as_array::<2>().unwrap()), 0x0001);
+	assert_eq!(u16::from_ne_bytes(*buffer[10..12].as_array::<2>().unwrap()), 0x003f);
+	assert_eq!(u16::from_ne_bytes(*buffer[12..14].as_array::<2>().unwrap()), 0xfffc);
+	assert_eq!(u16::from_ne_bytes(*buffer[14..16].as_array::<2>().unwrap()), 0xfffe);
+	assert_eq!(u16::from_ne_bytes(*buffer[16..18].as_array::<2>().unwrap()), 0xffff);
+	assert_eq!(u16::from_ne_bytes(*buffer[18..20].as_array::<2>().unwrap()), 0x001f);
+	assert_eq!(u16::from_ne_bytes(*buffer[20..22].as_array::<2>().unwrap()), 0x000f);
+	assert_eq!(u16::from_ne_bytes(*buffer[22..24].as_array::<2>().unwrap()), 0xf000);
+	assert_eq!(u16::from_ne_bytes(*buffer[24..26].as_array::<2>().unwrap()), 0x55aa);
+	assert_eq!(u16::from_ne_bytes(*buffer[26..28].as_array::<2>().unwrap()), 0xaa55);
+	assert_eq!(u16::from_ne_bytes(*buffer[28..30].as_array::<2>().unwrap()), 0xfff8);
+	assert_eq!(u16::from_ne_bytes(*buffer[30..32].as_array::<2>().unwrap()), 0x0000);
+	// Check that trying to fill the buffer again results in an EOF error
+	assert_matches!(file.fill_buffer(&mut buffer), Err(Error::EndOfFile));
+
+	// Clean up
 	assert!(fs::remove_file(&file_name).is_ok());
 }
