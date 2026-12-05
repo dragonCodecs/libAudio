@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
 use std::fs::File;
-use std::io::{Seek, SeekFrom, Write};
+use std::io::{self, Seek, SeekFrom, Write};
 use std::{assert_matches, fs};
 
 use rand::Rng;
@@ -406,4 +406,14 @@ fn read_wav()
 
 	// Clean up
 	assert!(fs::remove_file(&file_name).is_ok());
+}
+
+#[test]
+fn error_display()
+{
+	let error = Error::from(io::Error::new(io::ErrorKind::UnexpectedEof, "EOF"));
+	assert_eq!(error.to_string(), "I/O error: EOF");
+	assert_eq!(Error::InvalidWAV.to_string(), "Invalid WAV file");
+	assert_eq!(Error::EndOfFile.to_string(), "End of WAV file reached");
+	assert_eq!(Error::UnsupportedBitsPerSample.to_string(), "Unsupported bits per sample");
 }
