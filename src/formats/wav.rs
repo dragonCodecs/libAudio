@@ -301,7 +301,7 @@ impl DecoderContext
 	{
 		// Figure out how many samples we can fit in the buffer
 		let length = buffer.len();
-		let samples = u64::min(length as u64, remaining_bytes) as usize / N;
+		let samples = u64::min((length / M) as u64, remaining_bytes / N as u64) as usize;
 		// Now iterate and extract samples, converting them to the output format as we go
 		let mut offset = 0;
 		for _ in 0..samples {
