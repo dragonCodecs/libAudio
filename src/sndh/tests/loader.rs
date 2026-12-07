@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
-use std::fs;
 use std::fs::File;
 use std::io::{Seek, Write};
+use std::str::FromStr;
+use std::{assert_matches, fs};
 
 use rand::Rng;
 use rand::rand_core::UnwrapErr;
 use rand::rngs::SysRng;
 
-use super::{SndhLoader, SndhTimer};
+use super::{Error, SndhLoader, SndhTimer};
+use crate::sndh::ice_decrunch;
 
 #[test]
 fn load_sndh()
@@ -44,9 +46,41 @@ fn timer_conversions()
 	assert_eq!(SndhTimer::try_from(b'C').unwrap(), SndhTimer::C);
 	assert_eq!(SndhTimer::try_from(b'D').unwrap(), SndhTimer::D);
 	assert_eq!(SndhTimer::try_from(b'V').unwrap(), SndhTimer::Vbl);
+	assert_matches!(SndhTimer::try_from(b'E'), Err(Error::InvalidTimer('E')));
 	assert_eq!(SndhTimer::A.as_index(), Some(0));
 	assert_eq!(SndhTimer::B.as_index(), Some(1));
 	assert_eq!(SndhTimer::C.as_index(), Some(2));
 	assert_eq!(SndhTimer::D.as_index(), Some(3));
 	assert_eq!(SndhTimer::Vbl.as_index(), None);
+}
+
+#[test]
+fn errors()
+{
+	assert_matches!(
+		Error::from(ice_decrunch::Error::NoMoreData),
+		Error::Decrunch(ice_decrunch::Error::NoMoreData)
+	);
+	assert_eq!(
+		Error::Decrunch(ice_decrunch::Error::NoMoreData).to_string(),
+		"Error loading SNDH file\nError while decrunching file - decrunched data exhausted"
+	);
+	#[allow(invalid_from_utf8)]
+	let error = str::from_utf8(&[0xe0]).unwrap_err();
+	assert_matches!(Error::from(error), Error::String(_));
+	assert_eq!(
+		Error::String(error).to_string(),
+		"Error loading SNDH file\nincomplete utf-8 byte sequence from index 0"
+	);
+	let error = usize::from_str("").unwrap_err();
+	assert_matches!(Error::from(error.clone()), Error::IntConversion(_));
+	assert_eq!(
+		Error::IntConversion(error).to_string(),
+		"Error loading SNDH file\ncannot parse integer from empty string"
+	);
+	assert_eq!(Error::InvalidSNDH.to_string(), "Error loading SNDH file\nInvalid SNDH header");
+	assert_eq!(
+		Error::InvalidTimer('E').to_string(),
+		"Error loading SNDH file\nInvalid timer specified: 'E'"
+	);
 }
