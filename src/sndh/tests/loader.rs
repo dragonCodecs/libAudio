@@ -11,11 +11,13 @@ use rand::rand_core::UnwrapErr;
 use rand::rngs::SysRng;
 
 use super::{Error, SndhLoader, SndhTimer};
+use crate::FileInfo;
 use crate::sndh::ice_decrunch;
 
 #[test]
 fn load_sndh()
 {
+	// Write out the test data somewhere we can use it
 	let rand_suffix = UnwrapErr(SysRng).next_u64();
 	let file_name = format!("loader_{rand_suffix:016x}.sndh");
 	let mut file = File::create_new(&file_name).unwrap();
@@ -24,18 +26,31 @@ fn load_sndh()
 			.is_ok()
 	);
 	assert!(file.rewind().is_ok());
+	// Have the loader consume it and clean up
 	let loader = SndhLoader::new(&mut file);
 	drop(file);
 	assert!(fs::remove_file(&file_name).is_ok());
+	// Extract the actually loaded data and specifically the metadata, validating it
 	let loader = loader.unwrap();
 	let metadata = loader.metadata();
 	assert_eq!(metadata.title, "Atari STe test");
 	assert_eq!(metadata.artist, "dragonmux");
 	assert_eq!(metadata.ripper, "Original work");
 	assert_eq!(metadata.converter, "dragonmux/libAudio 2025");
-	assert_eq!(metadata.year, 2025);
 	assert_eq!(metadata.tune_count, 1);
 	assert_eq!(metadata.default_tune(), 1);
+	assert_eq!(metadata.timer_frequency(), 50);
+	assert_eq!(metadata.year, 2025);
+	assert_eq!(metadata.timer(), SndhTimer::C);
+	assert_eq!(metadata.tune_times.as_ref(), &[2]);
+	// Also bring the metadata into a FileInfo and validate the cross-loading process
+	let mut info = FileInfo::default();
+	metadata.load_file_info(&mut info);
+	assert_eq!(info.title, "Atari STe test");
+	assert_eq!(info.artist, "dragonmux");
+	assert_eq!(info.total_time, 2);
+	assert_eq!(info.bits_per_sample, 16);
+	assert_eq!(info.channels, 1);
 }
 
 #[test]
