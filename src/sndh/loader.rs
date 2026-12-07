@@ -35,6 +35,7 @@ pub struct SndhMetadata
 }
 
 #[derive(Default, Clone, Copy)]
+#[cfg_attr(test, derive(Debug, PartialEq, Eq))]
 #[repr(u8)]
 pub enum SndhTimer
 {
@@ -53,6 +54,7 @@ pub struct SndhLoader
 	metadata: SndhMetadata,
 }
 
+#[cfg_attr(test, derive(Debug))]
 pub enum Error
 {
 	Decrunch(ice_decrunch::Error),
@@ -433,4 +435,10 @@ impl Display for Error
 			Self::InvalidTimer(timer) => write!(fmt, "Invalid timer specified: '{timer}'"),
 		}
 	}
+}
+
+#[cfg(test)]
+mod tests
+{
+	include!("tests/loader.rs");
 }
