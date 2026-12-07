@@ -24,7 +24,6 @@ fn metadata_extractors()
 	assert!(file.write_all(b"YEAR").is_ok());
 	assert!(file.write_all(&2026u16.to_be_bytes()).is_ok());
 	assert!(file.write_all(b"Atari sucks?").is_ok());
-
 	assert!(file.rewind().is_ok());
 	// Now consume the contents and dispatch the now consumed file
 	let decruncher = SndhDecruncher::new(&mut file);
@@ -42,11 +41,19 @@ fn metadata_extractors()
 	// Check the NUL characters were properly consumed and "YEAR" now follows
 	assert_eq!(decruncher.peek(), b'Y');
 	let mut tag = [0; 4];
-	assert_matches!(decruncher.read(&mut tag), Ok(()));
+	assert_matches!(decruncher.read_slice(&mut tag), Ok(()));
 	assert_eq!(tag, *b"YEAR");
 	// Along with the value 2026
 	assert_eq!(decruncher.read_be_u16().unwrap(), 2026);
 	// Having done all that, let's now check the failure modes.. there should be an improper closure to
 	// the next string (it fails to end with a NUL)
+	assert_matches!(decruncher.read_string(), Err(Error::NoMoreData));
+	let mut data = [0; 12];
+	assert_matches!(decruncher.read_slice(&mut data), Ok(()));
+	assert_eq!(data, *b"Atari sucks?");
+	// All further extractors should return the no-more-data error
+	assert_matches!(decruncher.read_be_u16(), Err(Error::NoMoreData));
+	assert_matches!(decruncher.read_be_u32(), Err(Error::NoMoreData));
+	assert_matches!(decruncher.read_slice(&mut tag), Err(Error::NoMoreData));
 	assert_matches!(decruncher.read_string(), Err(Error::NoMoreData));
 }
