@@ -280,7 +280,7 @@ impl<'a> Decruncher<'a>
 			let blocks = if self.read_bit() {
 				self.read_bits(15) as u16
 			} else {
-				0x0f9f
+				3999
 			};
 			self.unshuffle(blocks)
 		}
@@ -336,7 +336,7 @@ impl<'a> Decruncher<'a>
 	{
 		// Keep track of how many bytes we've copied
 		let mut count = 1;
-		// Check if this is a signle byte copy or a multi-byte
+		// Check if this is a single byte copy or a multi-byte
 		if self.read_bit() {
 			// Base case is that the chunk table won't be satisfied
 			let mut index = 5;
