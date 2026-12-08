@@ -27,6 +27,7 @@ struct DecoderContext<'a>
 	eof: bool,
 }
 
+#[cfg_attr(test, derive(Debug))]
 pub enum Error
 {
 	Io(io::Error),

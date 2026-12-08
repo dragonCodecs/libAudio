@@ -1,10 +1,44 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
-use std::io;
+use std::fs::File;
+use std::io::Write;
+use std::{fs, io};
 
-use super::Error;
+use rand::Rng;
+use rand::rand_core::UnwrapErr;
+use rand::rngs::SysRng;
+
+use super::{Error, Sndh};
 use crate::sndh::{ice_decrunch, loader};
+
+#[test]
+fn read_sndh()
+{
+	// Create and open a test file to feed into the decoder
+	let rand_suffix = UnwrapErr(SysRng).next_u64();
+	let file_name = format!("read_sndh_{rand_suffix:016x}.sndh");
+	let mut file = File::create_new(&file_name).unwrap();
+	assert!(
+		file.write_all(include_bytes!("../../emulator/tests/atariSTe.sndh"))
+			.is_ok()
+	);
+	// Now we're done, close the file
+	drop(file);
+	// Set up to read the file with the decoder
+	let file = Sndh::open_read(&file_name);
+	// Clean up and unpack the result
+	assert!(fs::remove_file(&file_name).is_ok());
+	let file = file.unwrap();
+	// Test the playback buffer is valid
+	assert_eq!(file.playback_buffer().len(), 8192);
+	// Extract the FileInfo that was created and validate it
+	let info = file.file_info();
+	assert_eq!(info.total_time, 2);
+	assert_eq!(info.sample_rate, 48000);
+	assert_eq!(info.bits_per_sample, 16);
+	assert_eq!(info.channels, 1);
+}
 
 #[test]
 fn error_display()
