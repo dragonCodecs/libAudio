@@ -51,6 +51,30 @@ fn load_sndh()
 	assert_eq!(info.total_time, 2);
 	assert_eq!(info.bits_per_sample, 16);
 	assert_eq!(info.channels, 1);
+
+	// Now prep the same file name with new contents for the second half of this test
+	let mut file = File::create_new(&file_name).unwrap();
+	let contents = include_bytes!("loadSNDH.sndh");
+	assert!(file.write_all(contents).is_ok());
+	assert!(file.rewind().is_ok());
+	// Have the loader consume it and clean up
+	let loader = SndhLoader::new(&mut file);
+	drop(file);
+	assert!(fs::remove_file(&file_name).is_ok());
+	// Extract the actually loaded data, validating it
+	let mut loader = loader.unwrap();
+	let metadata = loader.metadata();
+	assert_eq!(metadata.tune_count, 1);
+	assert_eq!(metadata.default_tune(), 2);
+	assert_eq!(metadata.tune_names.as_ref(), ["bleep bloop"]);
+	assert_eq!(metadata.tune_frame_counts(), [250]);
+	let decruncher = loader.decruncher_mut();
+	assert_eq!(decruncher.length(), 72);
+	assert_eq!(decruncher.read_be_u16().unwrap(), 0x4e75);
+	decruncher.seek_start();
+	let mut data = [0; 72];
+	assert!(decruncher.read_slice(&mut data).is_ok());
+	assert_eq!(&data, contents);
 }
 
 #[test]
