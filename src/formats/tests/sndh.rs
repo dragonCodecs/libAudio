@@ -12,11 +12,11 @@ fn error_display()
 	let error = Error::from(io::Error::new(io::ErrorKind::UnexpectedEof, "EOF"));
 	assert_eq!(error.to_string(), "I/O error: EOF");
 	assert_eq!(
-		Error::Loader(loader::Error::InvalidSNDH).to_string(),
+		Error::from(loader::Error::InvalidSNDH).to_string(),
 		"Loader error: Error loading SNDH file\nInvalid SNDH header"
 	);
 	assert_eq!(
-		Error::Decruncher(ice_decrunch::Error::InvalidPackIceHeader).to_string(),
+		Error::from(ice_decrunch::Error::InvalidPackIceHeader).to_string(),
 		"Decruncher error: Error while decrunching file - appears to be Pack Ice'd, but invalid header"
 	);
 	assert_eq!(Error::InvalidSNDH.to_string(), "Invalid SNDH file");
