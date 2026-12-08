@@ -372,7 +372,10 @@ fn read_wav()
 	// Now we're done, close the file
 	drop(file);
 	// Set up to read the file with the decoder
-	let mut file = Wav::open_read(&file_name).unwrap();
+	let file = Wav::open_read(&file_name);
+	// Clean up and unpack the result
+	assert!(fs::remove_file(&file_name).is_ok());
+	let mut file = file.unwrap();
 	// Test the playback buffer is valid
 	assert_eq!(file.playback_buffer().len(), 8192);
 	// Extract the FileInfo that was created and validate it
@@ -403,9 +406,6 @@ fn read_wav()
 	assert_eq!(u16::from_ne_bytes(*buffer[30..32].as_array::<2>().unwrap()), 0x0000);
 	// Check that trying to fill the buffer again results in an EOF error
 	assert_matches!(file.fill_buffer(&mut buffer), Err(Error::EndOfFile));
-
-	// Clean up
-	assert!(fs::remove_file(&file_name).is_ok());
 }
 
 #[test]
