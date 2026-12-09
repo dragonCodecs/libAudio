@@ -10,6 +10,7 @@ use std::os::fd::{FromRawFd, IntoRawFd};
 use std::os::windows::io::{FromRawHandle, IntoRawHandle, RawHandle};
 use std::ptr::{NonNull, null_mut};
 
+use crate::formats::protracker::Protracker;
 use crate::formats::sndh::{self, Sndh};
 use crate::formats::wav::{self, Wav};
 use crate::{FileInfo, console};
@@ -132,6 +133,37 @@ pub unsafe fn file_info_album(file_info: *mut FileInfo) -> Slice<u8>
 {
 	let file_info = unsafe { NonNull::new_unchecked(file_info).as_ref() };
 	Slice::from_slice(file_info.album.as_bytes())
+}
+
+// Allocate a new [`Protracker`] module loader and "leak" that pointer into C++ land
+/// # Safety
+/// As long as the file_name pointer given represents a valid OS-native file name, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn mod_open_read(file_name: *const c_char) -> *mut Protracker
+{
+	let file_name = unsafe { CStr::from_ptr(file_name) };
+	let file_name = unsafe { OsStr::from_encoded_bytes_unchecked(file_name.to_bytes()) };
+	match Protracker::open_read(file_name) {
+		Ok(protracker) => {
+			let protracker = Box::new(protracker);
+			Box::into_raw(protracker)
+		},
+		Err(error) => {
+			console::error!("Failed to load SNDH file");
+			console::error!("{error}");
+			null_mut()
+		},
+	}
+}
+
+/// Consume the pointer for a [`Protracker`] allocated with `mod_open_read` and deallocate it cleanly
+/// # Safety
+/// As long as the pointer given is from `mod_open_read`, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn mod_drop(protracker: *mut Protracker)
+{
+	let protracker = unsafe { Box::from_raw(protracker) };
+	drop(protracker);
 }
 
 // Allocate a new [`Sndh`] loader and "leak" that pointer into C++ land
