@@ -25,10 +25,17 @@ pub struct ModuleFile
 
 pub struct ModuleHeader
 {
-	name: String,
-	remark: String,
-	orders: Box<[u8]>,
-	panning: Box<[u16]>,
+	pub name: String,
+	pub remark: String,
+	pub sample_count: u16,
+	pub instrument_count: u16,
+	pub pattern_count: u16,
+	pub channels: u8,
+	pub orders: Box<[u8]>,
+	pub panning: Box<[u16]>,
+
+	// MOD/AON
+	pub restart_pos: u8,
 }
 
 pub enum Error
@@ -54,19 +61,6 @@ impl ModuleFile
 	{
 		Self {
 			header,
-		}
-	}
-}
-
-impl ModuleHeader
-{
-	pub fn new(name: String, remark: String, orders: Box<[u8]>, panning: Box<[u16]>) -> Self
-	{
-		Self {
-			name,
-			remark,
-			orders,
-			panning,
 		}
 	}
 }
