@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
-use std::ffi::CStr;
 use std::fmt::{self, Display};
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
@@ -102,7 +101,8 @@ impl ModuleLoader for Protracker
 		// Read out the tune name and turn it into a string
 		let mut name = [0; 20];
 		file.read_exact(&mut name)?;
-		let name = CStr::from_bytes_until_nul(&name)?.to_string_lossy();
+		let end_index = name.iter().position(|&chr| chr == 0).unwrap_or(name.len());
+		let name = str::from_utf8(&name[0..end_index])?;
 		// Scrub forwards to the main song header
 		file.seek(SeekFrom::Current(30 * 31))?;
 		let mut header = [0; 130];
@@ -114,7 +114,7 @@ impl ModuleLoader for Protracker
 		// Extract from the header the orders, and restart position
 		let mut orders = unsafe { Box::new_zeroed_slice(usize::max(header[0] as usize, 128)).assume_init() };
 		orders.copy_from_slice(&header[2..2 + orders.len()]);
-		let restart_pos = header[1];
+		let restart_pos = u8::max(header[1], 127);
 
 		// Default there being 31 samples, the magic tells us if it's different
 		let mut samples = 31;
@@ -159,7 +159,7 @@ impl ModuleLoader for Protracker
 		};
 
 		Ok(ModuleHeader {
-			name: name.into_owned(),
+			name: name.to_owned(),
 			remark: "".to_owned(),
 			sample_count: samples,
 			instrument_count: 0,

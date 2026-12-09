@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
-use std::ffi::FromBytesUntilNulError;
 use std::fmt::Display;
 use std::fs::File;
+use std::str::Utf8Error;
 use std::{fmt, io};
 
 pub struct DecoderContext
@@ -18,11 +18,13 @@ pub trait ModuleLoader
 	fn load_header(file: &mut File) -> Result<ModuleHeader, Error>;
 }
 
+#[allow(unused)]
 pub struct ModuleFile
 {
 	header: ModuleHeader,
 }
 
+#[allow(unused)]
 pub struct ModuleHeader
 {
 	pub name: String,
@@ -41,7 +43,7 @@ pub struct ModuleHeader
 pub enum Error
 {
 	Io(io::Error),
-	CString(FromBytesUntilNulError),
+	Str(Utf8Error),
 }
 
 impl DecoderContext
@@ -73,11 +75,11 @@ impl From<io::Error> for Error
 	}
 }
 
-impl From<FromBytesUntilNulError> for Error
+impl From<Utf8Error> for Error
 {
-	fn from(error: FromBytesUntilNulError) -> Self
+	fn from(error: Utf8Error) -> Self
 	{
-		Self::CString(error)
+		Self::Str(error)
 	}
 }
 
@@ -87,7 +89,7 @@ impl Display for Error
 	{
 		match self {
 			Self::Io(error) => write!(fmt, "I/O error: {error}"),
-			Self::CString(error) => write!(fmt, "String conversion error: {error}"),
+			Self::Str(error) => write!(fmt, "String conversion error: {error}"),
 		}
 	}
 }
