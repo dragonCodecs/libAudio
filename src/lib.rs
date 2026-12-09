@@ -11,6 +11,7 @@ pub mod formats;
 #[cfg(test)]
 mod fuzzing;
 pub(crate) mod sndh;
+pub(crate) mod tracker;
 
 #[derive(Default)]
 #[cfg_attr(test, derive(Debug, PartialEq, Eq))]
