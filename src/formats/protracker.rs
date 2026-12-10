@@ -9,8 +9,8 @@ use std::path::PathBuf;
 
 use crate::FileInfo;
 use crate::tracker::{
-	DecoderContext, Error as ModuleError, ModuleFile, ModuleHeader, ModuleLoader, ModuleSample, ModuleSampleNative,
-	SampleFlags,
+	DecoderContext, Error as ModuleError, ModuleCommand, ModuleFile, ModuleHeader, ModuleLoader, ModulePattern,
+	ModuleSample, ModuleSampleNative, SampleFlags,
 };
 
 pub struct Protracker<'a>
@@ -96,7 +96,7 @@ impl ModuleLoader for Protracker<'_>
 	fn load_file<'a>(file: &mut File) -> Result<ModuleFile<'a>, ModuleError>
 	{
 		// Load the file's header and reset to just before the smaple headers
-		let header = Self::load_header(file)?;
+		let mut header = Self::load_header(file)?;
 		file.seek(SeekFrom::Start(20))?;
 		// Load the samples in and fill them out into a new Box
 		let mut samples = Box::new_uninit_slice(header.sample_count as usize);
@@ -104,10 +104,36 @@ impl ModuleLoader for Protracker<'_>
 			*sample = MaybeUninit::new(Self::load_sample(file)?);
 		}
 		let samples = unsafe { samples.assume_init() };
+		// Skip back past the file header we already consumed so we can read patterns
+		file.seek(SeekFrom::Current(
+			130 + if header.sample_count != 15 {
+				4
+			} else {
+				0
+			},
+		))?;
+		// Count the number of patterns actually present and adjust the header pattern count
+		header.pattern_count = header
+			.orders
+			// For each order in the patterns
+			.iter()
+			.copied()
+			// If the pattern number is less than 128
+			.filter(|&pattern| pattern < 128)
+			// Track which is the highest value seen
+			.reduce(u8::max).unwrap_or_default() as u16 +
+			1;
+		// Load in the patterns and fill them ount into a new Box
+		let mut patterns = Box::new_uninit_slice(header.pattern_count as usize);
+		for pattern in patterns.iter_mut() {
+			*pattern = MaybeUninit::new(Self::load_pattern(file, header.channels)?);
+		}
+		let patterns = unsafe { patterns.assume_init() };
 
 		Ok(ModuleFile {
 			header,
 			samples,
+			patterns,
 		})
 	}
 
@@ -243,6 +269,34 @@ impl ModuleLoader for Protracker<'_>
 			},
 			c4_speed: 8363,
 		}))
+	}
+
+	fn load_pattern(file: &mut File, channels: u8) -> Result<ModulePattern, ModuleError>
+	{
+		// Allocate all the storage needed for this pattern, and mark the outer box as initialised
+		let mut commands = Box::new_uninit_slice(channels as usize);
+		for channel in commands.iter_mut() {
+			*channel = MaybeUninit::new(Box::new_uninit_slice(64));
+		}
+		let mut commands = unsafe { commands.assume_init() };
+		// Loop through all the data for the pattern and ingest it
+		for row in 0..64 {
+			for channel in 0..channels {
+				// Read 4 bytes of data and unpack it into the structure
+				let mut data = [0; 4];
+				file.read_exact(&mut data)?;
+				commands[channel as usize][row] = MaybeUninit::new(ModuleCommand::from_mod_data(data));
+			}
+		}
+
+		let commands = commands
+			.into_iter()
+			.map(|channel| unsafe { channel.assume_init() })
+			.collect();
+
+		Ok(ModulePattern {
+			commands,
+		})
 	}
 }
 

@@ -19,6 +19,7 @@ pub trait ModuleLoader
 	fn load_file<'a>(file: &mut File) -> Result<ModuleFile<'a>, Error>;
 	fn load_header(file: &mut File) -> Result<ModuleHeader, Error>;
 	fn load_sample<'a>(file: &mut File) -> Result<Box<dyn ModuleSample + 'a>, Error>;
+	fn load_pattern(file: &mut File, channels: u8) -> Result<ModulePattern, Error>;
 }
 
 #[allow(unused)]
@@ -26,6 +27,7 @@ pub struct ModuleFile<'a>
 {
 	pub header: ModuleHeader,
 	pub samples: Box<[Box<dyn ModuleSample + 'a>]>,
+	pub patterns: Box<[ModulePattern]>,
 }
 
 #[allow(unused)]
@@ -72,6 +74,12 @@ pub enum SampleFlags
 	LPingPong = 0x08,
 	LReverse = 0x10,
 	SustainLoop = 0x20,
+}
+
+#[allow(unused)]
+pub struct ModulePattern
+{
+	pub commands: Box<[Box<[ModuleCommand]>]>,
 }
 
 #[allow(unused)]
