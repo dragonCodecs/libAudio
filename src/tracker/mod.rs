@@ -6,22 +6,26 @@ use std::fs::File;
 use std::str::Utf8Error;
 use std::{fmt, io};
 
-pub struct DecoderContext
+use bitmask_enum::bitmask;
+
+pub struct DecoderContext<'a>
 {
 	pub playback_buffer: Box<[u8]>,
-	pub module: ModuleFile,
+	pub module: ModuleFile<'a>,
 }
 
 pub trait ModuleLoader
 {
-	fn load_file(file: &mut File) -> Result<ModuleFile, Error>;
+	fn load_file<'a>(file: &mut File) -> Result<ModuleFile<'a>, Error>;
 	fn load_header(file: &mut File) -> Result<ModuleHeader, Error>;
+	fn load_sample<'a>(file: &mut File) -> Result<Box<dyn ModuleSample + 'a>, Error>;
 }
 
 #[allow(unused)]
-pub struct ModuleFile
+pub struct ModuleFile<'a>
 {
-	header: ModuleHeader,
+	pub header: ModuleHeader,
+	pub samples: Box<[Box<dyn ModuleSample + 'a>]>,
 }
 
 #[allow(unused)]
@@ -40,13 +44,43 @@ pub struct ModuleHeader
 	pub restart_pos: u8,
 }
 
+pub trait ModuleSample {}
+
+#[allow(unused)]
+pub struct ModuleSampleNative
+{
+	pub name: String,
+	pub length: u32,
+	pub fine_tune: u8,
+	pub volume: u8,
+	pub instrument_volume: u8,
+	pub loop_start: u32,
+	pub loop_end: u32,
+	pub file_name: String,
+	pub sample_pos: u32,
+	pub packing: u8,
+	pub flags: SampleFlags,
+	pub c4_speed: u32,
+}
+
+#[bitmask(u8)]
+pub enum SampleFlags
+{
+	Loop = 0x01,
+	Stereo = 0x02,
+	Sample16Bit = 0x04,
+	LPingPong = 0x08,
+	LReverse = 0x10,
+	SustainLoop = 0x20,
+}
+
 pub enum Error
 {
 	Io(io::Error),
 	Str(Utf8Error),
 }
 
-impl DecoderContext
+impl DecoderContext<'_>
 {
 	pub fn new_for<Module: ModuleLoader>(mut file: File) -> Result<Self, Error>
 	{
@@ -57,15 +91,7 @@ impl DecoderContext
 	}
 }
 
-impl ModuleFile
-{
-	pub fn new(header: ModuleHeader) -> Self
-	{
-		Self {
-			header,
-		}
-	}
-}
+impl ModuleSample for ModuleSampleNative {}
 
 impl From<io::Error> for Error
 {

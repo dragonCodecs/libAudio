@@ -139,7 +139,7 @@ pub unsafe fn file_info_album(file_info: *mut FileInfo) -> Slice<u8>
 /// # Safety
 /// As long as the file_name pointer given represents a valid OS-native file name, this is safe
 #[unsafe(no_mangle)]
-pub unsafe fn mod_open_read(file_name: *const c_char) -> *mut Protracker
+pub unsafe fn mod_open_read<'a>(file_name: *const c_char) -> *mut Protracker<'a>
 {
 	let file_name = unsafe { CStr::from_ptr(file_name) };
 	let file_name = unsafe { OsStr::from_encoded_bytes_unchecked(file_name.to_bytes()) };
@@ -160,7 +160,7 @@ pub unsafe fn mod_open_read(file_name: *const c_char) -> *mut Protracker
 /// # Safety
 /// As long as the pointer given is from `mod_open_read`, this is safe
 #[unsafe(no_mangle)]
-pub unsafe fn mod_drop(protracker: *mut Protracker)
+pub unsafe fn mod_drop(protracker: *mut Protracker<'_>)
 {
 	let protracker = unsafe { Box::from_raw(protracker) };
 	drop(protracker);

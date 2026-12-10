@@ -4,15 +4,19 @@
 use std::fmt::{self, Display};
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
+use std::mem::MaybeUninit;
 use std::path::PathBuf;
 
 use crate::FileInfo;
-use crate::tracker::{DecoderContext, Error as ModuleError, ModuleFile, ModuleHeader, ModuleLoader};
+use crate::tracker::{
+	DecoderContext, Error as ModuleError, ModuleFile, ModuleHeader, ModuleLoader, ModuleSample, ModuleSampleNative,
+	SampleFlags,
+};
 
-pub struct Protracker
+pub struct Protracker<'a>
 {
 	file_info: FileInfo,
-	decoder_ctx: Box<DecoderContext>,
+	decoder_ctx: Box<DecoderContext<'a>>,
 }
 
 pub enum Error
@@ -35,7 +39,7 @@ const MOD_MAGIC_TDZ: [u8; 3] = *b"TDZ";
 const MOD_MAGIC_16_CHANNEL: [u8; 4] = *b"16CH";
 const MOD_MAGIC_32_CHANNEL: [u8; 4] = *b"32CH";
 
-impl Protracker
+impl Protracker<'_>
 {
 	pub fn open_read<P>(file_name: P) -> Result<Self, Error>
 	where
@@ -87,13 +91,24 @@ impl Protracker
 	}
 }
 
-impl ModuleLoader for Protracker
+impl ModuleLoader for Protracker<'_>
 {
-	fn load_file(file: &mut File) -> Result<ModuleFile, ModuleError>
+	fn load_file<'a>(file: &mut File) -> Result<ModuleFile<'a>, ModuleError>
 	{
+		// Load the file's header and reset to just before the smaple headers
 		let header = Self::load_header(file)?;
+		file.seek(SeekFrom::Start(20))?;
+		// Load the samples in and fill them out into a new Box
+		let mut samples = Box::new_uninit_slice(header.sample_count as usize);
+		for sample in samples.iter_mut() {
+			*sample = MaybeUninit::new(Self::load_sample(file)?);
+		}
+		let samples = unsafe { samples.assume_init() };
 
-		Ok(ModuleFile::new(header))
+		Ok(ModuleFile {
+			header,
+			samples,
+		})
 	}
 
 	fn load_header(file: &mut File) -> Result<ModuleHeader, ModuleError>
@@ -178,6 +193,56 @@ impl ModuleLoader for Protracker
 
 			restart_pos,
 		})
+	}
+
+	fn load_sample<'a>(file: &mut File) -> Result<Box<dyn ModuleSample + 'a>, ModuleError>
+	{
+		// Read out the sample name and turn it into a string
+		let mut name = [0; 22];
+		file.read_exact(&mut name)?;
+		let end_index = name.iter().position(|&chr| chr == 0).unwrap_or(name.len());
+		let name = str::from_utf8(&name[0..end_index])?;
+		// Now read out the sample header
+		let mut length = [0; 2];
+		file.read_exact(&mut length)?;
+		let length = u16::from_be_bytes(length);
+		let mut fine_tune = [0];
+		file.read_exact(&mut fine_tune)?;
+		let mut volume = [0];
+		file.read_exact(&mut volume)?;
+		let mut loop_start = [0; 2];
+		file.read_exact(&mut loop_start)?;
+		let loop_start = u16::from_be_bytes(loop_start);
+		let mut loop_end = [0; 2];
+		file.read_exact(&mut loop_end)?;
+		let loop_end = u16::from_be_bytes(loop_end);
+
+		// Properly bound and unpack the loop end point, as it's given
+		// relative to the loop start point in the header data
+		let loop_end = if loop_start < length && loop_end > 1 {
+			loop_start + loop_end
+		} else {
+			0
+		};
+
+		Ok(Box::new(ModuleSampleNative {
+			name: name.to_owned(),
+			length: length as u32 * 2,
+			fine_tune: fine_tune[0] & 0x0f,
+			volume: u8::min(volume[0], 64),
+			instrument_volume: 64,
+			loop_start: loop_start as u32 * 2,
+			loop_end: loop_end as u32 * 2,
+			file_name: "".to_owned(),
+			sample_pos: 0,
+			packing: 0,
+			flags: if loop_end == 0 {
+				SampleFlags::none()
+			} else {
+				SampleFlags::Loop
+			},
+			c4_speed: 8363,
+		}))
 	}
 }
 
