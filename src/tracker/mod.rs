@@ -17,21 +17,21 @@ pub struct DecoderContext<'a>
 pub trait ModuleLoader
 {
 	fn load_file<'a>(file: &mut File) -> Result<ModuleFile<'a>, Error>;
-	fn load_header(file: &mut File) -> Result<ModuleHeader, Error>;
-	fn load_sample<'a>(file: &mut File) -> Result<Box<dyn ModuleSample + 'a>, Error>;
-	fn load_pattern(file: &mut File, channels: u8) -> Result<ModulePattern, Error>;
+	fn load_header(file: &mut File) -> Result<Header, Error>;
+	fn load_sample<'a>(file: &mut File) -> Result<Box<dyn Sample + 'a>, Error>;
+	fn load_pattern(file: &mut File, channels: u8) -> Result<Pattern, Error>;
 }
 
 #[allow(unused)]
 pub struct ModuleFile<'a>
 {
-	pub header: ModuleHeader,
-	pub samples: Box<[Box<dyn ModuleSample + 'a>]>,
-	pub patterns: Box<[ModulePattern]>,
+	pub header: Header,
+	pub samples: Box<[Box<dyn Sample + 'a>]>,
+	pub patterns: Box<[Pattern]>,
 }
 
 #[allow(unused)]
-pub struct ModuleHeader
+pub struct Header
 {
 	pub name: String,
 	pub remark: String,
@@ -46,10 +46,10 @@ pub struct ModuleHeader
 	pub restart_pos: u8,
 }
 
-pub trait ModuleSample {}
+pub trait Sample {}
 
 #[allow(unused)]
-pub struct ModuleSampleNative
+pub struct SampleNative
 {
 	pub name: String,
 	pub length: u32,
@@ -77,25 +77,25 @@ pub enum SampleFlags
 }
 
 #[allow(unused)]
-pub struct ModulePattern
+pub struct Pattern
 {
-	pub commands: Box<[Box<[ModuleCommand]>]>,
+	pub commands: Box<[Box<[Command]>]>,
 }
 
 #[allow(unused)]
-pub struct ModuleCommand
+pub struct Command
 {
 	sample: u8,
 	note: u8,
 	volume_effect: u8,
 	volume_param: u8,
-	effect: ModuleEffect,
+	effect: Effect,
 	param: u8,
 	arpeggio_index: u8,
 }
 
 #[allow(unused)]
-pub enum ModuleEffect
+pub enum Effect
 {
 	None,
 	Arpeggio,
@@ -152,9 +152,9 @@ impl DecoderContext<'_>
 	}
 }
 
-impl ModuleSample for ModuleSampleNative {}
+impl Sample for SampleNative {}
 
-impl ModuleCommand
+impl Command
 {
 	pub fn from_mod_data(data: [u8; 4]) -> Self
 	{
@@ -219,41 +219,41 @@ impl ModuleCommand
 		}
 	}
 
-	fn translate_mod_effect(command: u8, param: u8) -> (ModuleEffect, u8)
+	fn translate_mod_effect(command: u8, param: u8) -> (Effect, u8)
 	{
 		match command {
 			0 => (
 				if param == 0 {
-					ModuleEffect::None
+					Effect::None
 				} else {
-					ModuleEffect::Arpeggio
+					Effect::Arpeggio
 				},
 				param,
 			),
-			1 => (ModuleEffect::PortamentoUp, param),
-			2 => (ModuleEffect::PortamentoDown, param),
-			3 => (ModuleEffect::TonePortamento, param),
-			4 => (ModuleEffect::Vibrato, param),
-			5 => (ModuleEffect::TonePortamentoVolume, param),
-			6 => (ModuleEffect::VibratoVolume, param),
-			7 => (ModuleEffect::Tremolo, param),
-			8 => (ModuleEffect::Panning, param),
-			9 => (ModuleEffect::Offset, param),
-			10 => (ModuleEffect::VolumeSlide, param),
-			11 => (ModuleEffect::PositionJump, param),
-			12 => (ModuleEffect::Volume, param),
+			1 => (Effect::PortamentoUp, param),
+			2 => (Effect::PortamentoDown, param),
+			3 => (Effect::TonePortamento, param),
+			4 => (Effect::Vibrato, param),
+			5 => (Effect::TonePortamentoVolume, param),
+			6 => (Effect::VibratoVolume, param),
+			7 => (Effect::Tremolo, param),
+			8 => (Effect::Panning, param),
+			9 => (Effect::Offset, param),
+			10 => (Effect::VolumeSlide, param),
+			11 => (Effect::PositionJump, param),
+			12 => (Effect::Volume, param),
 			// Unpack the pattern break target as it's stored in BCD
-			13 => (ModuleEffect::PatternBreak, ((param >> 4) * 10) + (param & 0x0f)),
-			14 => (ModuleEffect::ModExtended, param),
+			13 => (Effect::PatternBreak, ((param >> 4) * 10) + (param & 0x0f)),
+			14 => (Effect::ModExtended, param),
 			// Speed rules (as per http://www.aes.id.au/modformat.html)
 			// param == 0 => param = 1
 			// param <= 32 => Speed = NewSpeed (TPR)
 			// param > 32 => Tempo = NewSpeed (BPM)
 			15 => {
 				let effect = if param <= 32 {
-					ModuleEffect::Speed
+					Effect::Speed
 				} else {
-					ModuleEffect::Tempo
+					Effect::Tempo
 				};
 				let param = if param == 0 {
 					1

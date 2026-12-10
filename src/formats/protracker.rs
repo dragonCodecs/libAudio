@@ -9,8 +9,8 @@ use std::path::PathBuf;
 
 use crate::FileInfo;
 use crate::tracker::{
-	DecoderContext, Error as ModuleError, ModuleCommand, ModuleFile, ModuleHeader, ModuleLoader, ModulePattern,
-	ModuleSample, ModuleSampleNative, SampleFlags,
+	Command, DecoderContext, Error as ModuleError, Header, ModuleFile, ModuleLoader, Pattern, Sample, SampleFlags,
+	SampleNative,
 };
 
 pub struct Protracker<'a>
@@ -137,7 +137,7 @@ impl ModuleLoader for Protracker<'_>
 		})
 	}
 
-	fn load_header(file: &mut File) -> Result<ModuleHeader, ModuleError>
+	fn load_header(file: &mut File) -> Result<Header, ModuleError>
 	{
 		// Read out the tune name and turn it into a string
 		let mut name = [0; 20];
@@ -207,7 +207,7 @@ impl ModuleLoader for Protracker<'_>
 			None => (4, 15),
 		};
 
-		Ok(ModuleHeader {
+		Ok(Header {
 			name: name.to_owned(),
 			remark: "".to_owned(),
 			sample_count: samples,
@@ -221,7 +221,7 @@ impl ModuleLoader for Protracker<'_>
 		})
 	}
 
-	fn load_sample<'a>(file: &mut File) -> Result<Box<dyn ModuleSample + 'a>, ModuleError>
+	fn load_sample<'a>(file: &mut File) -> Result<Box<dyn Sample + 'a>, ModuleError>
 	{
 		// Read out the sample name and turn it into a string
 		let mut name = [0; 22];
@@ -251,7 +251,7 @@ impl ModuleLoader for Protracker<'_>
 			0
 		};
 
-		Ok(Box::new(ModuleSampleNative {
+		Ok(Box::new(SampleNative {
 			name: name.to_owned(),
 			length: length as u32 * 2,
 			fine_tune: fine_tune[0] & 0x0f,
@@ -271,7 +271,7 @@ impl ModuleLoader for Protracker<'_>
 		}))
 	}
 
-	fn load_pattern(file: &mut File, channels: u8) -> Result<ModulePattern, ModuleError>
+	fn load_pattern(file: &mut File, channels: u8) -> Result<Pattern, ModuleError>
 	{
 		// Allocate all the storage needed for this pattern, and mark the outer box as initialised
 		let mut commands = Box::new_uninit_slice(channels as usize);
@@ -285,7 +285,7 @@ impl ModuleLoader for Protracker<'_>
 				// Read 4 bytes of data and unpack it into the structure
 				let mut data = [0; 4];
 				file.read_exact(&mut data)?;
-				commands[channel as usize][row] = MaybeUninit::new(ModuleCommand::from_mod_data(data));
+				commands[channel as usize][row] = MaybeUninit::new(Command::from_mod_data(data));
 			}
 		}
 
@@ -294,7 +294,7 @@ impl ModuleLoader for Protracker<'_>
 			.map(|channel| unsafe { channel.assume_init() })
 			.collect();
 
-		Ok(ModulePattern {
+		Ok(Pattern {
 			commands,
 		})
 	}
