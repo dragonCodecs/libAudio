@@ -116,46 +116,54 @@ impl ModuleLoader for Protracker
 		orders.copy_from_slice(&header[2..2 + orders.len()]);
 		let restart_pos = u8::max(header[1], 127);
 
-		// Default there being 31 samples, the magic tells us if it's different
-		let mut samples = 31;
 		// Decode the magic number to a channel count
 		let channels = match magic {
 			MOD_MAGIC_MK_ORIG | MOD_MAGIC_MK_PRO_TRACKER_2_3 | MOD_MAGIC_MK_ALT | MOD_MAGIC_NEW_TRACKER => Some(4),
 			MOD_MAGIC_CD81 | MOD_MAGIC_OKTAMED => Some(8),
 			MOD_MAGIC_16_CHANNEL => Some(16),
 			MOD_MAGIC_32_CHANNEL => Some(32),
-			_ => match magic.as_chunks::<3>() {
-				// These 3 have channel counts between 4 and 9 inclusive
-				([MOD_MAGIC_STARTREKKER], &[channels]) |
-				([MOD_MAGIC_CHN], &[channels]) |
-				([MOD_MAGIC_TDZ], &[channels]) => {
+			_ => {
+				// If the magic number is for a channel count (4CHN..9CHN)
+				if magic.ends_with(&MOD_MAGIC_CHN) {
+					let channels = magic[0];
 					if (b'4'..=b'9').contains(&channels) {
 						Some(channels - b'0')
 					} else {
 						None
 					}
-				},
-				_ => match unsafe { magic.as_chunks_unchecked::<2>() }.as_array::<2>().unwrap() {
-					[MOD_MAGIC_CH, channels] => {
-						// Check the channel count is between 10 and 39
-						if (b'1'..=b'3').contains(&channels[0]) {
-							Some(((channels[0] - b'0') * 10) + (channels[1] - b'0'))
-						} else {
-							None
-						}
-					},
-					_ => None,
-				},
+				} else {
+					// Otherwise split it to see if the front matches Startrekker or TDZ
+					match magic.as_chunks::<3>() {
+						// These 2 have channel counts between 4 and 9 inclusive
+						([MOD_MAGIC_STARTREKKER], &[channels]) | ([MOD_MAGIC_TDZ], &[channels]) => {
+							if (b'4'..=b'9').contains(&channels) {
+								Some(channels - b'0')
+							} else {
+								None
+							}
+						},
+						// It doesn't? Then split in the middle and see if we have a channel count 10 <= count < 40
+						_ => match unsafe { magic.as_chunks_unchecked::<2>() }.as_array::<2>().unwrap() {
+							[channels, MOD_MAGIC_CH] => {
+								// Check the channel count is between 10 and 39
+								if (b'1'..=b'3').contains(&channels[0]) {
+									Some(((channels[0] - b'0') * 10) + (channels[1] - b'0'))
+								} else {
+									None
+								}
+							},
+							_ => None,
+						},
+					}
+				}
 			},
 		};
 		// Unpack the channel count we got, and suplement with a default one if we didn't get a successful decode
-		let channels = match channels {
-			Some(channels) => channels,
-			None => {
-				// Fallback is there are 15 samples only, and 4 channels.
-				samples = 15;
-				4
-			},
+		let (channels, samples) = match channels {
+			// A Valid channel count means there are 31 samples
+			Some(channels) => (channels, 31),
+			// Fallback is there are 15 samples only, and 4 channels.
+			None => (4, 15),
 		};
 
 		Ok(ModuleHeader {
