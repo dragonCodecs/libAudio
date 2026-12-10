@@ -129,11 +129,13 @@ impl ModuleLoader for Protracker<'_>
 			*pattern = MaybeUninit::new(Self::load_pattern(file, header.channels)?);
 		}
 		let patterns = unsafe { patterns.assume_init() };
-
+		// Finally load in the sample data for the samples, and set up the resulting ModuleFile
+		let sample_data = Self::load_sample_data(file)?;
 		Ok(ModuleFile {
 			header,
 			samples,
 			patterns,
+			sample_data,
 		})
 	}
 
@@ -297,6 +299,34 @@ impl ModuleLoader for Protracker<'_>
 		Ok(Pattern {
 			commands,
 		})
+	}
+
+	fn load_sample_data(file: &mut File, samples: &[Box<dyn Sample>]) -> Result<Box<[Box<[u8]>]>, ModuleError>
+	{
+		// Allocate storage for the sample data
+		let mut sample_data = Box::new_uninit_slice(samples.len());
+		for (sample, sample_data) in samples.iter().zip(sample_data.iter_mut()) {
+			let length = sample.length();
+			// If there is a sample in this slot, allocate it and read its data from the file
+			if length != 0 {
+				let mut sample = Box::new_zeroed_slice(length);
+				let pcm_data = unsafe { sample.assume_init_mut() };
+				file.read_exact(pcm_data)?;
+				// TODO: Handle ADPCM data here if sample starts with b"ADPCM"
+				// Samples must start with the first sample bytes 0'd
+				pcm_data[0] = 0;
+				pcm_data[1] = 0;
+				*sample_data = MaybeUninit::new(sample);
+			} else {
+				// Otherwise fill the slot with an empty box
+				*sample_data = MaybeUninit::new(Box::default());
+			}
+		}
+
+		Ok(unsafe { sample_data.assume_init() }
+			.into_iter()
+			.map(|sample| unsafe { sample.assume_init() })
+			.collect())
 	}
 }
 

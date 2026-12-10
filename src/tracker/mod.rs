@@ -20,6 +20,7 @@ pub trait ModuleLoader
 	fn load_header(file: &mut File) -> Result<Header, Error>;
 	fn load_sample<'a>(file: &mut File) -> Result<Box<dyn Sample + 'a>, Error>;
 	fn load_pattern(file: &mut File, channels: u8) -> Result<Pattern, Error>;
+	fn load_sample_data(file: &mut File, samples: &[Box<dyn Sample>]) -> Result<Box<[Box<[u8]>]>, Error>;
 }
 
 #[allow(unused)]
@@ -28,6 +29,8 @@ pub struct ModuleFile<'a>
 	pub header: Header,
 	pub samples: Box<[Box<dyn Sample + 'a>]>,
 	pub patterns: Box<[Pattern]>,
+	// pub instruments: Box<[Instrument]>,
+	pub sample_data: Box<[Box<[u8]>]>,
 }
 
 #[allow(unused)]
@@ -46,7 +49,10 @@ pub struct Header
 	pub restart_pos: u8,
 }
 
-pub trait Sample {}
+pub trait Sample
+{
+	fn length(&self) -> usize;
+}
 
 #[allow(unused)]
 pub struct SampleNative
@@ -152,7 +158,13 @@ impl DecoderContext<'_>
 	}
 }
 
-impl Sample for SampleNative {}
+impl Sample for SampleNative
+{
+	fn length(&self) -> usize
+	{
+		self.length as usize
+	}
+}
 
 impl Command
 {
