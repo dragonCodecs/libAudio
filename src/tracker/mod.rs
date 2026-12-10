@@ -74,11 +74,64 @@ pub enum SampleFlags
 	SustainLoop = 0x20,
 }
 
+#[allow(unused)]
+pub struct ModuleCommand
+{
+	sample: u8,
+	note: u8,
+	volume_effect: u8,
+	volume_param: u8,
+	effect: ModuleEffect,
+	param: u8,
+	arpeggio_index: u8,
+}
+
+#[allow(unused)]
+pub enum ModuleEffect
+{
+	None,
+	Arpeggio,
+	PortamentoUp,
+	PortamentoDown,
+	TonePortamento,
+	Vibrato,
+	TonePortamentoVolume,
+	VibratoVolume,
+	Tremolo,
+	Offset,
+	VolumeSlide,
+	PositionJump,
+	PatternBreak,
+	Speed,
+	ModExtended,
+	S3MExtended,
+	Retrigger,
+	Tempo,
+	Volume,
+	Panning,
+	FineVibrato,
+	ChannelVolume,
+	ChannelVolumeSlide,
+	Tremor,
+	PanningSlide,
+	GlobalVolume,
+	GlobalVolumeSlide,
+	Panbrello,
+	TonePortamentoVolumeUp,
+	TonePortamentoVolumeDown,
+}
+
 pub enum Error
 {
 	Io(io::Error),
 	Str(Utf8Error),
 }
+
+const MOD_PERIODS: [u16; 60] = [
+	1712, 1616, 1525, 1440, 1357, 1281, 1209, 1141, 1077, 1017, 961, 907, 856, 808, 762, 720, 678, 640, 604, 570, 538,
+	508, 480, 453, 428, 404, 381, 360, 339, 320, 302, 285, 269, 254, 240, 226, 214, 202, 190, 180, 170, 160, 151, 143,
+	135, 127, 120, 113, 107, 101, 95, 90, 85, 80, 76, 71, 67, 64, 60, 57,
+];
 
 impl DecoderContext<'_>
 {
@@ -92,6 +145,119 @@ impl DecoderContext<'_>
 }
 
 impl ModuleSample for ModuleSampleNative {}
+
+impl ModuleCommand
+{
+	pub fn from_mod_data(data: [u8; 4]) -> Self
+	{
+		let (effect, param) = Self::translate_mod_effect(data[2] & 0x0f, data[3]);
+		Self {
+			sample: (data[0] & 0xf0) | (data[2] >> 4),
+			note: Self::mod_period_to_note_index(((data[0] as u16 & 0x0f) << 8) | data[1] as u16),
+			volume_effect: 0,
+			volume_param: 0,
+			effect,
+			param,
+			arpeggio_index: 0,
+		}
+	}
+
+	fn mod_period_to_note_index(period: u16) -> u8
+	{
+		// Simple case - if there is no note duration, return the nothing "note"
+		if period == 0 {
+			return 0;
+		}
+		// Set up the bounds for the following binary search
+		let mut min = 0;
+		let mut max = 59;
+		while min < max {
+			// Compute the next index to look at
+			let index = min + ((max - min) / 2);
+			if MOD_PERIODS[index] < period {
+				// We landed too low, so see if that's because of an inexact match
+				if index > 0 {
+					let distance1 = period.wrapping_sub(MOD_PERIODS[index]);
+					let distance2 = MOD_PERIODS[index - 1].wrapping_sub(period);
+					// If the first distance is less than the second, it's an inexact match
+					if distance1 < distance2 {
+						return 37 + index as u8;
+					}
+				}
+				// Otherwise adjust the upper bound of the search to look for longer periods
+				max = index - 1;
+			} else if MOD_PERIODS[index] > period {
+				// We landed too high, so see if that's because of an inexact match
+				if index < 59 {
+					let distance1 = MOD_PERIODS[index].wrapping_sub(period);
+					let distance2 = period.wrapping_sub(MOD_PERIODS[index + 1]);
+					// If the first distance is less than the second, it's an inexact match
+					if distance1 < distance2 {
+						return 37 + index as u8;
+					}
+				}
+				// Otherwise adjust the lower bound of the search to look for shorter periods
+				min = index + 1;
+			} else {
+				// We got an exact match, early return with it
+				return 37 + index as u8;
+			}
+		}
+		// If we found an inexact index match, return that, otherwise return the nothing "note"
+		if min == max {
+			37 + min as u8
+		} else {
+			0
+		}
+	}
+
+	fn translate_mod_effect(command: u8, param: u8) -> (ModuleEffect, u8)
+	{
+		match command {
+			0 => (
+				if param == 0 {
+					ModuleEffect::None
+				} else {
+					ModuleEffect::Arpeggio
+				},
+				param,
+			),
+			1 => (ModuleEffect::PortamentoUp, param),
+			2 => (ModuleEffect::PortamentoDown, param),
+			3 => (ModuleEffect::TonePortamento, param),
+			4 => (ModuleEffect::Vibrato, param),
+			5 => (ModuleEffect::TonePortamentoVolume, param),
+			6 => (ModuleEffect::VibratoVolume, param),
+			7 => (ModuleEffect::Tremolo, param),
+			8 => (ModuleEffect::Panning, param),
+			9 => (ModuleEffect::Offset, param),
+			10 => (ModuleEffect::VolumeSlide, param),
+			11 => (ModuleEffect::PositionJump, param),
+			12 => (ModuleEffect::Volume, param),
+			// Unpack the pattern break target as it's stored in BCD
+			13 => (ModuleEffect::PatternBreak, ((param >> 4) * 10) + (param & 0x0f)),
+			14 => (ModuleEffect::ModExtended, param),
+			// Speed rules (as per http://www.aes.id.au/modformat.html)
+			// param == 0 => param = 1
+			// param <= 32 => Speed = NewSpeed (TPR)
+			// param > 32 => Tempo = NewSpeed (BPM)
+			15 => {
+				let effect = if param <= 32 {
+					ModuleEffect::Speed
+				} else {
+					ModuleEffect::Tempo
+				};
+				let param = if param == 0 {
+					1
+				} else {
+					param
+				};
+				(effect, param)
+			},
+			_ => unreachable!(),
+		}
+	}
+}
 
 impl From<io::Error> for Error
 {
