@@ -130,13 +130,8 @@ impl ModuleLoader for Protracker<'_>
 		}
 		let patterns = unsafe { patterns.assume_init() };
 		// Finally load in the sample data for the samples, and set up the resulting ModuleFile
-		let sample_data = Self::load_sample_data(file)?;
-		Ok(ModuleFile {
-			header,
-			samples,
-			patterns,
-			sample_data,
-		})
+		let sample_data = Self::load_sample_data(file, samples.as_ref())?;
+		Ok(ModuleFile::new(header, samples, patterns, sample_data, 56, 7040))
 	}
 
 	fn load_header(file: &mut File) -> Result<Header, ModuleError>

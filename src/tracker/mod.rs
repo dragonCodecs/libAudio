@@ -26,11 +26,40 @@ pub trait ModuleLoader
 #[allow(unused)]
 pub struct ModuleFile<'a>
 {
-	pub header: Header,
-	pub samples: Box<[Box<dyn Sample + 'a>]>,
-	pub patterns: Box<[Pattern]>,
-	// pub instruments: Box<[Instrument]>,
-	pub sample_data: Box<[Box<[u8]>]>,
+	header: Header,
+	samples: Box<[Box<dyn Sample + 'a>]>,
+	patterns: Box<[Pattern]>,
+	// instruments: Box<[Instrument]>,
+	sample_data: Box<[Box<[u8]>]>,
+
+	// Mixer data
+	mix_sample_rate: u32,
+	mix_bits_per_sample: u32,
+	tick_count: u32,
+	samples_to_mix: u32,
+	pub min_period: u32,
+	pub max_period: u32,
+	mix_channels: u16,
+	row: u16,
+	next_row: u16,
+	rows: u16,
+	music_speed: u32,
+	music_tempo: u32,
+	pattern: u16,
+	current_order: u16,
+	next_order: u16,
+	rows_per_beat: u32,
+	samples_per_tick: u32,
+	// channels: Box<[Channel]>,
+	mixer_channels: Box<[u32]>,
+
+	global_volume: u16,
+	global_volume_slide: u8,
+	pattern_delay: u8,
+	frame_delay: u8,
+	mix_buffer: Box<[i32]>,
+	dc_offset_left: i32,
+	dc_offset_right: i32,
 }
 
 #[allow(unused)]
@@ -141,6 +170,8 @@ pub enum Error
 	Str(Utf8Error),
 }
 
+const MIX_BUFFER_SIZE: usize = 512;
+
 const MOD_PERIODS: [u16; 60] = [
 	1712, 1616, 1525, 1440, 1357, 1281, 1209, 1141, 1077, 1017, 961, 907, 856, 808, 762, 720, 678, 640, 604, 570, 538,
 	508, 480, 453, 428, 404, 381, 360, 339, 320, 302, 285, 269, 254, 240, 226, 214, 202, 190, 180, 170, 160, 151, 143,
@@ -155,6 +186,57 @@ impl DecoderContext<'_>
 			playback_buffer: unsafe { Box::new_zeroed_slice(8192).assume_init() },
 			module: Module::load_file(&mut file)?,
 		})
+	}
+}
+
+impl<'a> ModuleFile<'a>
+{
+	pub fn new(
+		header: Header,
+		samples: Box<[Box<dyn Sample + 'a>]>,
+		patterns: Box<[Pattern]>,
+		// instruments: Box<[Instrument]>,
+		sample_data: Box<[Box<[u8]>]>,
+		min_period: u32,
+		max_period: u32,
+	) -> Self
+	{
+		Self {
+			header,
+			samples,
+			patterns,
+			// instruments,
+			sample_data,
+
+			mix_sample_rate: 0,
+			mix_bits_per_sample: 0,
+			tick_count: 0,
+			samples_to_mix: 0,
+			min_period,
+			max_period,
+			mix_channels: 0,
+			row: 0,
+			next_row: 0,
+			rows: 0,
+			music_speed: 0,
+			music_tempo: 0,
+			pattern: 0,
+			current_order: 0,
+			next_order: 0,
+			rows_per_beat: 0,
+			samples_per_tick: 0,
+			// channels,
+			mixer_channels: Box::default(),
+
+			global_volume: 0,
+			global_volume_slide: 0,
+			pattern_delay: 0,
+			frame_delay: 0,
+			// * 2 because 2 channels, and the size is the per-channel size
+			mix_buffer: unsafe { Box::new_zeroed_slice(MIX_BUFFER_SIZE * 2).assume_init() },
+			dc_offset_left: 0,
+			dc_offset_right: 0,
+		}
 	}
 }
 
