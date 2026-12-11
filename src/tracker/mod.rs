@@ -16,11 +16,11 @@ pub struct DecoderContext<'a>
 
 pub trait ModuleLoader
 {
-	fn load_file<'a>(file: &mut File) -> Result<ModuleFile<'a>, Error>;
-	fn load_header(file: &mut File) -> Result<Header, Error>;
-	fn load_sample<'a>(file: &mut File) -> Result<Box<dyn Sample + 'a>, Error>;
-	fn load_pattern(file: &mut File, channels: u8) -> Result<Pattern, Error>;
-	fn load_sample_data(file: &mut File, samples: &[Box<dyn Sample>]) -> Result<Box<[Box<[u8]>]>, Error>;
+	fn load_file<'a>(file: &mut File) -> Result<ModuleFile<'a>, LoaderError>;
+	fn load_header(file: &mut File) -> Result<Header, LoaderError>;
+	fn load_sample<'a>(file: &mut File) -> Result<Box<dyn Sample + 'a>, LoaderError>;
+	fn load_pattern(file: &mut File, channels: u8) -> Result<Pattern, LoaderError>;
+	fn load_sample_data(file: &mut File, samples: &[Box<dyn Sample>]) -> Result<Box<[Box<[u8]>]>, LoaderError>;
 }
 
 #[allow(unused)]
@@ -164,7 +164,7 @@ pub enum Effect
 	TonePortamentoVolumeDown,
 }
 
-pub enum Error
+pub enum LoaderError
 {
 	Io(io::Error),
 	Str(Utf8Error),
@@ -180,7 +180,7 @@ const MOD_PERIODS: [u16; 60] = [
 
 impl DecoderContext<'_>
 {
-	pub fn new_for<Module: ModuleLoader>(mut file: File) -> Result<Self, Error>
+	pub fn new_for<Module: ModuleLoader>(mut file: File) -> Result<Self, LoaderError>
 	{
 		Ok(Self {
 			playback_buffer: unsafe { Box::new_zeroed_slice(8192).assume_init() },
@@ -361,7 +361,7 @@ impl Command
 	}
 }
 
-impl From<io::Error> for Error
+impl From<io::Error> for LoaderError
 {
 	fn from(error: io::Error) -> Self
 	{
@@ -369,7 +369,7 @@ impl From<io::Error> for Error
 	}
 }
 
-impl From<Utf8Error> for Error
+impl From<Utf8Error> for LoaderError
 {
 	fn from(error: Utf8Error) -> Self
 	{
@@ -377,7 +377,7 @@ impl From<Utf8Error> for Error
 	}
 }
 
-impl Display for Error
+impl Display for LoaderError
 {
 	fn fmt(&self, fmt: &mut fmt::Formatter<'_>) -> fmt::Result
 	{

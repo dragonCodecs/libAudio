@@ -9,8 +9,7 @@ use std::path::PathBuf;
 
 use crate::FileInfo;
 use crate::tracker::{
-	Command, DecoderContext, Error as ModuleError, Header, ModuleFile, ModuleLoader, Pattern, Sample, SampleFlags,
-	SampleNative,
+	Command, DecoderContext, Header, LoaderError, ModuleFile, ModuleLoader, Pattern, Sample, SampleFlags, SampleNative,
 };
 
 pub struct Protracker<'a>
@@ -22,7 +21,7 @@ pub struct Protracker<'a>
 pub enum Error
 {
 	Io(io::Error),
-	Module(ModuleError),
+	Module(LoaderError),
 	InvalidMOD,
 }
 
@@ -93,7 +92,7 @@ impl Protracker<'_>
 
 impl ModuleLoader for Protracker<'_>
 {
-	fn load_file<'a>(file: &mut File) -> Result<ModuleFile<'a>, ModuleError>
+	fn load_file<'a>(file: &mut File) -> Result<ModuleFile<'a>, LoaderError>
 	{
 		// Load the file's header and reset to just before the smaple headers
 		let mut header = Self::load_header(file)?;
@@ -134,7 +133,7 @@ impl ModuleLoader for Protracker<'_>
 		Ok(ModuleFile::new(header, samples, patterns, sample_data, 56, 7040))
 	}
 
-	fn load_header(file: &mut File) -> Result<Header, ModuleError>
+	fn load_header(file: &mut File) -> Result<Header, LoaderError>
 	{
 		// Read out the tune name and turn it into a string
 		let mut name = [0; 20];
@@ -218,7 +217,7 @@ impl ModuleLoader for Protracker<'_>
 		})
 	}
 
-	fn load_sample<'a>(file: &mut File) -> Result<Box<dyn Sample + 'a>, ModuleError>
+	fn load_sample<'a>(file: &mut File) -> Result<Box<dyn Sample + 'a>, LoaderError>
 	{
 		// Read out the sample name and turn it into a string
 		let mut name = [0; 22];
@@ -268,7 +267,7 @@ impl ModuleLoader for Protracker<'_>
 		}))
 	}
 
-	fn load_pattern(file: &mut File, channels: u8) -> Result<Pattern, ModuleError>
+	fn load_pattern(file: &mut File, channels: u8) -> Result<Pattern, LoaderError>
 	{
 		// Allocate all the storage needed for this pattern, and mark the outer box as initialised
 		let mut commands = Box::new_uninit_slice(channels as usize);
@@ -296,7 +295,7 @@ impl ModuleLoader for Protracker<'_>
 		})
 	}
 
-	fn load_sample_data(file: &mut File, samples: &[Box<dyn Sample>]) -> Result<Box<[Box<[u8]>]>, ModuleError>
+	fn load_sample_data(file: &mut File, samples: &[Box<dyn Sample>]) -> Result<Box<[Box<[u8]>]>, LoaderError>
 	{
 		// Allocate storage for the sample data
 		let mut sample_data = Box::new_uninit_slice(samples.len());
@@ -333,9 +332,9 @@ impl From<io::Error> for Error
 	}
 }
 
-impl From<ModuleError> for Error
+impl From<LoaderError> for Error
 {
-	fn from(error: ModuleError) -> Self
+	fn from(error: LoaderError) -> Self
 	{
 		Self::Module(error)
 	}
