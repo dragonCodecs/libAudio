@@ -8,10 +8,13 @@ use std::{fmt, io};
 
 use bitmask_enum::bitmask;
 
+use crate::FileInfo;
+
 pub struct DecoderContext<'a>
 {
-	pub playback_buffer: Box<[u8]>,
-	pub module: ModuleFile<'a>,
+	playback_buffer: Box<[u8]>,
+	module: ModuleFile<'a>,
+	file_info: FileInfo,
 }
 
 pub trait ModuleLoader
@@ -62,19 +65,22 @@ pub struct ModuleFile<'a>
 	dc_offset_right: i32,
 }
 
-#[allow(unused)]
 pub struct Header
 {
 	pub name: String,
+	#[allow(unused)]
 	pub remark: String,
 	pub sample_count: u16,
+	#[allow(unused)]
 	pub instrument_count: u16,
 	pub pattern_count: u16,
 	pub channels: u8,
 	pub orders: Box<[u8]>,
+	#[allow(unused)]
 	pub panning: Box<[u16]>,
 
 	// MOD/AON
+	#[allow(unused)]
 	pub restart_pos: u8,
 }
 
@@ -182,10 +188,23 @@ impl DecoderContext<'_>
 {
 	pub fn new_for<Module: ModuleLoader>(mut file: File) -> Result<Self, LoaderError>
 	{
+		let module = Module::load_file(&mut file)?;
+		let file_info = module.build_file_info();
 		Ok(Self {
 			playback_buffer: unsafe { Box::new_zeroed_slice(8192).assume_init() },
-			module: Module::load_file(&mut file)?,
+			module,
+			file_info,
 		})
+	}
+
+	pub fn playback_buffer(&self) -> &[u8]
+	{
+		&self.playback_buffer
+	}
+
+	pub fn file_info(&self) -> &FileInfo
+	{
+		&self.file_info
 	}
 }
 
@@ -237,6 +256,21 @@ impl<'a> ModuleFile<'a>
 			dc_offset_left: 0,
 			dc_offset_right: 0,
 		}
+	}
+
+	pub fn build_file_info(&self) -> FileInfo
+	{
+		let mut info = FileInfo {
+			sample_rate: 44100,
+			bits_per_sample: 16,
+			// XXX: This is not right for all module file formats, but close enough for the sec
+			channels: 2,
+			..FileInfo::default()
+		};
+		if !self.header.name.is_empty() {
+			info.title = self.header.name.clone();
+		}
+		info
 	}
 }
 

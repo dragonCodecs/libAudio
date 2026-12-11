@@ -14,7 +14,6 @@ use crate::tracker::{
 
 pub struct Protracker<'a>
 {
-	file_info: FileInfo,
 	decoder_ctx: Box<DecoderContext<'a>>,
 }
 
@@ -51,10 +50,7 @@ impl Protracker<'_>
 		}
 		// Create the decoding context from the file contents
 		let ctx = Box::new(DecoderContext::new_for::<Protracker>(file)?);
-		// XXX: Need to ask the decoder context for this..
-		let info = FileInfo::default();
 		Ok(Self {
-			file_info: info,
 			decoder_ctx: ctx,
 		})
 	}
@@ -81,12 +77,12 @@ impl Protracker<'_>
 
 	pub fn file_info(&self) -> &FileInfo
 	{
-		&self.file_info
+		self.decoder_ctx.file_info()
 	}
 
 	pub fn playback_buffer(&self) -> &[u8]
 	{
-		&self.decoder_ctx.as_ref().playback_buffer
+		self.decoder_ctx.playback_buffer()
 	}
 }
 
