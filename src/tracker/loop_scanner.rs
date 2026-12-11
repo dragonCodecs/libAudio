@@ -93,6 +93,7 @@ impl LoopScanner for ModuleFile<'_>
 			current_row: 0,
 			rows_in_pattern: 0,
 		};
+		state.update_samples_per_tick();
 		state.scan();
 		// Extract the final number of samples produced and stuff it into the info, converting to seconds
 		let time_seconds = state.samples_produced / info.sample_rate as u64;
@@ -109,8 +110,15 @@ impl ScanState<'_>
 		while self.tick() && self.tempo != 0 {
 			// Process any effects the current row causes to fire that we care about
 			self.process_effects();
+			// Now make sure to update the sampling info
+			self.update_samples_per_tick();
 			self.samples_produced += self.samples_per_tick as u64;
 		}
+	}
+
+	fn update_samples_per_tick(&mut self)
+	{
+		self.samples_per_tick = (self.sample_rate * 640) / ((self.tempo as u32) << 8);
 	}
 
 	fn tick(&mut self) -> bool
