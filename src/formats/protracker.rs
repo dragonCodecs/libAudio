@@ -63,7 +63,9 @@ impl Protracker<'_>
 		let mut mod_magic = [0; 4];
 		if let Ok(position) = file.seek(SeekFrom::Start((30 * 31) + 150)) &&
 			position == (30 * 31) + 150 &&
-			file.read_exact(&mut mod_magic).is_ok()
+			file.read_exact(&mut mod_magic).is_ok() &&
+			let Ok(position) = file.seek(SeekFrom::Start(0)) &&
+			position == 0
 		{
 			// Now try and match the magic number against one of the possible magics above
 			mod_magic == MOD_MAGIC_MK_ORIG ||
@@ -157,7 +159,7 @@ impl ModuleLoader for Protracker<'_>
 		file.read_exact(&mut magic)?;
 
 		// Extract from the header the orders, and restart position
-		let mut orders = unsafe { Box::new_zeroed_slice(usize::max(header[0] as usize, 128)).assume_init() };
+		let mut orders = unsafe { Box::new_zeroed_slice(usize::min(header[0] as usize, 128)).assume_init() };
 		orders.copy_from_slice(&header[2..2 + orders.len()]);
 		let restart_pos = u8::max(header[1], 127);
 
