@@ -98,6 +98,11 @@ impl Protracker<'_>
 	{
 		self.decoder_ctx.playback_buffer()
 	}
+
+	pub fn init_mixer(&mut self)
+	{
+		self.decoder_ctx.init_mixer();
+	}
 }
 
 impl ModuleLoader for Protracker<'_>

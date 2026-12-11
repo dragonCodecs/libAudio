@@ -225,6 +225,13 @@ impl DecoderContext<'_>
 		&self.file_info
 	}
 
+	pub fn init_mixer(&mut self)
+	{
+		if !self.module.is_mixer_initialised() {
+			self.module.init_mixer(&self.file_info);
+		}
+	}
+
 	pub fn fill_buffer(&mut self, buffer: &mut [u8]) -> Result<usize, MixerError>
 	{
 		self.module.mix(buffer)
@@ -294,6 +301,11 @@ impl<'a> ModuleFile<'a>
 			info.title = self.header.name.clone();
 		}
 		info
+	}
+
+	pub fn is_mixer_initialised(&self) -> bool
+	{
+		!self.mixer_channels.is_empty()
 	}
 }
 

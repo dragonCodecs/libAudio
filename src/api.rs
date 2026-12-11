@@ -186,6 +186,16 @@ pub unsafe fn mod_playback_buffer(protracker: *mut Protracker<'_>) -> Slice<u8>
 	Slice::from_slice(protracker.playback_buffer())
 }
 
+/// Using the pointer from `mod_open_read`, initialise the mixer for this track
+/// # Safety
+/// As long as the pointer given is from `mod_open_read`, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn mod_init_mixer(protracker: *mut Protracker<'_>)
+{
+	let protracker = unsafe { NonNull::new_unchecked(protracker).as_mut() };
+	protracker.init_mixer();
+}
+
 /// Using the pointer from `mod_open_read`, fill the provided buffer with data for playback
 /// # Safety
 /// As long as the pointer given is from `mod_open_read`, this is safe
