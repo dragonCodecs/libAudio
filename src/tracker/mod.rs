@@ -41,12 +41,12 @@ pub struct ModuleFile<'a>
 
 	// Mixer data
 	mix_sample_rate: u32,
-	mix_bits_per_sample: u32,
+	mix_bits_per_sample: u8,
 	tick_count: u32,
 	samples_to_mix: u32,
 	pub min_period: u32,
 	pub max_period: u32,
-	mix_channels: u16,
+	mix_channels: u8,
 	row: u16,
 	next_row: u16,
 	rows: u16,
@@ -71,6 +71,7 @@ pub struct ModuleFile<'a>
 
 pub struct Header
 {
+	// Common fields
 	pub name: String,
 	#[allow(unused)]
 	pub remark: String,
@@ -86,6 +87,13 @@ pub struct Header
 	// MOD/AON
 	#[allow(unused)]
 	pub restart_pos: u8,
+
+	// S3M
+	pub global_volume: u8,
+	pub initial_speed: u8,
+	pub initial_tempo: u8,
+	pub master_volume: u8,
+	pub channel_settings: [u8; 32],
 }
 
 pub trait Sample
@@ -286,6 +294,31 @@ impl<'a> ModuleFile<'a>
 			info.title = self.header.name.clone();
 		}
 		info
+	}
+}
+
+impl Default for Header
+{
+	fn default() -> Self
+	{
+		Self {
+			name: "".to_owned(),
+			remark: "".to_owned(),
+			sample_count: 0,
+			instrument_count: 0,
+			pattern_count: 0,
+			channels: 0,
+			orders: Box::default(),
+			panning: Box::default(),
+
+			restart_pos: 255,
+
+			global_volume: 64,
+			initial_speed: 6,
+			initial_tempo: 125,
+			master_volume: 64,
+			channel_settings: [0; 32],
+		}
 	}
 }
 

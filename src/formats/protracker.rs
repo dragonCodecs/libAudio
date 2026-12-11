@@ -217,13 +217,12 @@ impl ModuleLoader for Protracker<'_>
 			name: name.to_owned(),
 			remark: "".to_owned(),
 			sample_count: samples,
-			instrument_count: 0,
-			pattern_count: 0,
 			channels,
 			orders,
-			panning: Box::new([]),
 
 			restart_pos,
+
+			..Header::default()
 		})
 	}
 
