@@ -289,7 +289,7 @@ impl ModuleLoader for Protracker<'_>
 		}))
 	}
 
-	fn load_pattern(file: &mut File, channels: u8) -> Result<Pattern, LoaderError>
+	fn load_pattern(file: &mut File, channels: u8) -> Result<Option<Pattern>, LoaderError>
 	{
 		// Allocate all the storage needed for this pattern, and mark the outer box as initialised
 		let mut commands = Box::new_uninit_slice(channels as usize);
@@ -312,9 +312,10 @@ impl ModuleLoader for Protracker<'_>
 			.map(|channel| unsafe { channel.assume_init() })
 			.collect();
 
-		Ok(Pattern {
+		Ok(Some(Pattern {
 			commands,
-		})
+			rows: 64,
+		}))
 	}
 
 	fn load_sample_data(file: &mut File, samples: &[Box<dyn Sample>]) -> Result<Box<[Box<[u8]>]>, LoaderError>

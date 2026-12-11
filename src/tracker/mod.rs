@@ -25,7 +25,7 @@ pub trait ModuleLoader
 	fn load_file<'a>(file: &mut File) -> Result<ModuleFile<'a>, LoaderError>;
 	fn load_header(file: &mut File) -> Result<Header, LoaderError>;
 	fn load_sample<'a>(file: &mut File) -> Result<Box<dyn Sample + 'a>, LoaderError>;
-	fn load_pattern(file: &mut File, channels: u8) -> Result<Pattern, LoaderError>;
+	fn load_pattern(file: &mut File, channels: u8) -> Result<Option<Pattern>, LoaderError>;
 	fn load_sample_data(file: &mut File, samples: &[Box<dyn Sample>]) -> Result<Box<[Box<[u8]>]>, LoaderError>;
 }
 
@@ -35,8 +35,7 @@ pub struct ModuleFile<'a>
 	header: Header,
 	#[allow(unused)]
 	samples: Box<[Box<dyn Sample + 'a>]>,
-	#[allow(unused)]
-	patterns: Box<[Pattern]>,
+	patterns: Box<[Option<Pattern>]>,
 	// instruments: Box<[Instrument]>,
 	#[allow(unused)]
 	sample_data: Box<[Box<[u8]>]>,
@@ -170,10 +169,11 @@ pub enum SampleFlags
 	SustainLoop = 0x20,
 }
 
-#[allow(unused)]
 pub struct Pattern
 {
+	#[allow(unused)]
 	pub commands: Box<[Box<[Command]>]>,
+	pub rows: u16,
 }
 
 #[allow(unused)]
@@ -296,7 +296,7 @@ impl<'a> ModuleFile<'a>
 		module_type: ModuleType,
 		header: Header,
 		samples: Box<[Box<dyn Sample + 'a>]>,
-		patterns: Box<[Pattern]>,
+		patterns: Box<[Option<Pattern>]>,
 		// instruments: Box<[Instrument]>,
 		sample_data: Box<[Box<[u8]>]>,
 		min_period: u32,
