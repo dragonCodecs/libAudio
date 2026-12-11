@@ -33,6 +33,7 @@ pub trait ModuleLoader
 #[allow(unused)]
 pub struct ModuleFile<'a>
 {
+	module_type: ModuleType,
 	header: Header,
 	samples: Box<[Box<dyn Sample + 'a>]>,
 	patterns: Box<[Pattern]>,
@@ -67,6 +68,19 @@ pub struct ModuleFile<'a>
 	mix_buffer: Box<[i32]>,
 	dc_offset_left: i32,
 	dc_offset_right: i32,
+}
+
+#[derive(PartialEq, Eq)]
+pub enum ModuleType
+{
+	Mod,
+	S3m,
+	Stm,
+	Aon,
+	#[allow(unused)]
+	FC1x,
+	#[allow(unused)]
+	It,
 }
 
 pub struct Header
@@ -241,6 +255,7 @@ impl DecoderContext<'_>
 impl<'a> ModuleFile<'a>
 {
 	pub fn new(
+		module_type: ModuleType,
 		header: Header,
 		samples: Box<[Box<dyn Sample + 'a>]>,
 		patterns: Box<[Pattern]>,
@@ -251,6 +266,7 @@ impl<'a> ModuleFile<'a>
 	) -> Self
 	{
 		Self {
+			module_type,
 			header,
 			samples,
 			patterns,
