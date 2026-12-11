@@ -11,6 +11,7 @@ use bitmask_enum::bitmask;
 use self::mixer::{Channel, ModuleMixer};
 use crate::FileInfo;
 
+mod loop_scanner;
 mod mixer;
 
 pub struct DecoderContext<'a>
@@ -85,7 +86,7 @@ pub struct ModuleFile<'a>
 	dc_offset_right: i32,
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum ModuleType
 {
 	Mod,
@@ -280,7 +281,7 @@ impl DecoderContext<'_>
 	pub fn init_mixer(&mut self)
 	{
 		if !self.module.is_mixer_initialised() {
-			self.module.init_mixer(&self.file_info);
+			self.module.init_mixer(&mut self.file_info);
 		}
 	}
 

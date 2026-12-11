@@ -4,10 +4,11 @@
 use super::{MixerError, ModuleFile};
 use crate::FileInfo;
 use crate::tracker::ModuleType;
+use crate::tracker::loop_scanner::LoopScanner;
 
 pub trait ModuleMixer
 {
-	fn init_mixer(&mut self, info: &FileInfo);
+	fn init_mixer(&mut self, info: &mut FileInfo);
 	fn reset_channel_panning(&mut self);
 
 	fn mix(&mut self, buffer: &mut [u8]) -> Result<usize, MixerError>;
@@ -42,7 +43,7 @@ pub struct Channel
 
 impl ModuleMixer for ModuleFile<'_>
 {
-	fn init_mixer(&mut self, info: &FileInfo)
+	fn init_mixer(&mut self, info: &mut FileInfo)
 	{
 		self.mix_sample_rate = info.sample_rate;
 		self.mix_channels = info.channels;
@@ -70,6 +71,7 @@ impl ModuleMixer for ModuleFile<'_>
 
 		self.rows = 2;
 		self.reset_channel_panning();
+		self.loop_scan_patterns(info);
 	}
 
 	fn reset_channel_panning(&mut self)
