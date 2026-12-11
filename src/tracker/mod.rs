@@ -29,43 +29,60 @@ pub trait ModuleLoader
 	fn load_sample_data(file: &mut File, samples: &[Box<dyn Sample>]) -> Result<Box<[Box<[u8]>]>, LoaderError>;
 }
 
-#[allow(unused)]
 pub struct ModuleFile<'a>
 {
 	module_type: ModuleType,
 	header: Header,
+	#[allow(unused)]
 	samples: Box<[Box<dyn Sample + 'a>]>,
+	#[allow(unused)]
 	patterns: Box<[Pattern]>,
 	// instruments: Box<[Instrument]>,
+	#[allow(unused)]
 	sample_data: Box<[Box<[u8]>]>,
 
 	// Mixer data
 	mix_sample_rate: u32,
 	mix_bits_per_sample: u8,
 	tick_count: u8,
+	#[allow(unused)]
 	samples_to_mix: u32,
+	#[allow(unused)]
 	pub min_period: u32,
+	#[allow(unused)]
 	pub max_period: u32,
 	mix_channels: u8,
+	#[allow(unused)]
 	row: u16,
+	#[allow(unused)]
 	next_row: u16,
 	rows: u16,
 	music_speed: u8,
 	music_tempo: u8,
+	#[allow(unused)]
 	pattern: u16,
+	#[allow(unused)]
 	current_order: u16,
+	#[allow(unused)]
 	next_order: u16,
+	#[allow(unused)]
 	rows_per_beat: u32,
 	samples_per_tick: u32,
 	channels: Box<[Channel]>,
 	mixer_channels: Box<[u32]>,
 
 	global_volume: u16,
+	#[allow(unused)]
 	global_volume_slide: u8,
+	#[allow(unused)]
 	pattern_delay: u8,
+	#[allow(unused)]
 	frame_delay: u8,
+	#[allow(unused)]
 	mix_buffer: Box<[i32]>,
+	#[allow(unused)]
 	dc_offset_left: i32,
+	#[allow(unused)]
 	dc_offset_right: i32,
 }
 
@@ -105,13 +122,18 @@ pub struct Header
 	pub global_volume: u8,
 	pub initial_speed: u8,
 	pub initial_tempo: u8,
+	#[allow(unused)]
 	pub master_volume: u8,
+	#[allow(unused)]
 	pub channel_settings: [u8; 32],
 
 	// IT
+	#[allow(unused)]
 	pub seperation: u8,
+	#[allow(unused)]
 	pub message_offset: u32,
 	pub volumes: [u8; 64],
+	#[allow(unused)]
 	pub pan_surround: [bool; 64],
 }
 
@@ -166,7 +188,6 @@ pub struct Command
 	arpeggio_index: u8,
 }
 
-#[allow(unused)]
 pub enum Effect
 {
 	None,
@@ -184,20 +205,32 @@ pub enum Effect
 	PatternBreak,
 	Speed,
 	ModExtended,
+	#[allow(unused)]
 	S3MExtended,
+	#[allow(unused)]
 	Retrigger,
 	Tempo,
 	Volume,
 	Panning,
+	#[allow(unused)]
 	FineVibrato,
+	#[allow(unused)]
 	ChannelVolume,
+	#[allow(unused)]
 	ChannelVolumeSlide,
+	#[allow(unused)]
 	Tremor,
+	#[allow(unused)]
 	PanningSlide,
+	#[allow(unused)]
 	GlobalVolume,
+	#[allow(unused)]
 	GlobalVolumeSlide,
+	#[allow(unused)]
 	Panbrello,
+	#[allow(unused)]
 	TonePortamentoVolumeUp,
+	#[allow(unused)]
 	TonePortamentoVolumeDown,
 }
 
