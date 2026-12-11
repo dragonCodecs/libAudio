@@ -146,7 +146,6 @@ private:
 	ModuleHeader() noexcept;
 
 public:
-	ModuleHeader(const modMOD_t &file);
 	ModuleHeader(const modS3M_t &file);
 	ModuleHeader(const modSTM_t &file);
 #ifdef ENABLE_AON
@@ -172,7 +171,6 @@ protected:
 	void resetID(const uint32_t id) noexcept { _id = id; }
 
 public:
-	static ModuleSample *LoadSample(const modMOD_t &file, uint32_t i);
 	static ModuleSample *LoadSample(const modS3M_t &file, uint32_t i);
 	static ModuleSample *LoadSample(const modSTM_t &file, uint32_t i);
 #ifdef ENABLE_AON
@@ -234,7 +232,6 @@ private:
 	friend struct ModuleFile;
 
 public:
-	ModuleSampleNative(const modMOD_t &file, uint32_t i);
 	ModuleSampleNative(const modS3M_t &file, uint32_t i, uint8_t Type);
 	ModuleSampleNative(const modSTM_t &file, uint32_t i);
 #ifdef ENABLE_AON
@@ -475,7 +472,6 @@ private:
 	uint8_t Param{};
 	uint8_t ArpIndex{};
 
-	inline uint8_t modPeriodToNoteIndex(uint16_t period) noexcept;
 	void translateMODEffect(uint8_t effect, uint8_t param) noexcept;
 	friend struct ModuleFile;
 	friend struct channel_t;
@@ -483,7 +479,6 @@ private:
 public:
 	void setSample(const uint8_t _sample) noexcept { Sample = _sample; }
 	void setVolume(uint8_t volume) noexcept;
-	void setMODData(const std::array<uint8_t, 4> &data) noexcept;
 	void setS3MNote(uint8_t note, uint8_t sample);
 	void setS3MVolume(uint8_t volume);
 	void setS3MEffect(uint8_t effect, uint8_t param);
@@ -514,7 +509,6 @@ private:
 	pattern_t(uint32_t _channels, uint16_t rows, uint32_t type);
 
 public:
-	pattern_t(const modMOD_t &file, uint32_t channels);
 	pattern_t(const modS3M_t &file, uint32_t channels);
 	pattern_t(const modSTM_t &file);
 #ifdef ENABLE_AON
@@ -632,30 +626,30 @@ struct ModuleFile final
 {
 private:
 	uint8_t ModuleType;
-	ModuleHeader *p_Header;
-	ModuleSample **p_Samples;
-	pattern_t **p_Patterns;
-	ModuleInstrument **p_Instruments;
-	uint8_t **p_PCM;
-	std::unique_ptr<uint32_t []> lengthPCM;
-	uint32_t nPCM;
+	ModuleHeader *p_Header{nullptr};
+	ModuleSample **p_Samples{nullptr};
+	pattern_t **p_Patterns{nullptr};
+	ModuleInstrument **p_Instruments{nullptr};
+	uint8_t **p_PCM{nullptr};
+	std::unique_ptr<uint32_t []> lengthPCM{nullptr};
+	uint32_t nPCM{};
 
 	// Mixer info
-	uint32_t MixSampleRate, MixBitsPerSample;
-	uint32_t TickCount, SamplesToMix, MinPeriod, MaxPeriod;
-	uint16_t MixChannels, Row, NextRow, Rows;
-	uint32_t MusicSpeed, MusicTempo;
-	uint16_t Pattern, currentOrder, nextOrder;
-	uint32_t RowsPerBeat, SamplesPerTick;
-	std::unique_ptr<channel_t []> Channels;
-	uint32_t nMixerChannels;
-	std::unique_ptr<uint32_t []> MixerChannels;
+	uint32_t MixSampleRate{}, MixBitsPerSample{};
+	uint32_t TickCount{}, SamplesToMix{}, MinPeriod{}, MaxPeriod{};
+	uint16_t MixChannels{}, Row{}, NextRow{}, Rows{};
+	uint32_t MusicSpeed{}, MusicTempo{};
+	uint16_t Pattern{}, currentOrder{}, nextOrder{};
+	uint32_t RowsPerBeat{}, SamplesPerTick{};
+	std::unique_ptr<channel_t []> Channels{nullptr};
+	uint32_t nMixerChannels{};
+	std::unique_ptr<uint32_t []> MixerChannels{nullptr};
 
-	uint16_t globalVolume;
-	uint8_t globalVolumeSlide;
-	uint8_t PatternDelay, FrameDelay;
-	int32_t MixBuffer[mixBufferSize * 2];
-	int DCOffsR, DCOffsL;
+	uint16_t globalVolume{};
+	uint8_t globalVolumeSlide{};
+	uint8_t PatternDelay{}, FrameDelay{};
+	int32_t MixBuffer[mixBufferSize * 2]{};
+	int DCOffsR{}, DCOffsL{};
 
 	constexpr ModuleFile(uint8_t moduleType) noexcept;
 
@@ -687,7 +681,6 @@ private:
 	inline void MonoFromStereo(uint32_t count);
 
 private:
-	void modLoadPCM(const fd_t &fd);
 	void s3mLoadPCM(const fd_t &fd);
 	void stmLoadPCM(const fd_t &fd);
 	void aonLoadPCM(const fd_t &fd);
@@ -702,7 +695,6 @@ private:
 	template<typename T> void itLoadPCMSample(const fd_t &fd, uint32_t i);
 
 public:
-	ModuleFile(const modMOD_t &file);
 	ModuleFile(const modS3M_t &file);
 	ModuleFile(const modSTM_t &file);
 #ifdef ENABLE_AON

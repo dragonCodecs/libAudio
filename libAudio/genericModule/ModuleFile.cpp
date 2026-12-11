@@ -19,44 +19,7 @@ void moduleFile_t::ensurePlayable() noexcept
 		ctx.mod->InitMixer(info);
 }
 
-constexpr ModuleFile::ModuleFile(const uint8_t moduleType) noexcept : ModuleType{moduleType}, p_Header{nullptr},
-	p_Samples{nullptr}, p_Patterns{nullptr}, p_Instruments{nullptr}, p_PCM{nullptr}, lengthPCM{}, nPCM{},
-	MixSampleRate{}, MixBitsPerSample{}, TickCount{}, SamplesToMix{}, MinPeriod{}, MaxPeriod{}, MixChannels{},
-	Row{}, NextRow{}, Rows{}, MusicSpeed{}, MusicTempo{}, Pattern{}, currentOrder{}, nextOrder{}, RowsPerBeat{},
-	SamplesPerTick{}, Channels{}, nMixerChannels{}, MixerChannels{}, globalVolume{},
-	globalVolumeSlide{}, PatternDelay{}, FrameDelay{}, MixBuffer{}, DCOffsR{}, DCOffsL{} { }
-
-ModuleFile::ModuleFile(const modMOD_t &file) : ModuleFile{MODULE_MOD}
-{
-	const fd_t &fd = file.fd();
-
-	p_Header = new ModuleHeader(file);
-	if (fd.seek(20, SEEK_SET) != 20)
-		throw ModuleLoaderError{E_BAD_MOD};
-	p_Samples = new ModuleSample *[p_Header->nSamples];
-	memset(p_Samples, 0, sizeof(ModuleSample *) * p_Header->nSamples);
-	for (uint16_t i = 0; i < p_Header->nSamples; i++)
-		p_Samples[i] = ModuleSample::LoadSample(file, i);
-	if (!fd.seekRel(130 + (p_Header->nSamples != 15 ? 4 : 0)))
-		throw ModuleLoaderError{E_BAD_MOD};
-
-	// Count the number of patterns present
-	uint8_t maxPattern{};
-	for (uint16_t i = 0; i < p_Header->nOrders; i++)
-	{
-		if (p_Header->Orders[i] < 128)
-			maxPattern = std::max(maxPattern, p_Header->Orders[i]);
-	}
-	p_Header->nPatterns = maxPattern + 1U;
-	p_Patterns = new pattern_t *[p_Header->nPatterns];
-	memset(p_Patterns, 0, sizeof(pattern_t *) * p_Header->nPatterns);
-	for (uint16_t i = 0; i < p_Header->nPatterns; i++)
-		p_Patterns[i] = new pattern_t(file, p_Header->nChannels);
-
-	modLoadPCM(fd);
-	MinPeriod = 56;
-	MaxPeriod = 7040;
-}
+constexpr ModuleFile::ModuleFile(const uint8_t moduleType) noexcept : ModuleType{moduleType} { }
 
 ModuleFile::ModuleFile(const modS3M_t &file) : ModuleFile{MODULE_S3M}
 {
@@ -338,50 +301,6 @@ uint8_t ModuleFile::channels() const noexcept
 	if (!p_Header)
 		return 0;
 	return (p_Header->MasterVolume & 0x80) ? 2 : 1;
-}
-
-void ModuleFile::modLoadPCM(const fd_t &fd)
-{
-	p_PCM = new uint8_t *[p_Header->nSamples];
-	memset(p_PCM, 0, sizeof(uint8_t *) * p_Header->nSamples);
-	for (uint32_t i = 0; i < p_Header->nSamples; ++i)
-	{
-		uint32_t Length = p_Samples[i]->GetLength();
-		if (Length != 0)
-		{
-			p_PCM[i] = new uint8_t[Length];
-			if (!fd.read(p_PCM[i], Length))
-				throw ModuleLoaderError{E_BAD_MOD};
-			// TODO: This is hard, ok? MPT does wierd stuff here on memory buffers.
-			// The decompression loop is now correct, as is the memory allocation.
-			// However, I do not think the seek is correct, nor some of the length compensation code.
-			// There really is no nice way either to express the sample's real length yet..
-			// not sure that rewriting it is even correct, seeing we over-read (according to MPT), not under.
-			/*if (strncasecmp(reinterpret_cast<char *>(p_PCM[i]), "ADPCM", 5) == 0)
-			{
-				const std::unique_ptr<uint8_t []> _(p_PCM[i]);
-				const uint8_t *const compressionTable = _.get() + 5;
-				const uint8_t *const compBuffer = _.get() + 5 + 16;
-				uint8_t delta = 0;
-				Length -= 16 + 5 - 1;
-				Length &= ~1;
-				p_PCM = new uint8_t[Length];
-				p_Samples[i]->Length = Length;
-				Length >>= 1;
-				for (uint32_t j = 0, k = 0; j < Length; ++j)
-				{
-					delta += compressionTable[compBuffer[j] & 0x0F];
-					p_PCM[i][k++] = delta;
-					delta += compressionTable[(compBuffer[j] >> 4) & 0x0F];
-					p_PCM[i][k++] = delta;
-				}
-				fseek(f_MOD, -Length, SEEK_CUR);
-			}*/
-			p_PCM[i][0] = p_PCM[i][1] = 0;
-		}
-		else
-			p_PCM[i] = nullptr;
-	}
 }
 
 void ModuleFile::s3mLoadPCM(const fd_t &fd)

@@ -324,13 +324,24 @@ public:
 	int64_t fillBuffer(void *buffer, uint32_t length) final;
 };
 
-struct modMOD_t final : public moduleFile_t
+struct Protracker;
+
+struct modMOD_t final : public audioFile_t
 {
+private:
+	Protracker *self{nullptr};
+
+	void ensurePlayable() noexcept override;
+
 public:
-	modMOD_t(fd_t &&fd) noexcept;
+	modMOD_t() noexcept;
+	~modMOD_t() noexcept final;
 	static modMOD_t *openR(const char *fileName) noexcept;
 	static bool isMOD(const char *fileName) noexcept;
 	static bool isMOD(int32_t fd) noexcept;
+	bool valid() const noexcept { return self != nullptr; }
+
+	int64_t fillBuffer(void *buffer, uint32_t length) final;
 };
 
 struct modS3M_t final : public moduleFile_t

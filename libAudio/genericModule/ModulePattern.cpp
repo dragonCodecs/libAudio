@@ -6,43 +6,12 @@
 using substrate::make_unique;
 using substrate::make_unique_nothrow;
 
-static const uint16_t Periods[60] =
-{
-	1712, 1616, 1525, 1440, 1357, 1281, 1209, 1141, 1077, 1017, 961, 907,
-	856, 808, 762, 720, 678, 640, 604, 570, 538, 508, 480, 453,
-	428, 404, 381, 360, 339, 320, 302, 285, 269, 254, 240, 226,
-	214, 202, 190, 180, 170, 160, 151, 143, 135, 127, 120, 113,
-	107, 101, 95, 90, 85, 80, 76, 71, 67, 64, 60, 57
-};
-
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
 pattern_t::pattern_t(const uint32_t _channels, const uint16_t rows, const uint32_t type) :
 	Channels{_channels}, _commands{_channels}, _rows{rows}
 {
 	if (!_commands.valid())
 		throw ModuleLoaderError{type};
-}
-
-pattern_t::pattern_t(const modMOD_t &file, const uint32_t channels) : pattern_t{channels, 64, E_BAD_MOD}
-{
-	const fd_t &fd = file.fd();
-	for (size_t row = 0; row < _rows; ++row)
-	{
-		for (size_t channel = 0; channel < channels; ++channel)
-		{
-			// Read 4 bytes of data and unpack it into the structure.
-			std::array<uint8_t, 4> data{};
-			if (row == 0)
-			{
-				_commands[channel] = make_unique_nothrow<command_t []>(_rows);
-				if (!_commands[channel])
-					throw ModuleLoaderError{E_BAD_MOD};
-			}
-			if (!fd.read(data))
-				throw ModuleLoaderError{E_BAD_MOD};
-			_commands[channel][row].setMODData(data);
-		}
-	}
 }
 
 // NOLINTNEXTLINE(cppcoreguidelines-macro-usage)
@@ -288,55 +257,6 @@ void command_t::setVolume(const uint8_t volume) noexcept
 {
 	VolEffect = VOLCMD_VOLUME;
 	VolParam = volume;
-}
-
-uint8_t command_t::modPeriodToNoteIndex(const uint16_t period) noexcept
-{
-	if (period == 0)
-		return 0;
-	uint8_t min{0};
-	uint8_t max{59};
-	do
-	{
-		const auto i = static_cast<uint8_t>(min + ((max - min) / 2U));
-		if (Periods[i] == period)
-			return 37U + i;
-		else if (Periods[i] < period)
-		{
-			if (i > 0)
-			{
-				uint32_t Dist1 = period - Periods[i];
-				uint32_t Dist2 = abs(Periods[i - 1] - period);
-				if (Dist1 < Dist2)
-					return 37 + i;
-			}
-			max = i - 1;
-		}
-		else if (Periods[i] > period)
-		{
-			if (i < 59)
-			{
-				uint32_t Dist1 = Periods[i] - period;
-				uint32_t Dist2 = abs(period - Periods[i + 1]);
-				if (Dist1 < Dist2)
-					return 37 + i;
-			}
-			min = i + 1;
-		}
-	}
-	while (min < max);
-	if (min == max)
-		return 37 + min;
-	else
-		return 0;
-}
-
-void command_t::setMODData(const std::array<uint8_t, 4> &data) noexcept
-{
-	using arithUInt = substrate::promoted_type_t<uint8_t>;
-	Sample = (arithUInt{data[0]} & 0xF0U) | (arithUInt{data[2]} >> 4U);
-	Note = modPeriodToNoteIndex(((arithUInt{data[0]} & 0x0FU) << 8U) | data[1]);
-	translateMODEffect(data[2] & 0x0FU, data[3]);
 }
 
 void command_t::setS3MNote(const uint8_t note, const uint8_t sample)

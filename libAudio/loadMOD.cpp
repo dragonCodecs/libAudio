@@ -5,90 +5,74 @@
 #include "libAudio.h"
 #include "genericModule/genericModule.h"
 #include "console.hxx"
+#include "rustAPI.hxx"
 
 using namespace std::literals::string_view_literals;
 using substrate::make_unique_nothrow;
 
-namespace libAudio::mod
+extern "C"
 {
-	constexpr static std::array<char, 4> modMagicMKOrig{{'M', '.', 'K', '.'}};
-	constexpr static std::array<char, 4> modMagicMKMorePatternsPT2_3{{'M', '!', 'K', '!'}};
-	constexpr static std::array<char, 4> modMagicMKAlt{{'M', '&', 'K', '!'}};
-	constexpr static std::array<char, 4> modMagicNewTracker{{'N', '.', 'T', '.'}};
-	constexpr static std::array<char, 4> modMagicCD81{{'C', 'D', '8', '1'}};
-	constexpr static std::array<char, 4> modMagicOktamed{{'O', 'K', 'T', 'A'}};
-	constexpr static std::array<char, 3> modMagicStartrekker{{'F', 'L', 'T'}};
-	constexpr static std::array<char, 3> modMagicChn{{'C', 'H', 'N'}};
-	constexpr static std::array<char, 2> modMagicCh{{'C', 'H'}};
-	constexpr static std::array<char, 3> modMagicTDZ{{'T', 'D', 'Z'}};
-	constexpr static std::array<char, 4> modMagic16Channel{{'1', '6', 'C', 'N'}};
-	constexpr static std::array<char, 4> modMagic32Channel{{'3', '2', 'C', 'N'}};
-} // namespace libAudio::mod
+	Protracker *mod_open_read(const char *const);
+	void mod_drop(Protracker *);
 
-modMOD_t::modMOD_t(fd_t &&fd) noexcept : moduleFile_t{audioType_t::moduleIT, std::move(fd)} { }
+	const FileInfo *mod_file_info(const Protracker *);
+	u8Slice_t mod_playback_buffer(const Protracker *);
+	int64_t mod_fill_buffer(Protracker *, void *, size_t);
+
+	bool is_mod(int32_t fd);
+}
+
+modMOD_t::modMOD_t() noexcept : audioFile_t(audioType_t::moduleMOD, fd_t{}) { }
+modMOD_t::~modMOD_t() noexcept { mod_drop(self); }
 
 modMOD_t *modMOD_t::openR(const char *const fileName) noexcept
 {
-	auto file{make_unique_nothrow<modMOD_t>(fd_t{fileName, O_RDONLY | O_NOCTTY})};
-	if (!file || !file->valid() || !isMOD(file->_fd) || file->_fd.seek(0, SEEK_SET))
+	std::unique_ptr<modMOD_t> file{make_unique_nothrow<modMOD_t>()};
+	if (!file)
 		return nullptr;
-	auto &ctx = *file->context();
-	fileInfo_t &info = file->fileInfo();
-
-	info.bitRate(44100U);
-	info.bitsPerSample(16U);
-	info.channels(2U);
-	try { ctx.mod = make_unique_nothrow<ModuleFile>(*file); }
-	catch (const ModuleLoaderError &e)
-	{
-		console.error(e.error());
+	file->self = mod_open_read(fileName);
+	if (!file->valid())
 		return nullptr;
-	}
-	info.title(ctx.mod->title());
-
+	file->fileInfo() = mod_file_info(file->self);
 	return file.release();
 }
 
+void modMOD_t::ensurePlayable() noexcept
+{
+	if (!_player)
+	{
+		const auto buffer = mod_playback_buffer(self);
+		const fileInfo_t &info = fileInfo();
+		player(make_unique_nothrow<playback_t>(this, audioFillBuffer, buffer.ptr, static_cast<uint32_t>(buffer.len), info));
+	}
+}
+
 void *modOpenR(const char *fileName) { return modMOD_t::openR(fileName); }
+
+int64_t modMOD_t::fillBuffer(void *const buffer, const uint32_t length)
+	{ return mod_fill_buffer(self, buffer, length); }
+
 bool isMOD(const char *fileName) { return modMOD_t::isMOD(fileName); }
 
-bool modMOD_t::isMOD(const int32_t fd) noexcept
-{
-	constexpr const uint32_t seekOffset = (30 * 31) + 150;
-	std::array<char, 4> modMagic;
-	if (fd == -1 ||
-		lseek(fd, seekOffset, SEEK_SET) != seekOffset ||
-		static_cast<size_t>(read(fd, modMagic.data(), modMagic.size())) != modMagic.size() ||
-		lseek(fd, 0, SEEK_SET) != 0)
-		return false;
-	return
-		modMagic == libAudio::mod::modMagicMKOrig ||
-		modMagic == libAudio::mod::modMagicMKMorePatternsPT2_3 ||
-		modMagic == libAudio::mod::modMagicMKAlt ||
-		modMagic == libAudio::mod::modMagicNewTracker ||
-		modMagic == libAudio::mod::modMagicCD81 ||
-		modMagic == libAudio::mod::modMagicOktamed ||
-		(
-			std::equal(libAudio::mod::modMagicStartrekker.begin(), libAudio::mod::modMagicStartrekker.end(),
-				modMagic.cbegin()) && modMagic[3] >= '4' && modMagic[3] <= '9'
-		) ||
-		(
-			std::equal(libAudio::mod::modMagicChn.begin(), libAudio::mod::modMagicChn.end(), modMagic.cbegin() + 1) &&
-			modMagic[0] >= '4' && modMagic[0] <= '9'
-		) ||
-		(
-			std::equal(libAudio::mod::modMagicCh.begin(), libAudio::mod::modMagicCh.end(), modMagic.cbegin() + 2) &&
-			modMagic[0] >= '1' && modMagic[0] <= '3' && modMagic[1] >= '0' && modMagic[1] <= '9'
-		) ||
-		(
-			std::equal(libAudio::mod::modMagicTDZ.begin(), libAudio::mod::modMagicTDZ.end(), modMagic.cbegin()) &&
-			modMagic[3] >= '4' && modMagic[3] <= '9'
-		) ||
-		modMagic == libAudio::mod::modMagic16Channel ||
-		modMagic == libAudio::mod::modMagic32Channel;
-	// Probbaly not a MOD, but just as likely with the above tests that it is..
-	// so we can't do old ProTracker MODs with 15 samples and can't take the auto-detect tests 100% seriously.
-}
+bool modMOD_t::isMOD(const int32_t fd) noexcept { return is_mod(fd); }
+/*
+	(
+		std::equal(libAudio::mod::modMagicStartrekker.begin(), libAudio::mod::modMagicStartrekker.end(),
+			modMagic.cbegin()) && modMagic[3] >= '4' && modMagic[3] <= '9'
+	) ||
+	(
+		std::equal(libAudio::mod::modMagicChn.begin(), libAudio::mod::modMagicChn.end(), modMagic.cbegin() + 1) &&
+		modMagic[0] >= '4' && modMagic[0] <= '9'
+	) ||
+	(
+		std::equal(libAudio::mod::modMagicCh.begin(), libAudio::mod::modMagicCh.end(), modMagic.cbegin() + 2) &&
+		modMagic[0] >= '1' && modMagic[0] <= '3' && modMagic[1] >= '0' && modMagic[1] <= '9'
+	) ||
+	(
+		std::equal(libAudio::mod::modMagicTDZ.begin(), libAudio::mod::modMagicTDZ.end(), modMagic.cbegin()) &&
+		modMagic[3] >= '4' && modMagic[3] <= '9'
+	);
+*/
 
 bool modMOD_t::isMOD(const char *const fileName) noexcept
 {

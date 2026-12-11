@@ -8,9 +8,6 @@ using substrate::make_unique_nothrow;
 
 constexpr std::array<char, 4> s3mSampleMagic{{'S', 'C', 'R', 'S'}};
 
-ModuleSample *ModuleSample::LoadSample(const modMOD_t &file, const uint32_t i)
-	{ return new ModuleSampleNative(file, i); }
-
 ModuleSample *ModuleSample::LoadSample(const modS3M_t &file, const uint32_t i)
 {
 	const auto &fd{file.fd()};
@@ -34,39 +31,6 @@ ModuleSample *ModuleSample::LoadSample(const modAON_t &file, const uint32_t i, c
 
 ModuleSample *ModuleSample::LoadSample(const modIT_t &file, const uint32_t i)
 	{ return new ModuleSampleNative(file, i); }
-
-ModuleSampleNative::ModuleSampleNative(const modMOD_t &file, const uint32_t i) : ModuleSample(i, 1),
-	Name{make_unique_nothrow<char []>(23)}, Length{}, InstrVol{64U}, LoopStart{}, LoopEnd{}, FileName{},
-	SamplePos{}, Packing{}, Flags{}, SampleFlags{}, C4Speed{8363U}, DefaultPan{}, VibratoSpeed{},
-	VibratoDepth{}, VibratoType{}, VibratoRate{}, SusLoopBegin{}, SusLoopEnd{}
-{
-	const auto &fd{file.fd()};
-	uint16_t length16{};
-	uint16_t loopStart16{};
-	uint16_t loopEnd16{};
-
-	if (!Name ||
-		!fd.read(Name, 22U) ||
-		!fd.readBE(length16) ||
-		!fd.read(FineTune) ||
-		!fd.read(Volume) ||
-		!fd.readBE(loopStart16) ||
-		!fd.readBE(loopEnd16))
-		throw ModuleLoaderError{E_BAD_MOD};
-
-	Length = length16 * 2U;
-	LoopStart = loopStart16 * 2U;
-	LoopEnd = loopEnd16 * 2U;
-	if (Name[21] != 0)
-		Name[22] = 0;
-	if (Volume > 64U)
-		Volume = 64U;
-	FineTune &= 0x0FU;
-	LoopEnd = LoopStart < Length && LoopEnd > 2U ? LoopStart + LoopEnd : 0U;
-
-	if (LoopEnd != 0)
-		SampleFlags |= SAMPLE_FLAGS_LOOP;
-}
 
 bool readLE24b(const fd_t &fd, uint32_t &dest) noexcept
 {

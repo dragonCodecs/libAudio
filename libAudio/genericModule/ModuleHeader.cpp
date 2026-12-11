@@ -8,65 +8,6 @@ using substrate::make_managed;
 // Default initalise key fields
 ModuleHeader::ModuleHeader() noexcept { Volumes.fill(64); }
 
-ModuleHeader::ModuleHeader(const modMOD_t &file) : ModuleHeader{}
-{
-	constexpr const uint32_t seekOffset = (30 * 31) + 130;
-	std::array<char, 4> magic{};
-	uint8_t orders_{};
-	uint8_t restartPos_{};
-	const fd_t &fd = file.fd();
-
-	Name = make_unique<char []>(21);
-	Orders = make_unique<uint8_t []>(128);
-
-	if (!Name || !Orders ||
-		!fd.read(Name, 20) ||
-		fd.seek(seekOffset, SEEK_CUR) != (seekOffset + 20) ||
-		!fd.read(magic) ||
-		fd.seek(-134, SEEK_CUR) != (seekOffset - 130 + 20) ||
-		!fd.read(orders_) ||
-		!fd.read(restartPos_) ||
-		!fd.read(Orders.get(), 128))
-		throw ModuleLoaderError{E_BAD_MOD};
-
-	nOrders = orders_;
-	RestartPos = restartPos_;
-	// Defaults
-	nSamples = 31;
-	nChannels = 4;
-	// Now find out the actual values
-	if (strncmp(magic.data(), "M.K.", 4) == 0 || strncmp(magic.data(), "M!K!", 4) == 0 ||
-		strncmp(magic.data(), "M&K!", 4) == 0 || strncmp(magic.data(), "N.T.", 4) == 0)
-		nChannels = 4;
-	else if (strncmp(magic.data(), "CD81", 4) == 0 || strncmp(magic.data(), "OKTA", 4) == 0)
-		nChannels = 8;
-	else if (strncmp(magic.data(), "FLT", 3) == 0 && magic[3] >= '4' && magic[3] <= '9')
-		nChannels = magic[3] - '0';
-	else if (strncmp(magic.data() + 1, "CHN", 3) == 0 && magic[0] >= '4' && magic[0] <= '9')
-		nChannels = magic[0] - '0';
-	else if (strncmp(magic.data() + 2, "CH", 2) == 0 && magic[0] == '1' && magic[1] >= '0' && magic[1] <= '9')
-		nChannels = magic[1] - '0' + 10;
-	else if (strncmp(magic.data() + 2, "CH", 2) == 0 && magic[0] == '2' && magic[1] >= '0' && magic[1] <= '9')
-		nChannels = magic[1] - '0' + 20;
-	else if (strncmp(magic.data() + 2, "CH", 2) == 0 && magic[0] == '3' && magic[1] >= '0' && magic[1] <= '9')
-		nChannels = magic[1] - '0' + 30;
-	else if (strncmp(magic.data(), "TDZ", 3) == 0 && magic[3] >= '4' && magic[3] <= '9')
-		nChannels = magic[3] - '0';
-	else if (strncmp(magic.data(), "16CN", 4) == 0)
-		nChannels = 16;
-	else if (strncmp(magic.data(), "32CN", 4) == 0)
-		nChannels = 32;
-	else
-		nSamples = 15;
-
-	if (Name[19] != 0)
-		Name[20] = 0;
-	if (nOrders > 128)
-		nOrders = 128;
-	if (RestartPos > 127)
-		RestartPos = 127;
-}
-
 ModuleHeader::ModuleHeader(const modS3M_t &file) : ModuleHeader{}
 {
 	std::array<char, 4> magic{};
