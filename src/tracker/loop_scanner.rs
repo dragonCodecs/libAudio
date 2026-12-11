@@ -3,7 +3,7 @@
 
 use bitmask_enum::bitmask;
 
-use super::{ModuleFile, ModuleType, Pattern};
+use super::{Effect, EffectMod, EffectS3m, ModuleFile, ModuleType, Pattern};
 use crate::FileInfo;
 
 pub trait LoopScanner
@@ -26,13 +26,13 @@ struct ScanState<'a>
 	// Track how many samples have been produced to this point in the tune - used to calcualte song length
 	samples_produced: u64,
 	// Current play speed tracking
-	speed: u8,
-	tempo: u8,
+	speed: u16,
+	tempo: u16,
 	// Tracking for the mix frequency being used to get accurate samples tracking
 	sample_rate: u32,
 	samples_per_tick: u32,
 	// Tick and delay tracking
-	tick_count: u8,
+	tick_count: u32,
 	pattern_delay: u8,
 	frame_delay: u8,
 	// Pattern and order tracking
@@ -79,11 +79,11 @@ impl LoopScanner for ModuleFile<'_>
 			pattern_data: &self.patterns,
 			orders: &self.header.orders,
 			samples_produced: 0,
-			speed: self.music_speed,
-			tempo: self.music_tempo,
+			speed: self.music_speed as u16,
+			tempo: self.music_tempo as u16,
 			sample_rate: info.sample_rate,
 			samples_per_tick: 0,
-			tick_count: self.music_speed,
+			tick_count: self.music_speed as u32,
 			pattern_delay: 0,
 			frame_delay: 0,
 			next_order: 0,
@@ -107,6 +107,8 @@ impl ScanState<'_>
 	{
 		// Work our way through the tune, starting at the first pattern specified by the order list
 		while self.tick() && self.tempo != 0 {
+			// Process any effects the current row causes to fire that we care about
+			self.process_effects();
 			self.samples_produced += self.samples_per_tick as u64;
 		}
 	}
@@ -115,7 +117,7 @@ impl ScanState<'_>
 	{
 		// If this tick will push us onto the next row
 		self.tick_count += 1;
-		if self.tick_count >= (self.speed * (self.pattern_delay + 1)) + self.frame_delay {
+		if self.tick_count >= (self.speed as u32 * (self.pattern_delay as u32 + 1)) + self.frame_delay as u32 {
 			// Get ready for the next row's shenanigans, and set up for it
 			self.tick_count = 0;
 			self.pattern_delay = 0;
@@ -163,6 +165,102 @@ impl ScanState<'_>
 			self.speed = 1;
 		}
 		true
+	}
+
+	fn process_effects(&mut self)
+	{
+		// Set up tracking for jump effects
+		let mut position_jump = None;
+		let mut break_row = None;
+		let mut pattern_loop_row = None;
+		// Extract the pattern to process on (safe as have already ensured that is Some in `tick()`)
+		let pattern = unsafe {
+			self.pattern_data[self.current_pattern as usize]
+				.as_ref()
+				.unwrap_unchecked()
+		};
+		// Process the effects for each channel, focusing specificall on speed and position change effects
+		for (idx, channel) in self.channels.iter_mut().enumerate() {
+			// If this channel is processing pattern loop effects, markt he row visited by pattern loop
+			if channel.pattern_loop_count != 0 {
+				self.patterns[self.current_pattern as usize].rows[self.current_row as usize] |= RowState::PatternLooped;
+			}
+			// Extract the command and specifically the effect data from the row of the pattern
+			let command = &pattern.commands[idx][self.current_row as usize];
+			let effect = command.effect;
+			let param = command.param;
+			match effect {
+				// If the effect is either a MOD or S3M extended effect
+				Effect::ModExtended(_) | Effect::S3MExtended(_) => {
+					// Only process extended commands on the first tick of a row
+					if self.tick_count == 0 {
+						if effect == Effect::ModExtended(EffectMod::Loop) ||
+							effect == Effect::S3MExtended(EffectS3m::Loop)
+						{
+							// Try to handle the pattern loop
+							let loop_row = channel.pattern_loop(param, self.current_row);
+							if let Some(loop_row) = loop_row {
+								pattern_loop_row = Some(loop_row);
+							}
+						}
+						// Handle pattern delay commands
+						else if effect == Effect::ModExtended(EffectMod::DelayPattern) ||
+							effect == Effect::S3MExtended(EffectS3m::DelayPattern)
+						{
+							self.pattern_delay = param;
+						}
+					}
+				},
+				// If the effect is a position jump, set up for the jump
+				Effect::PositionJump => position_jump = Some(param),
+				// If the effect is a pattern break, set up for the break destination
+				Effect::PatternBreak => break_row = Some(param),
+				// Track speed and tempo changes
+				Effect::Speed => {
+					// Speed effects can only be processed in the first tick]
+					if self.tick_count == 0 {
+						// Figure out what the module-specific max is
+						let max_speed = if matches!(self.module_type, ModuleType::It | ModuleType::S3m) {
+							256
+						} else {
+							128
+						};
+						// If it's a reasonable speed setting, then make use of it
+						if param != 0 && (param as u16) < max_speed {
+							self.speed = param as u16;
+						}
+					}
+				},
+				// Tempo effects can only be processed in the first tick}
+				Effect::Tempo if self.tick_count == 0 => {
+					if param < 32 {
+						// If the tempo param is less than 32, then it's a tempo slide
+						if param >= 16 {
+							// If it's more than 16, then it's a slide up
+							// Multiply the tempo change by 2 and apply it
+							self.tempo += ((param & 0x0f) << 1) as u16;
+							// Make sure we don't go over 255
+							if self.tempo > 255 {
+								self.tempo = 255;
+							}
+						} else {
+							// Otherwise, it's a slide down
+							// Multiply the tempo change by 2 and apply it
+							self.tempo -= ((param & 0x0f) << 1) as u16;
+							// Make sure we don't go under 32
+							if self.tempo < 32 {
+								self.tempo = 32;
+							}
+						}
+					} else {
+						// Otherwise it's a raw tempo to take
+						self.tempo = param as u16;
+					}
+				},
+				_ => {},
+			}
+		}
+		// Now we know where we're going and at what speed, process the nav effects
 	}
 }
 

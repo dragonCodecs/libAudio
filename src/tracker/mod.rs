@@ -189,7 +189,7 @@ pub struct Command
 	arpeggio_index: u8,
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Effect
 {
 	None,
@@ -236,7 +236,7 @@ pub enum Effect
 	TonePortamentoVolumeDown,
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum EffectMod
 {
@@ -258,7 +258,7 @@ pub enum EffectMod
 	InvertLoop,
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum EffectS3m
 {
