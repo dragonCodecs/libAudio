@@ -10,6 +10,10 @@ use bitmask_enum::bitmask;
 
 use crate::FileInfo;
 
+mod mixer;
+
+use self::mixer::ModuleMixer;
+
 pub struct DecoderContext<'a>
 {
 	playback_buffer: Box<[u8]>,
@@ -212,10 +216,9 @@ impl DecoderContext<'_>
 		&self.file_info
 	}
 
-	pub fn fill_buffer(&mut self, _buffer: &mut [u8]) -> Result<usize, MixerError>
+	pub fn fill_buffer(&mut self, buffer: &mut [u8]) -> Result<usize, MixerError>
 	{
-		// This should actually call `module.mix()`, but that's TODO
-		Err(MixerError::EndOfFile)
+		self.module.mix(buffer)
 	}
 }
 
