@@ -8,11 +8,10 @@ use std::{fmt, io};
 
 use bitmask_enum::bitmask;
 
+use self::mixer::{Channel, ModuleMixer};
 use crate::FileInfo;
 
 mod mixer;
-
-use self::mixer::ModuleMixer;
 
 pub struct DecoderContext<'a>
 {
@@ -43,7 +42,7 @@ pub struct ModuleFile<'a>
 	// Mixer data
 	mix_sample_rate: u32,
 	mix_bits_per_sample: u8,
-	tick_count: u32,
+	tick_count: u8,
 	samples_to_mix: u32,
 	pub min_period: u32,
 	pub max_period: u32,
@@ -51,14 +50,14 @@ pub struct ModuleFile<'a>
 	row: u16,
 	next_row: u16,
 	rows: u16,
-	music_speed: u32,
-	music_tempo: u32,
+	music_speed: u8,
+	music_tempo: u8,
 	pattern: u16,
 	current_order: u16,
 	next_order: u16,
 	rows_per_beat: u32,
 	samples_per_tick: u32,
-	// channels: Box<[Channel]>,
+	channels: Box<[Channel]>,
 	mixer_channels: Box<[u32]>,
 
 	global_volume: u16,
@@ -108,6 +107,12 @@ pub struct Header
 	pub initial_tempo: u8,
 	pub master_volume: u8,
 	pub channel_settings: [u8; 32],
+
+	// IT
+	pub seperation: u8,
+	pub message_offset: u32,
+	pub volumes: [u8; 64],
+	pub pan_surround: [bool; 64],
 }
 
 pub trait Sample
@@ -290,7 +295,7 @@ impl<'a> ModuleFile<'a>
 			next_order: 0,
 			rows_per_beat: 0,
 			samples_per_tick: 0,
-			// channels,
+			channels: Box::default(),
 			mixer_channels: Box::default(),
 
 			global_volume: 0,
@@ -346,6 +351,11 @@ impl Default for Header
 			initial_tempo: 125,
 			master_volume: 64,
 			channel_settings: [0; 32],
+
+			seperation: 128,
+			message_offset: 0,
+			volumes: [0; 64],
+			pan_surround: [false; 64],
 		}
 	}
 }
