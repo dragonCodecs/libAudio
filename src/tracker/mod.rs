@@ -174,6 +174,7 @@ pub enum Effect
 	TonePortamentoVolumeDown,
 }
 
+#[cfg_attr(test, derive(Debug))]
 pub enum LoaderError
 {
 	Io(io::Error),

@@ -18,6 +18,7 @@ pub struct Protracker<'a>
 	decoder_ctx: Box<DecoderContext<'a>>,
 }
 
+#[cfg_attr(test, derive(Debug))]
 pub enum Error
 {
 	Io(io::Error),
@@ -357,4 +358,10 @@ impl Display for Error
 			Self::InvalidMOD => write!(fmt, "Invalid MOD file"),
 		}
 	}
+}
+
+#[cfg(test)]
+mod tests
+{
+	include!("tests/protracker.rs");
 }
