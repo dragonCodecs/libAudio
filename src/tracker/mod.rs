@@ -189,6 +189,7 @@ pub struct Command
 	arpeggio_index: u8,
 }
 
+#[derive(PartialEq, Eq)]
 pub enum Effect
 {
 	None,
@@ -205,7 +206,7 @@ pub enum Effect
 	PositionJump,
 	PatternBreak,
 	Speed,
-	ModExtended,
+	ModExtended(EffectMod),
 	#[allow(unused)]
 	S3MExtended,
 	#[allow(unused)]
@@ -233,6 +234,28 @@ pub enum Effect
 	TonePortamentoVolumeUp,
 	#[allow(unused)]
 	TonePortamentoVolumeDown,
+}
+
+#[derive(PartialEq, Eq)]
+#[repr(u8)]
+pub enum EffectMod
+{
+	Filter,
+	FinePortamentoUp,
+	FinePortamentoDown,
+	Glissando,
+	VibratoWave,
+	Finetune,
+	Loop,
+	TremeloWave,
+	Unused,
+	Retrigger,
+	FineVolumeUp,
+	FineVolumeDown,
+	Cut,
+	DelaySample,
+	DelayPattern,
+	InvertLoop,
 }
 
 #[cfg_attr(test, derive(Debug))]
@@ -492,7 +515,7 @@ impl Command
 			12 => (Effect::Volume, param),
 			// Unpack the pattern break target as it's stored in BCD
 			13 => (Effect::PatternBreak, ((param >> 4) * 10) + (param & 0x0f)),
-			14 => (Effect::ModExtended, param),
+			14 => (Effect::ModExtended(param.into()), param & 0x0f),
 			// Speed rules (as per http://www.aes.id.au/modformat.html)
 			// param == 0 => param = 1
 			// param <= 32 => Speed = NewSpeed (TPR)
@@ -510,6 +533,32 @@ impl Command
 				};
 				(effect, param)
 			},
+			_ => unreachable!(),
+		}
+	}
+}
+
+impl From<u8> for EffectMod
+{
+	fn from(param: u8) -> Self
+	{
+		match param & 0xf0 {
+			0x00 => Self::Filter,
+			0x10 => Self::FinePortamentoUp,
+			0x20 => Self::FinePortamentoDown,
+			0x30 => Self::Glissando,
+			0x40 => Self::VibratoWave,
+			0x50 => Self::Finetune,
+			0x60 => Self::Loop,
+			0x70 => Self::TremeloWave,
+			0x80 => Self::Unused,
+			0x90 => Self::Retrigger,
+			0xa0 => Self::FineVolumeUp,
+			0xb0 => Self::FineVolumeDown,
+			0xc0 => Self::Cut,
+			0xd0 => Self::DelaySample,
+			0xe0 => Self::DelayPattern,
+			0xf0 => Self::InvertLoop,
 			_ => unreachable!(),
 		}
 	}
