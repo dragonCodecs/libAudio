@@ -20,7 +20,7 @@ struct ScanState<'a>
 	// Tracking for the states of the playback channels
 	channels: Box<[ChannelState]>,
 	// Slice representing the pattern data to be used
-	pattern_data: &'a [Option<Pattern>],
+	pattern_data: &'a mut [Option<Pattern>],
 	// Slice representing the order list to be used
 	orders: &'a [u8],
 	// Track how many samples have been produced to this point in the tune - used to calcualte song length
@@ -76,7 +76,7 @@ impl LoopScanner for ModuleFile<'_>
 			module_type: self.module_type,
 			patterns: Vec::from_iter((0..self.patterns.len()).map(|_| PatternState::default())).into_boxed_slice(),
 			channels: Vec::from_iter((0..self.channels.len()).map(|_| ChannelState::default())).into_boxed_slice(),
-			pattern_data: &self.patterns,
+			pattern_data: &mut self.patterns,
 			orders: &self.header.orders,
 			samples_produced: 0,
 			speed: self.music_speed as u16,
@@ -269,6 +269,110 @@ impl ScanState<'_>
 			}
 		}
 		// Now we know where we're going and at what speed, process the nav effects
+		self.handle_navigation_effects(pattern_loop_row, break_row, position_jump);
+	}
+
+	fn handle_navigation_effects(
+		&mut self,
+		pattern_loop_row: Option<u16>,
+		break_row: Option<u8>,
+		position_jump: Option<u8>,
+	)
+	{
+		// Only process on the first tick of the row
+		if self.tick_count != 0 {
+			return;
+		}
+		// If we have a pattern loop going, process that
+		if let Some(loop_row) = pattern_loop_row {
+			self.next_order = self.current_order;
+			self.next_row = loop_row;
+			// Adjust the next row to play by if there is a pattern delay in effect
+			if self.pattern_delay != 0 {
+				self.next_row += 1;
+			}
+		}
+		// Otherwise, check to see if we need to handle an effect that jumps about
+		if break_row.is_some() || position_jump.is_some() {
+			// Unpack where to jump to - if there is no valid position jump, it's the next selected pattern
+			let mut jump_order = position_jump
+				.map(|position| position as usize)
+				.unwrap_or(self.current_order as usize + 1);
+			// Check to see if this jump position lands us on skip patterns and if so.. skip them..
+			if jump_order < self.orders.len() && (self.orders[jump_order] as usize) > self.patterns.len() {
+				jump_order += 1;
+			}
+			// Unpack what row to go to - if there's no valid row, it's the first of the new pattern
+			let mut target_row = break_row.unwrap_or_default() as u16;
+			// If the place to jump to is outside the song, nothing doing
+			if jump_order < self.orders.len() && (self.orders[jump_order] as usize) < self.patterns.len() {
+				let pattern = self.orders[jump_order] as usize;
+				// If this is a pattern that is valid and we've not yet visited, init for it
+				if let Some(pattern_data) = &self.pattern_data[pattern] &&
+					self.patterns[pattern].rows.is_empty()
+				{
+					self.patterns[pattern].rows =
+						unsafe { Box::new_zeroed_slice(pattern_data.rows as usize).assume_init() };
+				}
+				// Check to see if we've already visited the jump target
+				if !self.patterns[pattern].rows.is_empty() {
+					// Adjust the target row if it's outside the target pattern
+					if target_row as usize >= self.patterns[pattern].rows.len() {
+						target_row = 0;
+					}
+					// If this is a jump forwards, it's awlays fine - otherwise it has to be checked
+					if jump_order <= self.current_order as usize {
+						// As it has to be checked, see if we've ever jumped to the target row before then
+						let visited = self.patterns[pattern].rows[target_row as usize];
+						// Already played, or already jumped to by a nav command that's not a pattern loop?
+						if visited == RowState::Visited ||
+							visited == (RowState::Visited | RowState::NavJump) ||
+							visited == (RowState::Visited | RowState::PatternLooped | RowState::NavJump)
+						{
+							// Don't take the jump, instead disable it
+							self.disable_jump_effect();
+							return;
+						}
+					}
+				}
+			}
+			// It's a valid jump if we get here, so do it
+			if jump_order != self.current_order as usize || target_row != self.current_row {
+				// Clear out any pattern loop state as we do this
+				if jump_order != self.current_order as usize {
+					for channel in self.channels.iter_mut() {
+						channel.pattern_loop_count = 0;
+					}
+				}
+				// And set up to hit the new pattern and row
+				self.next_order = jump_order as u16;
+				self.next_row = target_row;
+				// Mark the reason we got there as because of this jump
+				if jump_order < self.orders.len() {
+					let pattern = self.orders[jump_order] as usize;
+					if pattern < self.patterns.len() && !self.patterns[pattern].rows.is_empty() {
+						self.patterns[pattern].rows[self.next_row as usize] |= RowState::NavJump;
+					}
+				}
+			}
+		}
+	}
+
+	fn disable_jump_effect(&mut self)
+	{
+		// Extract the pattern to dsiable a jump effect in
+		let pattern = unsafe {
+			self.pattern_data[self.current_pattern as usize]
+				.as_mut()
+				.unwrap_unchecked()
+		};
+		// Scan through all the channels' command data
+		for idx in 0..self.channels.len() {
+			// Extract the appropriate command and effect data
+			let command = &mut pattern.commands[idx][self.current_row as usize];
+			// Disable the command if possible (only touches pattern break and position jump)
+			command.disable_effect();
+		}
 	}
 }
 

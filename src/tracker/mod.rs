@@ -234,6 +234,8 @@ pub enum Effect
 	TonePortamentoVolumeUp,
 	#[allow(unused)]
 	TonePortamentoVolumeDown,
+	DisabledPositionJump,
+	DisabledPatternBreak,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -556,6 +558,17 @@ impl Command
 				(effect, param)
 			},
 			_ => unreachable!(),
+		}
+	}
+
+	pub fn disable_effect(&mut self)
+	{
+		match self.effect {
+			// If this is a pattern break or position jump, map it to the disabled versions of those
+			Effect::PositionJump => self.effect = Effect::DisabledPositionJump,
+			Effect::PatternBreak => self.effect = Effect::DisabledPatternBreak,
+			// Do nothing for everything else
+			_ => {},
 		}
 	}
 }
