@@ -165,3 +165,30 @@ impl ScanState<'_>
 		true
 	}
 }
+
+impl ChannelState
+{
+	pub fn pattern_loop(&mut self, param: u8, row: u16) -> Option<u16>
+	{
+		// Figure out where the pattern loop is to
+		if param != 0 {
+			// If we're already processing a pattern loop, we just hit the command again,
+			// so check to see if there are any loops needed left
+			if self.pattern_loop_count != 0 {
+				self.pattern_loop_count -= 1;
+				// If this is the last loop, do no more
+				if self.pattern_loop_count == 0 {
+					return None;
+				} else {
+					// If there are no loops left to process, this is a new loop
+					self.pattern_loop_count = param;
+				}
+			}
+			Some(self.pattern_loop_start)
+		} else {
+			// If this was to set where the loop should start, store that
+			self.pattern_loop_start = row;
+			None
+		}
+	}
+}
