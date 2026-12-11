@@ -176,6 +176,11 @@ pub enum LoaderError
 	Str(Utf8Error),
 }
 
+pub enum MixerError
+{
+	EndOfFile,
+}
+
 const MIX_BUFFER_SIZE: usize = 512;
 
 const MOD_PERIODS: [u16; 60] = [
@@ -205,6 +210,12 @@ impl DecoderContext<'_>
 	pub fn file_info(&self) -> &FileInfo
 	{
 		&self.file_info
+	}
+
+	pub fn fill_buffer(&mut self, _buffer: &mut [u8]) -> Result<usize, MixerError>
+	{
+		// This should actually call `module.mix()`, but that's TODO
+		Err(MixerError::EndOfFile)
 	}
 }
 
@@ -418,6 +429,16 @@ impl Display for LoaderError
 		match self {
 			Self::Io(error) => write!(fmt, "I/O error: {error}"),
 			Self::Str(error) => write!(fmt, "String conversion error: {error}"),
+		}
+	}
+}
+
+impl Display for MixerError
+{
+	fn fmt(&self, fmt: &mut fmt::Formatter<'_>) -> fmt::Result
+	{
+		match self {
+			MixerError::EndOfFile => write!(fmt, "End of module file reached"),
 		}
 	}
 }

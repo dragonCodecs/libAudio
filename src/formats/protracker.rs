@@ -9,7 +9,8 @@ use std::path::PathBuf;
 
 use crate::FileInfo;
 use crate::tracker::{
-	Command, DecoderContext, Header, LoaderError, ModuleFile, ModuleLoader, Pattern, Sample, SampleFlags, SampleNative,
+	Command, DecoderContext, Header, LoaderError, MixerError, ModuleFile, ModuleLoader, Pattern, Sample, SampleFlags,
+	SampleNative,
 };
 
 pub struct Protracker<'a>
@@ -69,8 +70,13 @@ impl Protracker<'_>
 				mod_magic == MOD_MAGIC_MK_ALT ||
 				mod_magic == MOD_MAGIC_NEW_TRACKER ||
 				mod_magic == MOD_MAGIC_CD81 ||
-				mod_magic == MOD_MAGIC_OKTAMED
+				mod_magic == MOD_MAGIC_OKTAMED ||
+				// XXX: Other trackers here, mrrow
+				mod_magic == MOD_MAGIC_16_CHANNEL ||
+				mod_magic == MOD_MAGIC_32_CHANNEL
 		} else {
+			// Probbaly not a MOD, but just as likely with the above tests that it is..
+			// so we can't do old ProTracker MODs with 15 samples and can't take the auto-detect tests 100% seriously.
 			false
 		}
 	}
@@ -78,6 +84,11 @@ impl Protracker<'_>
 	pub fn file_info(&self) -> &FileInfo
 	{
 		self.decoder_ctx.file_info()
+	}
+
+	pub fn fill_buffer(&mut self, buffer: &mut [u8]) -> Result<usize, MixerError>
+	{
+		self.decoder_ctx.fill_buffer(buffer)
 	}
 
 	pub fn playback_buffer(&self) -> &[u8]

@@ -13,7 +13,7 @@ use std::ptr::{NonNull, null_mut};
 use crate::formats::protracker::Protracker;
 use crate::formats::sndh::{self, Sndh};
 use crate::formats::wav::{self, Wav};
-use crate::{FileInfo, console};
+use crate::{FileInfo, console, tracker};
 
 #[repr(C)]
 pub struct Slice<T>
@@ -164,6 +164,45 @@ pub unsafe fn mod_drop(protracker: *mut Protracker<'_>)
 {
 	let protracker = unsafe { Box::from_raw(protracker) };
 	drop(protracker);
+}
+
+/// Using the pointer from `mod_open_read`, extract the associated file info
+/// # Safety
+/// As long as the pointer given is from `mod_open_read`, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn mod_file_info(protracker: *mut Protracker<'_>) -> *const FileInfo
+{
+	let protracker = unsafe { NonNull::new_unchecked(protracker).as_ref() };
+	protracker.file_info()
+}
+
+/// Using the pointer from `mod_open_read`, extract the associated playback buffer slice
+/// # Safety
+/// As long as the pointer given is from `mod_open_read`, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn mod_playback_buffer(protracker: *mut Protracker<'_>) -> Slice<u8>
+{
+	let protracker = unsafe { NonNull::new_unchecked(protracker).as_ref() };
+	Slice::from_slice(protracker.playback_buffer())
+}
+
+/// Using the pointer from `mod_open_read`, fill the provided buffer with data for playback
+/// # Safety
+/// As long as the pointer given is from `mod_open_read`, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn mod_fill_buffer(protracker: *mut Protracker<'_>, buffer_ptr: *mut c_void, length: usize) -> i64
+{
+	let protracker = unsafe { NonNull::new_unchecked(protracker).as_mut() };
+	match protracker.fill_buffer(unsafe { slice::from_raw_parts_mut(buffer_ptr as *mut u8, length) }) {
+		Ok(filled) => filled as i64,
+		Err(error) => match error {
+			tracker::MixerError::EndOfFile => -1,
+			_ => {
+				console::error!("{error}");
+				-3
+			},
+		},
+	}
 }
 
 // Allocate a new [`Sndh`] loader and "leak" that pointer into C++ land
@@ -319,6 +358,25 @@ pub fn is_sndh(fd: i32) -> bool
 	#[cfg(not(target_family = "windows"))]
 	let mut file = unsafe { File::from_raw_fd(fd) };
 	let result = Sndh::is_sndh(&mut file);
+	#[cfg(target_family = "windows")]
+	let _handle = file.into_raw_handle();
+	#[cfg(not(target_family = "windows"))]
+	let _fd = file.into_raw_fd();
+	result
+}
+
+/// With a file descriptor from C++ land, determine if a file is a valid Protracker MOD file
+#[unsafe(no_mangle)]
+pub fn is_mod(fd: i32) -> bool
+{
+	#[cfg(target_family = "windows")]
+	let mut file = {
+		let handle = unsafe { _get_osfhandle(fd) as RawHandle };
+		unsafe { File::from_raw_handle(handle) }
+	};
+	#[cfg(not(target_family = "windows"))]
+	let mut file = unsafe { File::from_raw_fd(fd) };
+	let result = Protracker::is_mod(&mut file);
 	#[cfg(target_family = "windows")]
 	let _handle = file.into_raw_handle();
 	#[cfg(not(target_family = "windows"))]
