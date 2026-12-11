@@ -208,7 +208,7 @@ pub enum Effect
 	Speed,
 	ModExtended(EffectMod),
 	#[allow(unused)]
-	S3MExtended,
+	S3MExtended(EffectS3m),
 	#[allow(unused)]
 	Retrigger,
 	Tempo,
@@ -244,10 +244,10 @@ pub enum EffectMod
 	FinePortamentoUp,
 	FinePortamentoDown,
 	Glissando,
-	VibratoWave,
+	VibratoWaveform,
 	Finetune,
 	Loop,
-	TremeloWave,
+	TremeloWaveform,
 	Unused,
 	Retrigger,
 	FineVolumeUp,
@@ -256,6 +256,28 @@ pub enum EffectMod
 	DelaySample,
 	DelayPattern,
 	InvertLoop,
+}
+
+#[derive(PartialEq, Eq)]
+#[repr(u8)]
+pub enum EffectS3m
+{
+	Filter,
+	Glissando,
+	Finetune,
+	VibratoWaveform,
+	TremeloWaveform,
+	PanningWaveform,
+	FrameDelay,
+	Envelope,
+	Panning,
+	ChannelEffect,
+	Offset,
+	Loop,
+	NoteCut,
+	DelaySample,
+	DelayPattern,
+	// FunkRepeat?
 }
 
 #[cfg_attr(test, derive(Debug))]
@@ -547,10 +569,10 @@ impl From<u8> for EffectMod
 			0x10 => Self::FinePortamentoUp,
 			0x20 => Self::FinePortamentoDown,
 			0x30 => Self::Glissando,
-			0x40 => Self::VibratoWave,
+			0x40 => Self::VibratoWaveform,
 			0x50 => Self::Finetune,
 			0x60 => Self::Loop,
-			0x70 => Self::TremeloWave,
+			0x70 => Self::TremeloWaveform,
 			0x80 => Self::Unused,
 			0x90 => Self::Retrigger,
 			0xa0 => Self::FineVolumeUp,
@@ -559,6 +581,33 @@ impl From<u8> for EffectMod
 			0xd0 => Self::DelaySample,
 			0xe0 => Self::DelayPattern,
 			0xf0 => Self::InvertLoop,
+			_ => unreachable!(),
+		}
+	}
+}
+
+impl From<u8> for EffectS3m
+{
+	fn from(param: u8) -> Self
+	{
+		match param & 0xf0 {
+			0x00 => Self::Filter,
+			0x10 => Self::Glissando,
+			0x20 => Self::Finetune,
+			0x30 => Self::VibratoWaveform,
+			0x40 => Self::TremeloWaveform,
+			0x50 => Self::PanningWaveform,
+			0x60 => Self::FrameDelay,
+			0x70 => Self::Envelope,
+			0x80 => Self::Panning,
+			0x90 => Self::ChannelEffect,
+			0xa0 => Self::Offset,
+			0xb0 => Self::Loop,
+			0xc0 => Self::NoteCut,
+			0xd0 => Self::DelaySample,
+			0xe0 => Self::DelayPattern,
+			// 0xf0 => Self::FunkRepeat,
+			0xf0 => unimplemented!(),
 			_ => unreachable!(),
 		}
 	}
