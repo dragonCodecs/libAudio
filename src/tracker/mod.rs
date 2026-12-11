@@ -8,7 +8,8 @@ use std::{fmt, io};
 
 use bitmask_enum::bitmask;
 
-use self::mixer::{Channel, ModuleMixer};
+use self::mixer::ModuleMixer;
+use self::mixer::channel::Channel;
 use crate::FileInfo;
 
 mod loop_scanner;

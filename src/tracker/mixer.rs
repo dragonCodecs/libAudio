@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
-use super::{MixerError, ModuleFile};
+use self::channel::Channel;
+use super::loop_scanner::LoopScanner;
+use super::{MixerError, ModuleFile, ModuleType};
 use crate::FileInfo;
-use crate::tracker::ModuleType;
-use crate::tracker::loop_scanner::LoopScanner;
+
+pub(super) mod channel;
 
 pub trait ModuleMixer
 {
@@ -12,33 +14,6 @@ pub trait ModuleMixer
 	fn reset_channel_panning(&mut self);
 
 	fn mix(&mut self, buffer: &mut [u8]) -> Result<usize, MixerError>;
-}
-
-#[allow(unused)]
-pub struct Channel
-{
-	note: u8,
-	ramp_length: u8,
-	new_note: u8,
-	new_sample: u8,
-	loop_start: u32,
-	loop_end: u32,
-	length: u32,
-	raw_volume: u8,
-	volume: u8,
-	sample_volume_slide: u8,
-	fine_sample_volume_slide: u8,
-	channel_volume: u8,
-	channel_volume_slide: u8,
-	sample_volume: u8,
-	auto_vibrato_depth: u16,
-	auto_vibrato_pos: u8,
-	// sample
-	// instrument
-	fine_tune: u8,
-	panning_slide: u8,
-	raw_panning: u16,
-	panning: u16, // TODO: panning should be u8?
 }
 
 impl ModuleMixer for ModuleFile<'_>
@@ -60,6 +35,7 @@ impl ModuleMixer for ModuleFile<'_>
 		// If we have the possibility of NNAs, allocate a full set of channels.
 		// if !self.instruments.is_empty() {}
 		// else
+		self.channels = Vec::from_iter((0..self.header.channels).map(|_| Channel::default())).into_boxed_slice();
 		self.mixer_channels = unsafe { Box::new_zeroed_slice(self.header.channels as usize).assume_init() };
 
 		for channel in 0..self.header.channels as usize {
