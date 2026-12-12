@@ -79,6 +79,61 @@ enum ChannelFlags
 	Surround = 1 << 14,
 	SustainLoop = 1 << 15,
 }
+
+impl Channel<'_>
+{
+	pub fn is_active(&self) -> bool
+	{
+		self.sample_data.is_some()
+	}
+
+	pub fn ramp_length(&self) -> usize
+	{
+		self.ramp_length as usize
+	}
+
+	pub fn calculate_sample_count(&mut self, samples: usize) -> usize
+	{
+		// If we have no samples requested, the increment speed is 0, or the sample has no length,
+		// we have nothing to do here and have to return no samples needed
+		if samples == 0 || self.increment == 0 || self.length == 0 {
+			return 0;
+		}
+
+		// Figure out what the start of any loop in the sample to play might be
+		let loop_start = if self.flags.contains(ChannelFlags::Loop) {
+			self.loop_start
+		} else {
+			0
+		};
+		// And clamp the length of the sample to the end of the loop for the sample
+		if self.length > self.loop_end {
+			self.length = self.loop_end;
+		}
+		// If we before the loop start point for the sample
+		if self.pos < loop_start {}
+
+		samples
+	}
+
+	pub fn update_volume_ramp(&mut self, sample_count: usize)
+	{
+		// If there is an ongoing volume ramp
+		if self.ramp_length != 0 {
+			// Update with how much of the ramp was completed
+			self.ramp_length -= sample_count as u8;
+			// If that resulted in the ramp being completed, update channel state so no more happens
+			if self.ramp_length == 0 {
+				self.left_volume = self.new_left_volume;
+				self.right_volume = self.new_right_volume;
+				self.left_ramp = 0;
+				self.right_ramp = 0;
+				self.flags &= !(ChannelFlags::FastVolumeRamp | ChannelFlags::VolumeRamp);
+			}
+		}
+	}
+}
+
 impl Default for Channel<'_>
 {
 	fn default() -> Self

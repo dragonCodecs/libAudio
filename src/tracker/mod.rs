@@ -70,7 +70,7 @@ pub struct ModuleFile<'a>
 	rows_per_beat: u32,
 	samples_per_tick: u32,
 	channels: Box<[Channel<'a>]>,
-	mixer_channels: Box<[u32]>,
+	mixer_channels: Box<[usize]>,
 
 	global_volume: u16,
 	#[allow(unused)]
@@ -80,9 +80,7 @@ pub struct ModuleFile<'a>
 	#[allow(unused)]
 	frame_delay: u8,
 	mix_buffer: Box<[i32]>,
-	#[allow(unused)]
 	dc_offset_left: i32,
-	#[allow(unused)]
 	dc_offset_right: i32,
 }
 

@@ -14,6 +14,7 @@ pub trait ModuleMixer
 
 	fn mix(&mut self, buffer: &mut [u8]) -> Result<usize, MixerError>;
 	fn dc_fixing_fill(&mut self, sample_count: usize);
+	fn create_stereo_mix(&mut self, sample_count: usize);
 	fn mono_from_stereo(&mut self, count: usize);
 	fn convert_32_to_16(&mut self, buffer: &mut [u8], sample_count: usize) -> usize;
 }
@@ -109,6 +110,14 @@ impl ModuleMixer for ModuleFile<'_>
 			let mut sample_count = count;
 			// Reset the sound buffer with a fill that compensates for DC offset from the previous buffer
 			self.dc_fixing_fill(sample_count);
+			// If we're in stereo then double the sample count
+			if self.mix_channels == 2 {
+				sample_count *= 2;
+				self.create_stereo_mix(count);
+			} else {
+				self.create_stereo_mix(count);
+				self.mono_from_stereo(count);
+			}
 			// Now convert the resulting 32-bit samples to 16-bit and copy them to the output
 			offset += self.convert_32_to_16(&mut buffer[offset..], sample_count);
 			samples_mixed += count;
@@ -156,6 +165,36 @@ impl ModuleMixer for ModuleFile<'_>
 		// Write back the offset adjustments
 		self.dc_offset_left = dc_offset_left;
 		self.dc_offset_right = dc_offset_right;
+	}
+
+	fn create_stereo_mix(&mut self, sample_count: usize)
+	{
+		// Loop through all the mixer channels
+		for mixer_channel in &self.mixer_channels {
+			// Extract the channel this maps and equates to
+			let channel = &mut self.channels[*mixer_channel];
+			// If this channel is not in use, skip it
+			if !channel.is_active() {
+				continue;
+			}
+			// Start processing making samples for this channel
+			let mut samples_mixed = 0;
+			while samples_mixed < sample_count {
+				// Figure out the maximum length a volume ramp can take
+				let mut ramp_samples = sample_count - samples_mixed;
+				let ramp_length = channel.ramp_length();
+				// If the channel call for a ramp, then limit the actual ramp to the one needed
+				if ramp_length > 0 && ramp_samples > ramp_length {
+					ramp_samples = ramp_length;
+				}
+				// Calculate how many samples this mixing operation will produce
+				let samples = channel.calculate_sample_count(ramp_samples);
+				// Now we've mixed that many samples, update the mixing tracking
+				samples_mixed += samples;
+				// And update the ramp handling
+				channel.update_volume_ramp(sample_count);
+			}
+		}
 	}
 
 	fn mono_from_stereo(&mut self, count: usize)
