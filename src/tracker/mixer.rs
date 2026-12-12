@@ -13,6 +13,7 @@ pub trait ModuleMixer
 	fn reset_channel_panning(&mut self);
 
 	fn mix(&mut self, buffer: &mut [u8]) -> Result<usize, MixerError>;
+	fn mono_from_stereo(&mut self, count: usize);
 }
 
 impl ModuleMixer for ModuleFile<'_>
@@ -114,5 +115,18 @@ impl ModuleMixer for ModuleFile<'_>
 			Ok(samples_mixed * (self.mix_bits_per_sample as usize / 8) * self.mix_channels as usize)
 		}
 	}
+
+	fn mono_from_stereo(&mut self, count: usize)
+	{
+		// Loop through each of the samples
+		for idx in 0..count {
+			// Grab the next one to use for the left and right
+			let left_sample = self.mix_buffer[idx << 1];
+			let right_sample = self.mix_buffer[(idx << 1) + 1];
+			// Add them, divide by 2 to compute mono version of the sample
+			let mono_sample = (left_sample + right_sample) >> 1;
+			// Store that back in the mono slot
+			self.mix_buffer[idx] = mono_sample;
+		}
 	}
 }
