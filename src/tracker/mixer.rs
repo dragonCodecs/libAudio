@@ -17,6 +17,8 @@ pub trait ModuleMixer
 	fn create_stereo_mix(&mut self, sample_count: usize);
 	fn mono_from_stereo(&mut self, count: usize);
 	fn convert_32_to_16(&mut self, buffer: &mut [u8], sample_count: usize) -> usize;
+
+	fn advance_tick(&mut self) -> bool;
 }
 
 impl ModuleMixer for ModuleFile<'_>
@@ -101,6 +103,10 @@ impl ModuleMixer for ModuleFile<'_>
 			// If we exhausted the samples needed for the current tick, try and advance the tick
 			if self.samples_to_mix == 0 {
 				// XXX: Deal with song fading properly
+				if !self.advance_tick() {
+					// If the tick failed for some reason, quick exit the loop
+					max_samples = samples_mixed;
+				}
 			}
 			// Figure out how many samples need mixing this run through
 			let count = usize::min(usize::min(self.samples_to_mix, MIX_BUFFER_SIZE), max_samples - samples_mixed);
@@ -216,7 +222,7 @@ impl ModuleMixer for ModuleFile<'_>
 		// Loop through all the samples to convert
 		for idx in 0..sample_count {
 			// Grab the next sample from the mix buffer and clamp the value range
-			let sample = self.mix_buffer[idx].clamp(0xf8000001, 0x07ffffff);
+			let sample = self.mix_buffer[idx].clamp(0xf8000001u32.cast_signed(), 0x07ffffff);
 			// Now divide and convert, writing the sample to the output
 			let offset = idx << 1;
 			let sample = (sample >> 12) as i16;
@@ -224,5 +230,10 @@ impl ModuleMixer for ModuleFile<'_>
 		}
 		// Return the number of bytes copied to the output buffer
 		sample_count << 1
+	}
+
+	fn advance_tick(&mut self) -> bool
+	{
+		false
 	}
 }
