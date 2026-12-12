@@ -257,6 +257,48 @@ impl Channel<'_>
 		sample_count.clamp(1, ramp_samples)
 	}
 
+	pub fn fix_dc_offset(
+		&mut self,
+		mix_buffer: &mut [i32],
+		sample_count: usize,
+		global_dc_offset_left: &mut i32,
+		global_dc_offset_right: &mut i32,
+	)
+	{
+		// Work through the DC offset that's accumulated, and apply fixing factors to the buffer
+		let mut dc_offset_left = self.dc_offset_left;
+		let mut dc_offset_right = self.dc_offset_right;
+		let mut offset = 0;
+		while offset < sample_count && (dc_offset_left | dc_offset_right) != 0 {
+			let mut offset_left = -dc_offset_left;
+			let mut offset_right = -dc_offset_right;
+
+			// Calculate the offset adjustment for this sample in the left channel
+			offset_left >>= 31;
+			offset_left &= 0xff;
+			offset_left += dc_offset_left;
+			offset_left >>= 8;
+			dc_offset_left -= offset_left;
+
+			// Calculate the offset adjustment for this sample in the right channel
+			offset_right >>= 31;
+			offset_right &= 0xff;
+			offset_right += dc_offset_right;
+			offset_right >>= 8;
+			dc_offset_right -= offset_right;
+
+			// Apply the offset adjustments to the current sample
+			mix_buffer[offset << 1] += dc_offset_left;
+			mix_buffer[(offset << 1) + 1] += dc_offset_left;
+			offset += 1;
+		}
+		// Transfer the resulting offset adjustments to the global DC offset, zero'ing the channel's
+		*global_dc_offset_left += dc_offset_left;
+		*global_dc_offset_right += dc_offset_right;
+		self.dc_offset_left = 0;
+		self.dc_offset_right = 0;
+	}
+
 	pub fn update_volume_ramp(&mut self, sample_count: usize)
 	{
 		// If there is an ongoing volume ramp

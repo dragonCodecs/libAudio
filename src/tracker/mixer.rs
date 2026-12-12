@@ -195,6 +195,18 @@ impl ModuleMixer for ModuleFile<'_>
 				}
 				// Calculate how many samples this mixing operation will produce
 				let samples = channel.calculate_sample_count(ramp_samples);
+				// If the result is for no samples, do a DC fixing fill for the volume ramp instead
+				if samples == 0 {
+					channel.fix_dc_offset(
+						&mut self.mix_buffer[samples_mixed..],
+						sample_count - samples_mixed,
+						&mut self.dc_offset_left,
+						&mut self.dc_offset_right,
+					);
+					// And mark the channel as having had all the samples needed mixed
+					samples_mixed = sample_count;
+					continue;
+				}
 				// Now we've mixed that many samples, update the mixing tracking
 				samples_mixed += samples;
 				// And update the ramp handling
