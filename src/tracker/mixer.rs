@@ -13,6 +13,7 @@ pub trait ModuleMixer
 	fn reset_channel_panning(&mut self);
 
 	fn mix(&mut self, buffer: &mut [u8]) -> Result<usize, MixerError>;
+	fn dc_fixing_fill(&mut self, sample_count: usize);
 	fn mono_from_stereo(&mut self, count: usize);
 	fn convert_32_to_16(&mut self, buffer: &mut [u8], sample_count: usize) -> usize;
 }
@@ -106,6 +107,8 @@ impl ModuleMixer for ModuleFile<'_>
 				break;
 			}
 			let mut sample_count = count;
+			// Reset the sound buffer with a fill that compensates for DC offset from the previous buffer
+			self.dc_fixing_fill(sample_count);
 			// Now convert the resulting 32-bit samples to 16-bit and copy them to the output
 			offset += self.convert_32_to_16(&mut buffer[offset..], sample_count);
 			samples_mixed += count;
@@ -117,6 +120,42 @@ impl ModuleMixer for ModuleFile<'_>
 		} else {
 			Ok(samples_mixed * (self.mix_bits_per_sample as usize / 8) * self.mix_channels as usize)
 		}
+	}
+
+	fn dc_fixing_fill(&mut self, sample_count: usize)
+	{
+		// Reset buffer contents to 0
+		self.mix_buffer.fill(0);
+		// Work through the DC offset that's accumulated, and apply fixing factors to the buffer
+		let mut dc_offset_left = self.dc_offset_left;
+		let mut dc_offset_right = self.dc_offset_right;
+		let mut offset = 0;
+		while offset < sample_count && (dc_offset_left | dc_offset_right) != 0 {
+			let mut offset_left = -dc_offset_left;
+			let mut offset_right = -dc_offset_right;
+
+			// Calculate the offset adjustment for this sample in the left channel
+			offset_left >>= 31;
+			offset_left &= 0xff;
+			offset_left += dc_offset_left;
+			offset_left >>= 8;
+			dc_offset_left -= offset_left;
+
+			// Calculate the offset adjustment for this sample in the right channel
+			offset_right >>= 31;
+			offset_right &= 0xff;
+			offset_right += dc_offset_right;
+			offset_right >>= 8;
+			dc_offset_right -= offset_right;
+
+			// Apply the offset adjustments to the current sample
+			self.mix_buffer[offset << 1] += dc_offset_left;
+			self.mix_buffer[(offset << 1) + 1] += dc_offset_left;
+			offset += 1;
+		}
+		// Write back the offset adjustments
+		self.dc_offset_left = dc_offset_left;
+		self.dc_offset_right = dc_offset_right;
 	}
 
 	fn mono_from_stereo(&mut self, count: usize)
