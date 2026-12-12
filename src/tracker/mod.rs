@@ -79,7 +79,6 @@ pub struct ModuleFile<'a>
 	pattern_delay: u8,
 	#[allow(unused)]
 	frame_delay: u8,
-	#[allow(unused)]
 	mix_buffer: Box<[i32]>,
 	#[allow(unused)]
 	dc_offset_left: i32,

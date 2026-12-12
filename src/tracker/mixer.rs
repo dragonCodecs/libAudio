@@ -14,6 +14,7 @@ pub trait ModuleMixer
 
 	fn mix(&mut self, buffer: &mut [u8]) -> Result<usize, MixerError>;
 	fn mono_from_stereo(&mut self, count: usize);
+	fn convert_32_to_16(&mut self, buffer: &mut [u8], sample_count: usize) -> usize;
 }
 
 impl ModuleMixer for ModuleFile<'_>
@@ -105,6 +106,8 @@ impl ModuleMixer for ModuleFile<'_>
 				break;
 			}
 			let mut sample_count = count;
+			// Now convert the resulting 32-bit samples to 16-bit and copy them to the output
+			offset += self.convert_32_to_16(&mut buffer[offset..], sample_count);
 			samples_mixed += count;
 			self.samples_to_mix -= count;
 		}
@@ -128,5 +131,20 @@ impl ModuleMixer for ModuleFile<'_>
 			// Store that back in the mono slot
 			self.mix_buffer[idx] = mono_sample;
 		}
+	}
+
+	fn convert_32_to_16(&mut self, buffer: &mut [u8], sample_count: usize) -> usize
+	{
+		// Loop through all the samples to convert
+		for idx in 0..sample_count {
+			// Grab the next sample from the mix buffer and clamp the value range
+			let sample = self.mix_buffer[idx].clamp(0xf8000001, 0x07ffffff);
+			// Now divide and convert, writing the sample to the output
+			let offset = idx << 1;
+			let sample = (sample >> 12) as i16;
+			buffer[offset..offset + 2].copy_from_slice(&sample.to_ne_bytes());
+		}
+		// Return the number of bytes copied to the output buffer
+		sample_count << 1
 	}
 }
