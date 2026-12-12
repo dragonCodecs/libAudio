@@ -69,7 +69,7 @@ pub struct ModuleFile<'a>
 	#[allow(unused)]
 	rows_per_beat: u32,
 	samples_per_tick: u32,
-	channels: Box<[Channel]>,
+	channels: Box<[Channel<'a>]>,
 	mixer_channels: Box<[u32]>,
 
 	global_volume: u16,
