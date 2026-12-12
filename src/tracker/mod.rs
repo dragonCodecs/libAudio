@@ -8,6 +8,7 @@ use std::{fmt, io};
 
 use bitmask_enum::bitmask;
 
+use self::loop_scanner::LoopScanner;
 use self::mixer::ModuleMixer;
 use self::mixer::channel::Channel;
 use crate::FileInfo;
@@ -307,8 +308,9 @@ impl DecoderContext<'_>
 {
 	pub fn new_for<Module: ModuleLoader>(mut file: File) -> Result<Self, LoaderError>
 	{
-		let module = Module::load_file(&mut file)?;
-		let file_info = module.build_file_info();
+		let mut module = Module::load_file(&mut file)?;
+		let mut file_info = module.build_file_info();
+		module.loop_scan_patterns(&mut file_info);
 		Ok(Self {
 			playback_buffer: unsafe { Box::new_zeroed_slice(8192).assume_init() },
 			module,

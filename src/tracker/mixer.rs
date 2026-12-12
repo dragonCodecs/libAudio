@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
 use self::channel::Channel;
-use super::loop_scanner::LoopScanner;
 use super::{MixerError, ModuleFile, ModuleType};
 use crate::FileInfo;
 
@@ -47,7 +46,6 @@ impl ModuleMixer for ModuleFile<'_>
 
 		self.rows = 2;
 		self.reset_channel_panning();
-		self.loop_scan_patterns(info);
 	}
 
 	fn reset_channel_panning(&mut self)
