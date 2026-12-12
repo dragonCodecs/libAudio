@@ -40,8 +40,8 @@ pub struct Channel<'a>
 	flags: ChannelFlags,
 	period: u32,
 	c4_speed: u32,
-	pos: u32,
-	pos_low: u32,
+	position_high: u32,
+	position_low: u32,
 	start_tick: u32,
 	increment: I16d16,
 	portamento_target: u32,
@@ -101,11 +101,11 @@ impl Channel<'_>
 		self.ramp_length as usize
 	}
 
-	pub fn calculate_sample_count(&mut self, samples: usize) -> usize
+	pub fn calculate_sample_count(&mut self, mut ramp_samples: usize) -> usize
 	{
-		// If we have no samples requested, the increment speed is 0, or the sample has no length,
+		// If we have no ramp samples requested, the increment speed is 0, or the sample has no length,
 		// we have nothing to do here and have to return no samples needed
-		if samples == 0 || self.increment.as_i32() == 0 || self.length == 0 {
+		if ramp_samples == 0 || self.increment.as_i32() == 0 || self.length == 0 {
 			return 0;
 		}
 
@@ -121,19 +121,19 @@ impl Channel<'_>
 		}
 		let mut next_increment = self.increment;
 		// If we before the loop start point for the sample
-		if self.pos < loop_start {
+		if self.position_high < loop_start {
 			// If we have a negative increment
 			if self.increment.as_i32() < 0 {
 				// Compute how long it is to the loop start exactly
-				let delta = (((loop_start - self.pos) << 16) - (self.pos_low & 0xffff)) as i32;
+				let delta = (((loop_start - self.position_high) << 16) - (self.position_low & 0xffff)) as i32;
 				// Update the position state using the delta
-				self.pos = loop_start.wrapping_add_signed(delta >> 16);
-				self.pos_low = delta as u16 as u32;
+				self.position_high = loop_start.wrapping_add_signed(delta >> 16);
+				self.position_low = delta as u16 as u32;
 				// If we're parked before the start of the loop now, or are after the end of the sample
-				if self.pos < loop_start || self.pos >= (loop_start + self.length) / 2 {
+				if self.position_high < loop_start || self.position_high >= (loop_start + self.length) / 2 {
 					// Reset the position to exactly the start of the loop
-					self.pos = loop_start;
-					self.pos_low = 0;
+					self.position_high = loop_start;
+					self.position_low = 0;
 				}
 				// Change the direction of increment
 				next_increment.negate();
@@ -141,18 +141,18 @@ impl Channel<'_>
 				// Disable any fast ping-pong in effect
 				self.flags &= !ChannelFlags::PingPongReverse;
 				// And if the channel's not marked looped and we're past the end, we're done
-				if !self.flags.contains(ChannelFlags::Loop) || self.pos >= self.length {
-					self.pos = self.length;
-					self.pos_low = 0;
+				if !self.flags.contains(ChannelFlags::Loop) || self.position_high >= self.length {
+					self.position_high = self.length;
+					self.position_low = 0;
 					return 0;
 				}
-			} else if (self.pos & 0x80000000) != 0 {
+			} else if (self.position_high & 0x80000000) != 0 {
 				// If the position would be negative, reset it
-				self.pos = 0
+				self.position_high = 0
 			}
 		}
 		// Otherwise if we're past the end of the sample
-		else if self.pos >= self.length {
+		else if self.position_high >= self.length {
 			// If we're not looping, we're done
 			if !self.flags.contains(ChannelFlags::Loop) {
 				return 0;
@@ -166,11 +166,11 @@ impl Channel<'_>
 				}
 				self.flags |= ChannelFlags::PingPongReverse;
 				// Adjust the playback position accordingly so we don't overflow the buffers
-				let delta = (!self.pos_low & 0xffff) + 1;
-				self.pos -= ((self.pos - self.length) << 1) + (delta >> 16);
-				self.pos_low = delta & 0xffff;
-				if self.pos <= self.loop_start || self.pos >= self.length {
-					self.pos = self.length - 1;
+				let delta = (!self.position_low & 0xffff) + 1;
+				self.position_high -= ((self.position_high - self.length) << 1) + (delta >> 16);
+				self.position_low = delta & 0xffff;
+				if self.position_high <= self.loop_start || self.position_high >= self.length {
+					self.position_high = self.length - 1;
 				}
 			} else {
 				// Theory says this is impossible, so warn but correct
@@ -182,14 +182,61 @@ impl Channel<'_>
 					self.increment = next_increment;
 				}
 				// Reset the playback position to the start of the loop, properly adjusted
-				self.pos -= self.length - loop_start;
-				if self.pos < loop_start {
-					self.pos = loop_start;
+				self.position_high -= self.length - loop_start;
+				if self.position_high < loop_start {
+					self.position_high = loop_start;
 				}
 			}
 		}
-
-		samples
+		// If we're before the start of the sample by position
+		if self.position_high < loop_start && ((self.position_high & 0x80000000) != 0 || self.increment.as_i32() < 0) {
+			// Then we've no more samples to generate
+			return 0;
+		}
+		// Likewise if the position puts us past the end of the sample or before the start
+		if (self.position_high & 0x80000000) != 0 || self.position_high >= self.length {
+			return 0;
+		}
+		// Otherwise we need to figure out how many samples we can actually generate on this channel
+		let mut sample_count = ramp_samples;
+		// Make sure we're going in the right direction for the next calculations
+		if next_increment.as_i32() < 0 {
+			next_increment.negate();
+		}
+		// Figure out the absolute max number of samples we can actually generate
+		let max_samples = usize::max(16384 / (next_increment.high as usize + 1), 2);
+		// Apply it as a bound on the ramp sample count
+		if ramp_samples > max_samples {
+			ramp_samples = max_samples;
+		}
+		// Compute the delta on the sample playback position
+		let delta_high = (next_increment.high as u32) * (ramp_samples as u32 - 1);
+		let delta_low = (next_increment.low as u32) * (ramp_samples as u32 - 1);
+		// If we're traveling backwards
+		if self.increment.as_i32() < 0 {
+			// Calculate the destination position in the sample
+			let position_destination = self.position_high - delta_high - ((delta_low - self.position_low) >> 16);
+			// If that went negative or is before the loop start
+			if (position_destination & 0x80000000) != 0 || position_destination < loop_start {
+				// Calculate a new sample count
+				sample_count = ((((self.position_high - loop_start) << 16) + self.position_low - 1) /
+					next_increment.as_i32() as u32) as usize;
+				sample_count += 1;
+			}
+		// If we're traveling forwards
+		} else {
+			// Calculate the destination position in the sample
+			let position_destination = self.position_high + delta_high + ((delta_low + self.position_low) >> 16);
+			// If that went past the end of the sample length
+			if position_destination >= self.length {
+				// Calculate a new sample count
+				sample_count = ((((self.length - self.position_high) << 16) - self.position_low - 1) /
+					next_increment.as_i32() as u32) as usize;
+				sample_count += 1;
+			}
+		}
+		// Make sure the sample count returned is reasonable - not more than the number of ramp samples, not less than 1
+		sample_count.clamp(1, ramp_samples)
 	}
 
 	pub fn update_volume_ramp(&mut self, sample_count: usize)
@@ -245,8 +292,8 @@ impl Default for Channel<'_>
 			flags: ChannelFlags::none(),
 			period: 0,
 			c4_speed: 0,
-			pos: 0,
-			pos_low: 0,
+			position_high: 0,
+			position_low: 0,
 			start_tick: 0,
 			increment: I16d16::default(),
 			portamento_target: 0,
