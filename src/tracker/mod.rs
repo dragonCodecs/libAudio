@@ -47,8 +47,7 @@ pub struct ModuleFile<'a>
 	mix_sample_rate: u32,
 	mix_bits_per_sample: u8,
 	tick_count: u8,
-	#[allow(unused)]
-	samples_to_mix: u32,
+	samples_to_mix: usize,
 	#[allow(unused)]
 	pub min_period: u32,
 	#[allow(unused)]
@@ -294,6 +293,7 @@ pub enum LoaderError
 pub enum MixerError
 {
 	EndOfFile,
+	InsufficientBufferSpace,
 }
 
 const MIX_BUFFER_SIZE: usize = 512;
@@ -662,6 +662,7 @@ impl Display for MixerError
 	{
 		match self {
 			MixerError::EndOfFile => write!(fmt, "End of module file reached"),
+			MixerError::InsufficientBufferSpace => write!(fmt, "Insufficient space in provided buffer"),
 		}
 	}
 }

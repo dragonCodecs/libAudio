@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
 use self::channel::Channel;
-use super::{MixerError, ModuleFile, ModuleType};
+use super::{MIX_BUFFER_SIZE, MixerError, ModuleFile, ModuleType};
 use crate::FileInfo;
 
 pub(super) mod channel;
@@ -78,6 +78,41 @@ impl ModuleMixer for ModuleFile<'_>
 
 	fn mix(&mut self, buffer: &mut [u8]) -> Result<usize, MixerError>
 	{
-		Err(MixerError::EndOfFile)
+		let bytes_per_sample = (self.mix_bits_per_sample / 8) as u16 * self.mix_channels as u16;
+		let mut max_samples = buffer.len() / bytes_per_sample as usize;
+
+		// If we calculate we can't fit any samples in the buffer, fail gracefully
+		if max_samples == 0 {
+			return Err(MixerError::InsufficientBufferSpace);
+		}
+		// If we've played all the orders of the song and there's nothing left to play, we're done
+		if self.next_order as usize >= self.header.orders.len() {
+			return Err(MixerError::EndOfFile);
+		}
+
+		let mut samples_mixed = 0;
+		let mut offset = 0;
+		// Loop trying to mix and produce more samples to fill the buffer as requested
+		while samples_mixed < max_samples {
+			// If we exhausted the samples needed for the current tick, try and advance the tick
+			if self.samples_to_mix == 0 {
+				// XXX: Deal with song fading properly
+			}
+			// Figure out how many samples need mixing this run through
+			let count = usize::min(usize::min(self.samples_to_mix, MIX_BUFFER_SIZE), max_samples - samples_mixed);
+			if count == 0 {
+				break;
+			}
+			let mut sample_count = count;
+			samples_mixed += count;
+			self.samples_to_mix -= count;
+		}
+		// If we actually mixed no samples, we hit EOF
+		if samples_mixed == 0 {
+			Err(MixerError::EndOfFile)
+		} else {
+			Ok(samples_mixed * (self.mix_bits_per_sample as usize / 8) * self.mix_channels as usize)
+		}
+	}
 	}
 }
