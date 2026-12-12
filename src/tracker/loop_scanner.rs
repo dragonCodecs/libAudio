@@ -75,15 +75,15 @@ impl LoopScanner for ModuleFile<'_>
 		let mut state = ScanState {
 			module_type: self.module_type,
 			patterns: Vec::from_iter((0..self.patterns.len()).map(|_| PatternState::default())).into_boxed_slice(),
-			channels: Vec::from_iter((0..self.channels.len()).map(|_| ChannelState::default())).into_boxed_slice(),
+			channels: Vec::from_iter((0..self.header.channels).map(|_| ChannelState::default())).into_boxed_slice(),
 			pattern_data: &mut self.patterns,
 			orders: &self.header.orders,
 			samples_produced: 0,
-			speed: self.music_speed as u16,
-			tempo: self.music_tempo as u16,
+			speed: self.header.initial_speed as u16,
+			tempo: self.header.initial_tempo as u16,
 			sample_rate: info.sample_rate,
 			samples_per_tick: 0,
-			tick_count: self.music_speed as u32,
+			tick_count: self.header.initial_speed as u32,
 			pattern_delay: 0,
 			frame_delay: 0,
 			next_order: 0,
@@ -123,8 +123,8 @@ impl ScanState<'_>
 
 	fn tick(&mut self) -> bool
 	{
-		// If this tick will push us onto the next row
 		self.tick_count += 1;
+		// If this tick will push us onto the next row
 		if self.tick_count >= (self.speed as u32 * (self.pattern_delay as u32 + 1)) + self.frame_delay as u32 {
 			// Get ready for the next row's shenanigans, and set up for it
 			self.tick_count = 0;
@@ -158,6 +158,11 @@ impl ScanState<'_>
 			};
 			// Having adjusted the pattern we're on appropriately, now see if we need to adjust the row
 			if self.current_row >= self.rows_in_pattern {
+				self.current_row = 0;
+			}
+			self.next_row = self.current_row + 1;
+			// If at the end of this row, we'd end the current pattern, set up for the next pattern
+			if self.next_row >= self.rows_in_pattern {
 				self.next_order += 1;
 				self.next_row = 0;
 			}
