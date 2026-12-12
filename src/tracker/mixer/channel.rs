@@ -3,6 +3,8 @@
 
 use bitmask_enum::bitmask;
 
+use crate::console;
+
 #[allow(unused)]
 pub struct Channel<'a>
 {
@@ -41,7 +43,7 @@ pub struct Channel<'a>
 	pos: u32,
 	pos_low: u32,
 	start_tick: u32,
-	increment: i32, // 16.16
+	increment: I16d16,
 	portamento_target: u32,
 	portamento: u8,
 	portamento_slide: u8,
@@ -74,10 +76,17 @@ enum ChannelFlags
 	Panbrello = 1 << 9,
 	NoteOff = 1 << 10,
 	NoteFade = 1 << 11,
-	LPingPong = 1 << 12,
-	FPingPong = 1 << 13,
+	PingPongLoop = 1 << 12,
+	PingPongReverse = 1 << 13,
 	Surround = 1 << 14,
 	SustainLoop = 1 << 15,
+}
+
+#[derive(Default, Clone, Copy)]
+struct I16d16
+{
+	high: i16,
+	low: u16,
 }
 
 impl Channel<'_>
@@ -96,7 +105,7 @@ impl Channel<'_>
 	{
 		// If we have no samples requested, the increment speed is 0, or the sample has no length,
 		// we have nothing to do here and have to return no samples needed
-		if samples == 0 || self.increment == 0 || self.length == 0 {
+		if samples == 0 || self.increment.as_i32() == 0 || self.length == 0 {
 			return 0;
 		}
 
@@ -110,8 +119,75 @@ impl Channel<'_>
 		if self.length > self.loop_end {
 			self.length = self.loop_end;
 		}
+		let mut next_increment = self.increment;
 		// If we before the loop start point for the sample
-		if self.pos < loop_start {}
+		if self.pos < loop_start {
+			// If we have a negative increment
+			if self.increment.as_i32() < 0 {
+				// Compute how long it is to the loop start exactly
+				let delta = (((loop_start - self.pos) << 16) - (self.pos_low & 0xffff)) as i32;
+				// Update the position state using the delta
+				self.pos = loop_start.wrapping_add_signed(delta >> 16);
+				self.pos_low = delta as u16 as u32;
+				// If we're parked before the start of the loop now, or are after the end of the sample
+				if self.pos < loop_start || self.pos >= (loop_start + self.length) / 2 {
+					// Reset the position to exactly the start of the loop
+					self.pos = loop_start;
+					self.pos_low = 0;
+				}
+				// Change the direction of increment
+				next_increment.negate();
+				self.increment = next_increment;
+				// Disable any fast ping-pong in effect
+				self.flags &= !ChannelFlags::PingPongReverse;
+				// And if the channel's not marked looped and we're past the end, we're done
+				if !self.flags.contains(ChannelFlags::Loop) || self.pos >= self.length {
+					self.pos = self.length;
+					self.pos_low = 0;
+					return 0;
+				}
+			} else if (self.pos & 0x80000000) != 0 {
+				// If the position would be negative, reset it
+				self.pos = 0
+			}
+		}
+		// Otherwise if we're past the end of the sample
+		else if self.pos >= self.length {
+			// If we're not looping, we're done
+			if !self.flags.contains(ChannelFlags::Loop) {
+				return 0;
+			}
+			// Handle ping-pong loops
+			if self.flags.contains(ChannelFlags::PingPongLoop) {
+				// Turn around to head backward
+				if next_increment.as_i32() > 0 {
+					next_increment.negate();
+					self.increment = next_increment;
+				}
+				self.flags |= ChannelFlags::PingPongReverse;
+				// Adjust the playback position accordingly so we don't overflow the buffers
+				let delta = (!self.pos_low & 0xffff) + 1;
+				self.pos -= ((self.pos - self.length) << 1) + (delta >> 16);
+				self.pos_low = delta & 0xffff;
+				if self.pos <= self.loop_start || self.pos >= self.length {
+					self.pos = self.length - 1;
+				}
+			} else {
+				// Theory says this is impossible, so warn but correct
+				if self.increment.as_i32() < 0 {
+					console::error!(
+						"Increment is negative during forward-running sample playback, this should not happen"
+					);
+					next_increment.negate();
+					self.increment = next_increment;
+				}
+				// Reset the playback position to the start of the loop, properly adjusted
+				self.pos -= self.length - loop_start;
+				if self.pos < loop_start {
+					self.pos = loop_start;
+				}
+			}
+		}
 
 		samples
 	}
@@ -172,7 +248,7 @@ impl Default for Channel<'_>
 			pos: 0,
 			pos_low: 0,
 			start_tick: 0,
-			increment: 0, // 16.16
+			increment: I16d16::default(),
 			portamento_target: 0,
 			portamento: 0,
 			portamento_slide: 0,
@@ -189,5 +265,20 @@ impl Default for Channel<'_>
 			pattern_loop_count: 0,
 			pattern_loop_start: 0,
 		}
+	}
+}
+
+impl I16d16
+{
+	pub fn as_i32(&self) -> i32
+	{
+		((self.high as i32) << 16) | (self.low as i32)
+	}
+
+	pub fn negate(&mut self)
+	{
+		let value = -self.as_i32();
+		self.high = (value >> 16) as i16;
+		self.low = value as u16;
 	}
 }
