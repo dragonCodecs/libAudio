@@ -9,6 +9,7 @@ use super::wave_tables::{RAMP_DOWN_TABLE, RANDOM_TABLE, SINUS_TABLE, SQUARE_TABL
 use crate::console;
 use crate::tracker::{Command, Effect, EffectMod, EffectS3m, Header, ModuleType, Sample};
 
+pub(crate) mod frequency_tables;
 mod mix_functions;
 
 pub struct Channel<'a>
