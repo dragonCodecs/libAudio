@@ -11,12 +11,13 @@ use crate::tracker::{Command, Effect, EffectMod, EffectS3m, Header, ModuleType, 
 
 mod mix_functions;
 
-#[allow(unused)]
 pub struct Channel<'a>
 {
 	sample_data: Option<&'a [u8]>,
+	#[allow(unused)]
 	note: u8,
 	ramp_length: u8,
+	#[allow(unused)]
 	new_note: u8,
 	new_sample: u8,
 	loop_start: u32,
@@ -24,16 +25,24 @@ pub struct Channel<'a>
 	length: u32,
 	raw_volume: u8,
 	volume: u8,
+	#[allow(unused)]
 	sample_volume_slide: u8,
+	#[allow(unused)]
 	fine_sample_volume_slide: u8,
 	pub channel_volume: u8,
+	#[allow(unused)]
 	channel_volume_slide: u8,
+	#[allow(unused)]
 	sample_volume: u8,
+	#[allow(unused)]
 	auto_vibrato_depth: u16,
+	#[allow(unused)]
 	auto_vibrato_pos: u8,
 	sample: Option<&'a dyn Sample>,
 	// instrument
+	#[allow(unused)]
 	fine_tune: u8,
+	#[allow(unused)]
 	panning_slide: u8,
 	pub raw_panning: u16,
 	panning: u16, // TODO: panning should be u8?
@@ -45,14 +54,19 @@ pub struct Channel<'a>
 	row_param: u8,
 	flags: ChannelFlags,
 	period: u32,
+	#[allow(unused)]
 	c4_speed: u32,
 	position_high: u32,
 	position_low: u32,
 	start_tick: u32,
 	increment: I16d16,
+	#[allow(unused)]
 	portamento_target: u32,
+	#[allow(unused)]
 	portamento: u8,
+	#[allow(unused)]
 	portamento_slide: u8,
+	#[allow(unused)]
 	arpeggio: u8,
 	extended_command: u8,
 	tremor: u8,
@@ -69,17 +83,29 @@ pub struct Channel<'a>
 	tremolo_speed: u8,
 	tremolo_position: u8,
 	tremolo_type: u8,
+	#[allow(unused)]
 	vibrato_depth: u8,
+	#[allow(unused)]
 	vibrato_speed: u8,
+	#[allow(unused)]
 	vibrato_position: u8,
+	#[allow(unused)]
 	vibrato_type: u8,
+	#[allow(unused)]
 	panbrello_depth: u8,
+	#[allow(unused)]
 	panbrello_speed: u8,
+	#[allow(unused)]
 	panbrello_position: u16,
+	#[allow(unused)]
 	panbrello_type: u8,
+	#[allow(unused)]
 	envelop_volume_position: u16,
+	#[allow(unused)]
 	envelop_panning_position: u16,
+	#[allow(unused)]
 	envelop_pitch_position: u16,
+	#[allow(unused)]
 	fade_out_volume: u16,
 	dc_offset_left: i32,
 	dc_offset_right: i32,
@@ -433,6 +459,62 @@ impl Channel<'_>
 		false
 	}
 
+	pub(super) fn process_effects(
+		&mut self,
+		mix_state: &mut MixState,
+		position_jump: &mut Option<u8>,
+		break_row: &mut Option<u16>,
+		pattern_loop_row: &mut Option<u16>,
+	)
+	{
+		// Extract the main channel parameters we need
+		let sample = self.row_sample;
+		let command = self.row_effect;
+		let mut param = self.row_param;
+		let do_portamento = matches!(command, Effect::TonePortamento | Effect::TonePortamentoVolume);
+		// || self.row_volume_effect == VolumeEffect::Portamento
+
+		// Clear the fast volume ramp flag
+		self.flags &= !ChannelFlags::FastVolumeRamp;
+		// Process extended effects next
+		if matches!(command, Effect::ModExtended(_) | Effect::S3MExtended(_)) {
+			// Determine whether to store or load the parameter value
+			if param == 0 && (mix_state.module_type == ModuleType::S3m || mix_state.module_type == ModuleType::It) {
+				// If the parameter is 0, then for Scream Tracker 3 and Impulse Tracker files, load from channel data
+				param = self.extended_command;
+			} else {
+				self.extended_command = param | command.reencode_extended();
+			}
+			// Re-decode the command if on the first tick for the row
+			if mix_state.ticks() == 0 {
+				match if let Effect::ModExtended(_) = command {
+					Effect::ModExtended(param.into())
+				} else {
+					Effect::S3MExtended(param.into())
+				} {
+					Effect::ModExtended(EffectMod::DelaySample) => self.start_tick = (param & 0x0f) as u32,
+					Effect::ModExtended(EffectMod::Loop) | Effect::S3MExtended(EffectS3m::Loop) => {
+						let loop_row = self.pattern_loop(param & 0x0f, mix_state.current_row());
+						if loop_row.is_some() {
+							*pattern_loop_row = loop_row;
+						}
+					},
+					Effect::ModExtended(EffectMod::DelayPattern) => mix_state.pattern_delay = param & 0x0f,
+					_ => {},
+				};
+			}
+		}
+
+		// If we're on the starting tick for this channel
+		if mix_state.ticks() == self.start_tick {
+			// Extract the note and set the new sample to use
+			let note = self.row_note;
+			if sample != 0 {
+				self.new_sample = sample;
+			}
+		}
+	}
+
 	fn apply_tremolo(&mut self, mix_state: MixState, volume: u16) -> i16
 	{
 		let mut adjustment = 0;
@@ -484,6 +566,30 @@ impl Channel<'_>
 		// Mark the channel as needing a fast volume ramp, and return the adjustment
 		self.flags |= ChannelFlags::FastVolumeRamp;
 		adjustment
+	}
+
+	fn pattern_loop(&mut self, param: u8, row: u16) -> Option<u16>
+	{
+		// Figure out where the pattern loop is to
+		if param != 0 {
+			// If we're already processing a pattern loop, we just hit the command again,
+			// so check to see if there are any loops needed left
+			if self.pattern_loop_count != 0 {
+				self.pattern_loop_count -= 1;
+				// If this is the last loop, do no more
+				if self.pattern_loop_count == 0 {
+					return None;
+				} else {
+					// If there are no loops left to process, this is a new loop
+					self.pattern_loop_count = param;
+				}
+			}
+			Some(self.pattern_loop_start)
+		} else {
+			// If this was to set where the loop should start, store that
+			self.pattern_loop_start = row;
+			None
+		}
 	}
 }
 

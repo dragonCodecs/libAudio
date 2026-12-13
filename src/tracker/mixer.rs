@@ -21,6 +21,7 @@ pub trait ModuleMixer
 
 	fn advance_tick(&mut self) -> bool;
 	fn tick(&mut self) -> bool;
+	fn process_effects(&mut self) -> bool;
 }
 
 #[derive(Clone, Copy)]
@@ -28,6 +29,8 @@ struct MixState
 {
 	module_type: ModuleType,
 	ticks_count: u32,
+	pub pattern_delay: u8,
+	current_row: u16,
 }
 
 impl ModuleMixer for ModuleFile<'_>
@@ -338,6 +341,25 @@ impl ModuleMixer for ModuleFile<'_>
 		if self.speed == 0 {
 			self.speed = 1;
 		}
+		self.process_effects()
+	}
+
+	fn process_effects(&mut self) -> bool
+	{
+		// Set up navigation effect tracking
+		let mut position_jump = None;
+		let mut break_row = None;
+		let mut pattern_loop_row = None;
+		// Extract some of the mixer state needed to pass to the channels so they can know where we're at
+		let mut mix_state = MixState::new(self);
+		// Loop through each of the channels
+		for channel in self.channels.iter_mut() {
+			// Have them process their individual effects and record any changes to the jump effects data
+			channel.process_effects(&mut mix_state, &mut position_jump, &mut break_row, &mut pattern_loop_row);
+		}
+		// Transfer back the updated mixer state we care about
+		self.pattern_delay = mix_state.pattern_delay;
+
 		false
 	}
 }
@@ -349,6 +371,8 @@ impl MixState
 		Self {
 			module_type: module.module_type,
 			ticks_count: module.tick_count,
+			pattern_delay: module.pattern_delay,
+			current_row: module.current_row,
 		}
 	}
 
@@ -360,5 +384,10 @@ impl MixState
 	pub fn ticks(&self) -> u32
 	{
 		self.ticks_count
+	}
+
+	pub fn current_row(&self) -> u16
+	{
+		self.current_row
 	}
 }
