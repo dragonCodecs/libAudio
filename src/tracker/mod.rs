@@ -587,6 +587,20 @@ impl Command
 	}
 }
 
+impl Effect
+{
+	pub fn reencode_extended(&self) -> u8
+	{
+		match self {
+			// If it's a MOD or S3M extended command, convert it back to a u8,
+			Effect::ModExtended(command) => (*command as u8) << 4,
+			Effect::S3MExtended(command) => (*command as u8) << 4,
+			// for everything else, resolve it to a do-nothing
+			_ => 0,
+		}
+	}
+}
+
 impl From<u8> for EffectMod
 {
 	fn from(param: u8) -> Self
