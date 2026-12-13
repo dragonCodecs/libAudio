@@ -7,7 +7,7 @@ use self::mix_functions::MixFunctions;
 use super::MixState;
 use super::wave_tables::{RAMP_DOWN_TABLE, RANDOM_TABLE, SINUS_TABLE, SQUARE_TABLE};
 use crate::console;
-use crate::tracker::{Command, Effect, EffectMod, EffectS3m, Header, Sample};
+use crate::tracker::{Command, Effect, EffectMod, EffectS3m, Header, ModuleType, Sample};
 
 mod mix_functions;
 
@@ -417,8 +417,13 @@ impl Channel<'_>
 		if self.period != 0 && self.length != 0 {
 			// Compute all volume adjustments needed
 			let mut volume = self.raw_volume as u16;
+			// Starting with tremolo
 			if self.flags.contains(ChannelFlags::Tremolo) {
 				volume = volume.wrapping_add_signed(self.apply_tremolo(mix_state, volume));
+			}
+			// Then tremor, which is subtractive
+			if self.flags.contains(ChannelFlags::Tremor) {
+				volume -= self.apply_tremor(mix_state, volume);
 			}
 
 			// Having applied all volume effects, store the result back to the channel
@@ -428,11 +433,11 @@ impl Channel<'_>
 		false
 	}
 
-	fn apply_tremolo(&mut self, mix_state: MixState, new_volume: u16) -> i16
+	fn apply_tremolo(&mut self, mix_state: MixState, volume: u16) -> i16
 	{
 		let mut adjustment = 0;
 		// If we're not trying to adjust silence
-		if new_volume != 0 {
+		if volume != 0 {
 			// Extract which kind of tremolo we're applying and how deeply it should affect volume
 			let depth = (self.tremolo_depth as i16) << 4;
 			adjustment = ((match self.tremolo_type & 0x03 {
@@ -449,6 +454,35 @@ impl Channel<'_>
 			self.tremolo_position = (self.tremolo_position + self.tremolo_speed) & 0x3f;
 		}
 		// Return the tremolo adjustment
+		adjustment
+	}
+
+	fn apply_tremor(&mut self, mix_state: MixState, volume: u16) -> u16
+	{
+		let mut adjustment = 0;
+		// if we've run at least one tick, or it's a Scream Tracker 3 module
+		if mix_state.ticks() != 0 || mix_state.module_type() == ModuleType::S3m {
+			// Figure out the start tick for the tremor
+			let on_time = (self.tremor >> 4) + 1;
+			// Figure out where we are in the tremor
+			let count = {
+				let duration = on_time + (self.tremor & 0x0f) + 1;
+				let count = self.tremor_count;
+				if count > duration {
+					0
+				} else {
+					count
+				}
+			};
+			// If we're past the onset point, double the volume as the adjustment
+			if count > on_time {
+				adjustment = volume;
+			}
+			// Update the tremor tick counter
+			self.tremor_count = count + 1;
+		}
+		// Mark the channel as needing a fast volume ramp, and return the adjustment
+		self.flags |= ChannelFlags::FastVolumeRamp;
 		adjustment
 	}
 }
