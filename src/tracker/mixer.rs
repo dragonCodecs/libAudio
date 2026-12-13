@@ -6,6 +6,7 @@ use super::{MIX_BUFFER_SIZE, MixerError, ModuleFile, ModuleType};
 use crate::FileInfo;
 
 pub(super) mod channel;
+mod wave_tables;
 
 pub trait ModuleMixer
 {
