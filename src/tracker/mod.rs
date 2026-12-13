@@ -64,7 +64,6 @@ pub struct ModuleFile<'a>
 	pattern: u16,
 	#[allow(unused)]
 	current_order: u16,
-	#[allow(unused)]
 	next_order: u16,
 	#[allow(unused)]
 	rows_per_beat: u32,
@@ -138,9 +137,10 @@ pub struct Header
 pub trait Sample
 {
 	fn length(&self) -> usize;
+	fn is_16_bit(&self) -> bool;
+	fn is_stereo(&self) -> bool;
 }
 
-#[allow(unused)]
 pub struct SampleNative
 {
 	pub name: String,
@@ -170,20 +170,23 @@ pub enum SampleFlags
 
 pub struct Pattern
 {
-	#[allow(unused)]
 	pub commands: Box<[Box<[Command]>]>,
 	pub rows: u16,
 }
 
-#[allow(unused)]
 pub struct Command
 {
+	#[allow(unused)]
 	sample: u8,
+	#[allow(unused)]
 	note: u8,
+	#[allow(unused)]
 	volume_effect: u8,
+	#[allow(unused)]
 	volume_param: u8,
 	effect: Effect,
 	param: u8,
+	#[allow(unused)]
 	arpeggio_index: u8,
 }
 
@@ -205,7 +208,6 @@ pub enum Effect
 	PatternBreak,
 	Speed,
 	ModExtended(EffectMod),
-	#[allow(unused)]
 	S3MExtended(EffectS3m),
 	#[allow(unused)]
 	Retrigger,
@@ -446,6 +448,16 @@ impl Sample for SampleNative
 	fn length(&self) -> usize
 	{
 		self.length as usize
+	}
+
+	fn is_16_bit(&self) -> bool
+	{
+		self.flags.contains(SampleFlags::Sample16Bit)
+	}
+
+	fn is_stereo(&self) -> bool
+	{
+		self.flags.contains(SampleFlags::Stereo)
 	}
 }
 

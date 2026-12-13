@@ -3,7 +3,9 @@
 
 use bitmask_enum::bitmask;
 
+use self::mix_functions::MixFunctions;
 use crate::console;
+use crate::tracker::Sample;
 
 mod mix_functions;
 
@@ -27,7 +29,7 @@ pub struct Channel<'a>
 	sample_volume: u8,
 	auto_vibrato_depth: u16,
 	auto_vibrato_pos: u8,
-	// sample
+	sample: Option<&'a dyn Sample>,
 	// instrument
 	fine_tune: u8,
 	panning_slide: u8,
@@ -311,6 +313,37 @@ impl Channel<'_>
 		// Grab the negation of the pre-mix final two samples as the basis of the DC offset on the channel
 		self.dc_offset_right = -mix_buffer[(samples * 2) - 2];
 		self.dc_offset_left = -mix_buffer[(samples * 2) - 1];
+		// Run the mixing operation (this is safe because we ensure elsewhere that to get here, sample is valid)
+		let sample = unsafe { self.sample.unwrap_unchecked() };
+		if sample.is_stereo() {
+			if sample.is_16_bit() {
+				if self.ramp_length == 0 {
+					self.stereo_16bit_mix(mix_buffer, samples);
+				} else {
+					self.stereo_16bit_ramp_mix(mix_buffer, samples);
+				}
+			} else {
+				if self.ramp_length == 0 {
+					self.stereo_8bit_mix(mix_buffer, samples);
+				} else {
+					self.stereo_8bit_ramp_mix(mix_buffer, samples);
+				}
+			}
+		} else {
+			if sample.is_16_bit() {
+				if self.ramp_length == 0 {
+					self.mono_16bit_mix(mix_buffer, samples);
+				} else {
+					self.mono_16bit_ramp_mix(mix_buffer, samples);
+				}
+			} else {
+				if self.ramp_length == 0 {
+					self.mono_8bit_mix(mix_buffer, samples);
+				} else {
+					self.mono_8bit_ramp_mix(mix_buffer, samples);
+				}
+			}
+		};
 		// Now grab the final two samples again to compute the final DC offset for the channel
 		self.dc_offset_right += mix_buffer[(samples * 2) - 2];
 		self.dc_offset_left += mix_buffer[(samples * 2) - 1];
@@ -356,6 +389,7 @@ impl Default for Channel<'_>
 			sample_volume: 0,
 			auto_vibrato_depth: 0,
 			auto_vibrato_pos: 0,
+			sample: None,
 			fine_tune: 0,
 			panning_slide: 0,
 			raw_panning: 0,
