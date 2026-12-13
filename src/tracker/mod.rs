@@ -46,23 +46,19 @@ pub struct ModuleFile<'a>
 	// Mixer data
 	mix_sample_rate: u32,
 	mix_bits_per_sample: u8,
-	tick_count: u8,
+	tick_count: u32,
 	samples_to_mix: usize,
 	#[allow(unused)]
 	pub min_period: u32,
 	#[allow(unused)]
 	pub max_period: u32,
 	mix_channels: u8,
-	#[allow(unused)]
-	row: u16,
-	#[allow(unused)]
+	current_row: u16,
 	next_row: u16,
-	rows: u16,
-	music_speed: u8,
-	music_tempo: u8,
-	#[allow(unused)]
+	rows_in_pattern: u16,
+	speed: u8,
+	tempo: u8,
 	pattern: u16,
-	#[allow(unused)]
 	current_order: u16,
 	next_order: u16,
 	#[allow(unused)]
@@ -74,9 +70,7 @@ pub struct ModuleFile<'a>
 	global_volume: u16,
 	#[allow(unused)]
 	global_volume_slide: u8,
-	#[allow(unused)]
 	pattern_delay: u8,
-	#[allow(unused)]
 	frame_delay: u8,
 	mix_buffer: Box<[i32]>,
 	dc_offset_left: i32,
@@ -143,17 +137,27 @@ pub trait Sample
 
 pub struct SampleNative
 {
+	#[allow(unused)]
 	pub name: String,
 	pub length: u32,
+	#[allow(unused)]
 	pub fine_tune: u8,
+	#[allow(unused)]
 	pub volume: u8,
+	#[allow(unused)]
 	pub instrument_volume: u8,
+	#[allow(unused)]
 	pub loop_start: u32,
+	#[allow(unused)]
 	pub loop_end: u32,
+	#[allow(unused)]
 	pub file_name: String,
+	#[allow(unused)]
 	pub sample_pos: u32,
+	#[allow(unused)]
 	pub packing: u8,
 	pub flags: SampleFlags,
+	#[allow(unused)]
 	pub c4_speed: u32,
 }
 
@@ -176,13 +180,9 @@ pub struct Pattern
 
 pub struct Command
 {
-	#[allow(unused)]
 	sample: u8,
-	#[allow(unused)]
 	note: u8,
-	#[allow(unused)]
 	volume_effect: u8,
-	#[allow(unused)]
 	volume_param: u8,
 	effect: Effect,
 	param: u8,
@@ -368,11 +368,11 @@ impl<'a> ModuleFile<'a>
 			min_period,
 			max_period,
 			mix_channels: 0,
-			row: 0,
+			current_row: 0,
 			next_row: 0,
-			rows: 0,
-			music_speed: 0,
-			music_tempo: 0,
+			rows_in_pattern: 0,
+			speed: 0,
+			tempo: 0,
 			pattern: 0,
 			current_order: 0,
 			next_order: 0,

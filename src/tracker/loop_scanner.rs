@@ -174,6 +174,7 @@ impl ScanState<'_>
 			// Mark this row visited
 			self.patterns[self.current_pattern as usize].rows[self.current_row as usize] |= RowState::Visited;
 		}
+		// Fix speed stalls
 		if self.speed == 0 {
 			self.speed = 1;
 		}

@@ -19,6 +19,7 @@ pub trait ModuleMixer
 	fn convert_32_to_16(&mut self, buffer: &mut [u8], sample_count: usize) -> usize;
 
 	fn advance_tick(&mut self) -> bool;
+	fn tick(&mut self) -> bool;
 }
 
 impl ModuleMixer for ModuleFile<'_>
@@ -28,15 +29,15 @@ impl ModuleMixer for ModuleFile<'_>
 		self.mix_sample_rate = info.sample_rate;
 		self.mix_channels = info.channels;
 		self.mix_bits_per_sample = info.bits_per_sample;
-		self.music_speed = self.header.initial_speed;
-		self.music_tempo = self.header.initial_tempo;
-		self.tick_count = self.music_speed;
+		self.speed = self.header.initial_speed;
+		self.tempo = self.header.initial_tempo;
+		self.tick_count = self.speed as u32;
 		if self.module_type != ModuleType::It {
 			self.global_volume = (self.header.global_volume as u16) << 1;
 		} else {
 			self.global_volume = self.header.global_volume as u16;
 		}
-		self.samples_per_tick = (self.mix_sample_rate * 640) / ((self.music_tempo as u32) << 8);
+		self.samples_per_tick = (self.mix_sample_rate * 640) / ((self.tempo as u32) << 8);
 		// If we have the possibility of NNAs, allocate a full set of channels.
 		// if !self.instruments.is_empty() {}
 		// else
@@ -50,7 +51,7 @@ impl ModuleMixer for ModuleFile<'_>
 			self.channels[channel].channel_volume = self.header.volumes[channel];
 		}
 
-		self.rows = 2;
+		self.rows_in_pattern = 2;
 		self.reset_channel_panning();
 	}
 
@@ -250,6 +251,63 @@ impl ModuleMixer for ModuleFile<'_>
 
 	fn advance_tick(&mut self) -> bool
 	{
+		self.tick() && self.tempo != 0
+	}
+
+	fn tick(&mut self) -> bool
+	{
+		self.tick_count += 1;
+		// If this tick will push us onto the next row
+		if self.tick_count >= (self.speed as u32 * (self.pattern_delay as u32 + 1)) + self.frame_delay as u32 {
+			// Reset the tick and delay parameters, and make the next row the current one
+			self.tick_count = 0;
+			self.pattern_delay = 0;
+			self.frame_delay = 0;
+			self.current_row = self.next_row;
+			// Check if we need to adjust which pattern we're processing
+			loop {
+				// If this was the last pattern, we're done
+				if self.next_order as usize >= self.header.orders.len() {
+					return false;
+				}
+				// If the next selected pattern is not the next one from the orders, adjust where we go next
+				if self.current_order != self.next_order {
+					self.current_order = self.next_order;
+				}
+				self.pattern = self.header.orders[self.current_order as usize] as u16;
+				// If the selected pattern is beyond the last pattern, try the next one in the order list
+				if self.pattern as usize >= self.patterns.len() {
+					self.next_order += 1;
+				} else {
+					break;
+				}
+			}
+			self.next_order = self.current_order;
+			// If the selected pattern is not a valid pattern, we're also done
+			let Some(pattern) = &self.patterns[self.pattern as usize] else {
+				return false;
+			};
+			// Otherwise extract from the pattern how many rows there are
+			self.rows_in_pattern = pattern.rows;
+			// Having adjusted the pattern we're on appropriately, now see if we need to adjust the row
+			if self.current_row >= self.rows_in_pattern {
+				self.current_row = 0;
+			}
+			self.next_row = self.current_row + 1;
+			// If at the end of this row, we'd end the current pattern, set up for the next pattern
+			if self.next_row >= self.rows_in_pattern {
+				self.next_order += 1;
+				self.next_row = 0;
+			}
+			// Update the channels with the instructions for this pattern row
+			for (idx, channel) in self.channels.iter_mut().enumerate() {
+				channel.update_from_command(&pattern.commands[idx][self.current_row as usize], &self.header);
+			}
+		}
+		// Fix speed stalls
+		if self.speed == 0 {
+			self.speed = 1;
+		}
 		false
 	}
 }
