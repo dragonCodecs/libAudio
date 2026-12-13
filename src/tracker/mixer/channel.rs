@@ -5,7 +5,7 @@ use bitmask_enum::bitmask;
 
 use self::mix_functions::MixFunctions;
 use crate::console;
-use crate::tracker::Sample;
+use crate::tracker::{Command, Effect, EffectMod, EffectS3m, Header, Sample};
 
 mod mix_functions;
 
@@ -38,7 +38,7 @@ pub struct Channel<'a>
 	row_note: u8,
 	row_sample: u8,
 	row_volume_effect: u8,
-	row_effect: u8,
+	row_effect: Effect,
 	row_volume_param: u8,
 	row_param: u8,
 	flags: ChannelFlags,
@@ -88,7 +88,7 @@ enum ChannelFlags
 {
 	Loop = 1 << 0,
 	Tremolo = 1 << 1,
-	Arpegggio = 1 << 2,
+	Arpeggio = 1 << 2,
 	Vibrato = 1 << 3,
 	VolumeRamp = 1 << 4,
 	FastVolumeRamp = 1 << 5,
@@ -365,6 +365,40 @@ impl Channel<'_>
 			}
 		}
 	}
+
+	pub fn update_from_command(&mut self, command: &Command, header: &Header)
+	{
+		// Update the row properties from the command data
+		self.row_note = command.note;
+		self.row_sample = command.sample;
+		self.row_volume_effect = command.volume_effect;
+		self.row_volume_param = command.volume_param;
+		self.row_effect = command.effect;
+		self.row_param = command.param;
+		// Reset the row sample if it would be outside the available
+		// instruments (if available) or samples (otherwise) in the tune
+		if (header.instrument_count != 0 && self.row_sample as u16 > header.instrument_count) ||
+			(header.instrument_count == 0 && self.row_sample as u16 > header.sample_count)
+		{
+			self.row_sample = 0;
+		}
+		// Unpack delay effects to set the start tick properly
+		if self.row_effect == Effect::ModExtended(EffectMod::DelaySample) ||
+			self.row_effect == Effect::S3MExtended(EffectS3m::DelaySample)
+		{
+			self.start_tick = (self.row_param & 0x0f) as u32;
+		} else {
+			self.start_tick = 0;
+		}
+		// Reset all channel effect flags
+		self.flags &= !(ChannelFlags::Tremolo |
+			ChannelFlags::Arpeggio |
+			ChannelFlags::Vibrato |
+			ChannelFlags::Portamento |
+			ChannelFlags::Glissando |
+			ChannelFlags::Tremor |
+			ChannelFlags::Panbrello);
+	}
 }
 
 impl Default for Channel<'_>
@@ -397,7 +431,7 @@ impl Default for Channel<'_>
 			row_note: 0,
 			row_sample: 0,
 			row_volume_effect: 0,
-			row_effect: 0,
+			row_effect: Effect::None,
 			row_volume_param: 0,
 			row_param: 0,
 			flags: ChannelFlags::none(),
