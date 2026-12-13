@@ -105,6 +105,7 @@ pub struct Header
 	pub orders: Box<[u8]>,
 	#[allow(unused)]
 	pub panning: Box<[u16]>,
+	pub flags: HeaderFlags,
 
 	// MOD/AON
 	#[allow(unused)]
@@ -127,6 +128,16 @@ pub struct Header
 	pub volumes: [u8; 64],
 	#[allow(unused)]
 	pub pan_surround: [bool; 64],
+}
+
+#[bitmask(u8)]
+pub enum HeaderFlags
+{
+	AmigaSlides = 1 << 0,
+	AmigaLimits = 1 << 1,
+	FastSlides = 1 << 2,
+	LinearSlides = 1 << 3,
+	OldITEffects = 1 << 4,
 }
 
 pub trait Sample
@@ -428,6 +439,7 @@ impl Default for Header
 			channels: 0,
 			orders: Box::default(),
 			panning: Box::default(),
+			flags: HeaderFlags::none(),
 
 			restart_pos: 255,
 
