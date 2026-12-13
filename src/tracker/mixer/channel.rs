@@ -452,6 +452,19 @@ impl Channel<'_>
 				volume -= self.apply_tremor(mix_state, volume);
 			}
 
+			// Now apply envelopes to the channel
+			volume = self.apply_volume_envelope(mix_state, volume);
+			self.apply_panning_envelope();
+			// Handle if the channel has a note fade to do
+			if self.flags.contains(ChannelFlags::NoteFade) {
+				volume = self.apply_note_fade(volume);
+				// If the channel is not using an instrument, reset fade state
+				if true {
+					self.fade_out_volume = 0;
+					volume = 0;
+				}
+			}
+
 			// Having applied all volume effects, store the result back to the channel
 			self.volume = volume.clamp(0, 128) as u8;
 		}
@@ -609,6 +622,30 @@ impl Channel<'_>
 		adjustment
 	}
 
+	fn apply_note_fade(&mut self, volume: u16) -> u16
+	{
+		// If this channel doesn't have an assigned instrument, there's nothing to do
+		if true {
+			return volume;
+		}
+		todo!()
+	}
+
+	fn apply_volume_envelope(&mut self, _mix_state: MixState, volume: u16) -> u16
+	{
+		// If this channel doesn't have an assigned instrument, there's nothing to do
+		if true {
+			return volume;
+		}
+		todo!()
+	}
+
+	fn apply_panning_envelope(&mut self)
+	{
+		// If this channel doesn't have an assigned instrument, there's nothing to do
+		todo!()
+	}
+
 	fn pattern_loop(&mut self, param: u8, row: u16) -> Option<u16>
 	{
 		// Figure out where the pattern loop is to
@@ -633,7 +670,7 @@ impl Channel<'_>
 		}
 	}
 
-	fn handle_nna(&mut self, instrument: u8, note: u8)
+	fn handle_nna(&mut self, _instrument: u8, note: u8)
 	{
 		if !(1..=128).contains(&note) {
 			return;
@@ -641,7 +678,10 @@ impl Channel<'_>
 		todo!()
 	}
 
-	fn sample_change(&mut self, sample_index: usize, do_portamento: bool) {}
+	fn sample_change(&mut self, sample_index: usize, do_portamento: bool)
+	{
+		//
+	}
 }
 
 impl Default for Channel<'_>
