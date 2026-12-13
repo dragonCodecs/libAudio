@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
 use self::channel::Channel;
-use super::{MIX_BUFFER_SIZE, MixerError, ModuleFile, ModuleType};
+use super::{HeaderFlags, MIX_BUFFER_SIZE, MixerError, ModuleFile, ModuleType};
 use crate::FileInfo;
 
 pub(super) mod channel;
@@ -24,7 +24,6 @@ pub trait ModuleMixer
 	fn process_effects(&mut self) -> bool;
 }
 
-#[derive(Clone, Copy)]
 struct MixState
 {
 	module_type: ModuleType,
@@ -32,6 +31,10 @@ struct MixState
 	pub pattern_delay: u8,
 	current_row: u16,
 	has_instruments: bool,
+	global_volume: u16,
+	min_period: u32,
+	max_period: u32,
+	header_flags: HeaderFlags,
 }
 
 impl ModuleMixer for ModuleFile<'_>
@@ -278,7 +281,7 @@ impl ModuleMixer for ModuleFile<'_>
 		let mix_state = MixState::new(self);
 		// Loop through each one to update it
 		for (idx, channel) in self.channels[0..channels_available].iter_mut().enumerate() {
-			if channel.advance_tick(mix_state) {
+			if channel.advance_tick(&mix_state) {
 				// Enable this mixer channel if the channel has something to play
 				self.mixer_channels[self.active_mixer_channels] = idx;
 				self.active_mixer_channels += 1;
@@ -381,6 +384,10 @@ impl MixState
 			pattern_delay: module.pattern_delay,
 			current_row: module.current_row,
 			has_instruments: false, // XXX: Reserved for when we introduce instruments
+			global_volume: module.global_volume,
+			min_period: module.min_period,
+			max_period: module.max_period,
+			header_flags: module.header.flags,
 		}
 	}
 
@@ -402,5 +409,20 @@ impl MixState
 	pub fn has_instruments(&self) -> bool
 	{
 		self.has_instruments
+	}
+
+	pub fn global_volume(&self) -> u16
+	{
+		self.global_volume
+	}
+
+	pub fn min_period(&self) -> u32
+	{
+		self.min_period
+	}
+
+	pub fn max_period(&self) -> u32
+	{
+		self.max_period
 	}
 }

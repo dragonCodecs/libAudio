@@ -429,7 +429,7 @@ impl Channel<'_>
 			ChannelFlags::Panbrello);
 	}
 
-	pub(super) fn advance_tick(&mut self, mix_state: MixState) -> bool
+	pub(super) fn advance_tick(&mut self, mix_state: &MixState) -> bool
 	{
 		// Extract out if this channel was last running backwards through its sample data
 		let _increment_negative = self.increment.as_i32() < 0;
@@ -570,7 +570,7 @@ impl Channel<'_>
 		}
 	}
 
-	fn apply_tremolo(&mut self, mix_state: MixState, volume: u16) -> i16
+	fn apply_tremolo(&mut self, mix_state: &MixState, volume: u16) -> i16
 	{
 		let mut adjustment = 0;
 		// If we're not trying to adjust silence
@@ -594,7 +594,7 @@ impl Channel<'_>
 		adjustment
 	}
 
-	fn apply_tremor(&mut self, mix_state: MixState, volume: u16) -> u16
+	fn apply_tremor(&mut self, mix_state: &MixState, volume: u16) -> u16
 	{
 		let mut adjustment = 0;
 		// if we've run at least one tick, or it's a Scream Tracker 3 module
@@ -632,7 +632,7 @@ impl Channel<'_>
 		todo!()
 	}
 
-	fn apply_volume_envelope(&mut self, _mix_state: MixState, volume: u16) -> u16
+	fn apply_volume_envelope(&mut self, _mix_state: &MixState, volume: u16) -> u16
 	{
 		// If this channel doesn't have an assigned instrument, there's nothing to do
 		if true {

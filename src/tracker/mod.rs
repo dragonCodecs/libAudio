@@ -49,10 +49,8 @@ pub struct ModuleFile<'a>
 	mix_bits_per_sample: u8,
 	tick_count: u32,
 	samples_to_mix: usize,
-	#[allow(unused)]
-	pub min_period: u32,
-	#[allow(unused)]
-	pub max_period: u32,
+	min_period: u32,
+	max_period: u32,
 	mix_channels: u8,
 	current_row: u16,
 	next_row: u16,
