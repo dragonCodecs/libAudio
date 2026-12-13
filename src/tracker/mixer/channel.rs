@@ -5,6 +5,8 @@ use bitmask_enum::bitmask;
 
 use crate::console;
 
+mod mix_functions;
+
 #[allow(unused)]
 pub struct Channel<'a>
 {
