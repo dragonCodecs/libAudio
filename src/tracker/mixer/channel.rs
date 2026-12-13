@@ -3,11 +3,12 @@
 
 use bitmask_enum::bitmask;
 
+use self::frequency_tables::{MOD_PERIODS, MOD_TUNED_PERIODS, S3M_PERIODS};
 use self::mix_functions::MixFunctions;
 use super::MixState;
 use super::wave_tables::{RAMP_DOWN_TABLE, RANDOM_TABLE, SINUS_TABLE, SQUARE_TABLE};
 use crate::console;
-use crate::tracker::{Command, Effect, EffectMod, EffectS3m, Header, ModuleType, Sample};
+use crate::tracker::{Command, Effect, EffectMod, EffectS3m, Header, HeaderFlags, ModuleType, Sample};
 
 pub(crate) mod frequency_tables;
 mod mix_functions;
@@ -466,8 +467,37 @@ impl Channel<'_>
 				}
 			}
 
+			// Apply global and channel volume scaling on the result
+			volume = muldiv_u32(
+				volume as u32 * mix_state.global_volume() as u32,
+				self.channel_volume as u32 * self.sample_volume as u32,
+				1 << 19,
+			) as u16;
 			// Having applied all volume effects, store the result back to the channel
 			self.volume = volume.clamp(0, 128) as u8;
+			// Now aply the min and max period parameters
+			let mut period = self.period.clamp(mix_state.min_period(), mix_state.max_period());
+			self.period = period;
+			// If the channel is in a portamento and glissando slide, apply that
+			if self.flags.contains(ChannelFlags::Glissando | ChannelFlags::Portamento) {
+				period = self.period_from_note(mix_state, self.note);
+			}
+			// If we're applying arpeggiation to this channel
+			if self.flags.contains(ChannelFlags::Arpeggio) {
+				// Figure out where in the arpeggiation cycle we are
+				match mix_state.ticks() % 3 {
+					// Second step
+					1 => period = self.period_from_note(mix_state, self.note + (self.arpeggio >> 4)),
+					// Third step
+					2 => period = self.period_from_note(mix_state, self.note + (self.arpeggio & 0x0f)),
+					// For everything else, no-op
+					_ => {},
+				}
+			}
+			// If we're running on Amiga period limits, apply them
+			if mix_state.header_flags.contains(HeaderFlags::AmigaLimits) {
+				period = period.clamp(452, 3424);
+			}
 		}
 
 		false
@@ -683,6 +713,39 @@ impl Channel<'_>
 	{
 		//
 	}
+
+	fn period_from_note(&self, mix_state: &MixState, note: u8) -> u32
+	{
+		// If the note isn't a valid one, we're done
+		if !(1..=240).contains(&note) {
+			return 0;
+		}
+		// Otherwise, convert it to an index
+		let note = note as usize - 1;
+		// If this is an Impulse Tracker or Scream Tracker module
+		if matches!(mix_state.module_type(), ModuleType::It | ModuleType::S3m | ModuleType::Stm) {
+			// If the module is set to use linear slides
+			if mix_state.header_flags.contains(HeaderFlags::LinearSlides) {
+				((S3M_PERIODS[note % 12] as u32) << 5) >> (note / 12)
+			} else {
+				// Otherwise, start by extracting what speed C4 should run at
+				let c4_speed = if self.c4_speed == 0 {
+					8363
+				} else {
+					self.c4_speed
+				};
+				// And calculate the adjustment to the note speed to return
+				muldiv_u32(8363, (S3M_PERIODS[note % 12] as u32) << 5, c4_speed << (note / 12))
+			}
+		} else {
+			// Otherwise apply Protracker MOD rules
+			if self.fine_tune != 0 || !(36..108).contains(&note) {
+				((MOD_TUNED_PERIODS[(self.fine_tune as usize * 12) + (note % 12)] as u32) << 5) >> (note / 12)
+			} else {
+				(MOD_PERIODS[note - 36] as u32) << 2
+			}
+		}
+	}
 }
 
 impl Default for Channel<'_>
@@ -780,5 +843,18 @@ impl I16d16
 	{
 		self.high = 0;
 		self.low = 0;
+	}
+}
+
+fn muldiv_u32(a: u32, b: u32, c: u32) -> u32
+{
+	// Widen a and b and multiply
+	let d = a as u64 * b as u64;
+	// If the result of division would be 0, saturate instead
+	if c as u64 >= d {
+		u32::MAX
+	} else {
+		// Otherwise do the division, narrowing the result
+		(d / c as u64) as u32
 	}
 }
