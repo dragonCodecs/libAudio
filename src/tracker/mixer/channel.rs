@@ -399,6 +399,29 @@ impl Channel<'_>
 			ChannelFlags::Tremor |
 			ChannelFlags::Panbrello);
 	}
+
+	pub fn advance_tick(&mut self, module: &ModuleFile) -> bool
+	{
+		// Extract out if this channel was last running backwards through its sample data
+		let _increment_negative = self.increment.as_i32() < 0;
+
+		// Reset basic channel state to prepare for this new tick
+		self.increment.reset();
+		self.volume = 0;
+		self.panning = self.raw_panning;
+		self.ramp_length = 0;
+
+		// If there is a note to play and the sample length is non-zero
+		if self.period != 0 && self.length != 0 {
+			// Compute all volume adjustments needed
+			let mut volume = self.raw_volume as u16;
+
+			// Having applied all volume effects, store the result back to the channel
+			self.volume = volume.clamp(0, 128) as u8;
+		}
+
+		false
+	}
 }
 
 impl Default for Channel<'_>
@@ -490,5 +513,11 @@ impl I16d16
 		let value = -self.as_i32();
 		self.high = (value >> 16) as i16;
 		self.low = value as u16;
+	}
+
+	pub fn reset(&mut self)
+	{
+		self.high = 0;
+		self.low = 0;
 	}
 }
