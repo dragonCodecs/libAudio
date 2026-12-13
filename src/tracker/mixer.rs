@@ -177,8 +177,8 @@ impl ModuleMixer for ModuleFile<'_>
 
 	fn create_stereo_mix(&mut self, sample_count: usize)
 	{
-		// Loop through all the mixer channels
-		for mixer_channel in &self.mixer_channels {
+		// Loop through all the active mixer channels
+		for mixer_channel in &self.mixer_channels[0..self.active_mixer_channels] {
 			// Extract the channel this maps and equates to
 			let channel = &mut self.channels[*mixer_channel];
 			// If this channel is not in use, skip it

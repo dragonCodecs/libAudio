@@ -65,6 +65,7 @@ pub struct ModuleFile<'a>
 	rows_per_beat: u32,
 	samples_per_tick: u32,
 	channels: Box<[Channel<'a>]>,
+	active_mixer_channels: usize,
 	mixer_channels: Box<[usize]>,
 
 	global_volume: u16,
@@ -379,6 +380,7 @@ impl<'a> ModuleFile<'a>
 			rows_per_beat: 0,
 			samples_per_tick: 0,
 			channels: Box::default(),
+			active_mixer_channels: 0,
 			mixer_channels: Box::default(),
 
 			global_volume: 0,
