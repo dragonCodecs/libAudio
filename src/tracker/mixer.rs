@@ -198,7 +198,7 @@ impl ModuleMixer for ModuleFile<'_>
 				// If the result is for no samples, do a DC fixing fill for the volume ramp instead
 				if samples == 0 {
 					channel.fix_dc_offset(
-						&mut self.mix_buffer[samples_mixed..],
+						&mut self.mix_buffer[samples_mixed * 2..],
 						sample_count - samples_mixed,
 						&mut self.dc_offset_left,
 						&mut self.dc_offset_right,
@@ -206,6 +206,10 @@ impl ModuleMixer for ModuleFile<'_>
 					// And mark the channel as having had all the samples needed mixed
 					samples_mixed = sample_count;
 					continue;
+				}
+				// If there's a volume ramp or the channel is not silent, mix the samples for the channel
+				if ramp_length != 0 || !channel.is_silent() {
+					channel.mix_to_buffer(&mut self.mix_buffer[samples_mixed * 2..], samples);
 				}
 				// Now we've mixed that many samples, update the mixing tracking
 				samples_mixed += samples;

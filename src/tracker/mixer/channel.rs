@@ -114,6 +114,11 @@ impl Channel<'_>
 		self.sample_data.is_some()
 	}
 
+	pub fn is_silent(&self) -> bool
+	{
+		self.left_volume == 0 && self.right_volume == 0
+	}
+
 	pub fn ramp_length(&self) -> usize
 	{
 		self.ramp_length as usize
@@ -297,6 +302,16 @@ impl Channel<'_>
 		*global_dc_offset_right += dc_offset_right;
 		self.dc_offset_left = 0;
 		self.dc_offset_right = 0;
+	}
+
+	pub fn mix_to_buffer(&mut self, mix_buffer: &mut [i32], samples: usize)
+	{
+		// Grab the negation of the pre-mix final two samples as the basis of the DC offset on the channel
+		self.dc_offset_right = -mix_buffer[(samples * 2) - 2];
+		self.dc_offset_left = -mix_buffer[(samples * 2) - 1];
+		// Now grab the final two samples again to compute the final DC offset for the channel
+		self.dc_offset_right += mix_buffer[(samples * 2) - 2];
+		self.dc_offset_left += mix_buffer[(samples * 2) - 1];
 	}
 
 	pub fn update_volume_ramp(&mut self, sample_count: usize)
