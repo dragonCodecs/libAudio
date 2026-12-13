@@ -462,13 +462,14 @@ impl Channel<'_>
 	pub(super) fn process_effects(
 		&mut self,
 		mix_state: &mut MixState,
+		samples: &[Box<dyn Sample + '_>],
 		position_jump: &mut Option<u8>,
 		break_row: &mut Option<u16>,
 		pattern_loop_row: &mut Option<u16>,
 	)
 	{
 		// Extract the main channel parameters we need
-		let sample = self.row_sample;
+		let mut sample = self.row_sample;
 		let command = self.row_effect;
 		let mut param = self.row_param;
 		let do_portamento = matches!(command, Effect::TonePortamento | Effect::TonePortamentoVolume);
@@ -508,9 +509,49 @@ impl Channel<'_>
 		// If we're on the starting tick for this channel
 		if mix_state.ticks() == self.start_tick {
 			// Extract the note and set the new sample to use
-			let note = self.row_note;
+			let mut note = self.row_note;
 			if sample != 0 {
 				self.new_sample = sample;
+			}
+			// If the note value is the special value for key off w/ a sample, convert to note cut
+			// (only applies to MOD, XM and MT2 modules)
+			if matches!(mix_state.module_type, ModuleType::Mod) && note == 0xff {
+				self.flags |= ChannelFlags::FastVolumeRamp;
+				self.raw_volume = 0;
+				note = 0;
+				sample = 0;
+			}
+			// If we have no note and we do have a sample
+			if note == 0 && sample != 0 {
+				// If this track has instruments
+				if mix_state.has_instruments() {
+					// If the channel has an active instrument assignment, look up the instrument's volume
+					// If it's an XM or MT2 module, apply a cut to the old note
+				} else {
+					// Otherwise look up the sample and extract its volume
+					self.raw_volume = samples[sample as usize - 1].volume();
+				}
+				// Unless it's an Impulse Tracker module, clear the sample selection now
+				if mix_state.module_type != ModuleType::It {
+					sample = 0;
+				}
+			}
+			// If the note is note cut or note off, ignore the sample setting
+			if note >= 0xfe {
+				sample = 0;
+			}
+			// If the note is an actual real note, then set that on the channel
+			if note > 0 && note < 128 {
+				self.new_note = note;
+				// If we're not handling portamento, check if this should trigger a new note action
+				if !do_portamento {
+					self.handle_nna(sample, note);
+				}
+			}
+			// If we have a valid sample still
+			if sample != 0 {
+				let current_sample = self.sample;
+				self.sample_change(sample as usize, do_portamento);
 			}
 		}
 	}
@@ -591,6 +632,16 @@ impl Channel<'_>
 			None
 		}
 	}
+
+	fn handle_nna(&mut self, instrument: u8, note: u8)
+	{
+		if !(1..=128).contains(&note) {
+			return;
+		}
+		todo!()
+	}
+
+	fn sample_change(&mut self, sample_index: usize, do_portamento: bool) {}
 }
 
 impl Default for Channel<'_>

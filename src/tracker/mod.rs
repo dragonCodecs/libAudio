@@ -132,6 +132,7 @@ pub struct Header
 pub trait Sample
 {
 	fn length(&self) -> usize;
+	fn volume(&self) -> u8;
 	fn is_16_bit(&self) -> bool;
 	fn is_stereo(&self) -> bool;
 }
@@ -143,7 +144,6 @@ pub struct SampleNative
 	pub length: u32,
 	#[allow(unused)]
 	pub fine_tune: u8,
-	#[allow(unused)]
 	pub volume: u8,
 	#[allow(unused)]
 	pub instrument_volume: u8,
@@ -450,6 +450,11 @@ impl Sample for SampleNative
 	fn length(&self) -> usize
 	{
 		self.length as usize
+	}
+
+	fn volume(&self) -> u8
+	{
+		self.volume
 	}
 
 	fn is_16_bit(&self) -> bool

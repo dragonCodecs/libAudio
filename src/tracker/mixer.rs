@@ -31,6 +31,7 @@ struct MixState
 	ticks_count: u32,
 	pub pattern_delay: u8,
 	current_row: u16,
+	has_instruments: bool,
 }
 
 impl ModuleMixer for ModuleFile<'_>
@@ -355,7 +356,13 @@ impl ModuleMixer for ModuleFile<'_>
 		// Loop through each of the channels
 		for channel in self.channels.iter_mut() {
 			// Have them process their individual effects and record any changes to the jump effects data
-			channel.process_effects(&mut mix_state, &mut position_jump, &mut break_row, &mut pattern_loop_row);
+			channel.process_effects(
+				&mut mix_state,
+				&self.samples,
+				&mut position_jump,
+				&mut break_row,
+				&mut pattern_loop_row,
+			);
 		}
 		// Transfer back the updated mixer state we care about
 		self.pattern_delay = mix_state.pattern_delay;
@@ -373,6 +380,7 @@ impl MixState
 			ticks_count: module.tick_count,
 			pattern_delay: module.pattern_delay,
 			current_row: module.current_row,
+			has_instruments: false, // XXX: Reserved for when we introduce instruments
 		}
 	}
 
@@ -389,5 +397,10 @@ impl MixState
 	pub fn current_row(&self) -> u16
 	{
 		self.current_row
+	}
+
+	pub fn has_instruments(&self) -> bool
+	{
+		self.has_instruments
 	}
 }
