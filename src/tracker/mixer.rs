@@ -23,6 +23,13 @@ pub trait ModuleMixer
 	fn tick(&mut self) -> bool;
 }
 
+#[derive(Clone, Copy)]
+struct MixState
+{
+	module_type: ModuleType,
+	ticks_count: u32,
+}
+
 impl ModuleMixer for ModuleFile<'_>
 {
 	fn init_mixer(&mut self, info: &mut FileInfo)
@@ -263,9 +270,11 @@ impl ModuleMixer for ModuleFile<'_>
 		// If we're in a track that has instruments, allow the full 128 channel usage, otherwise restrict
 		// to the number of channels the song actually has
 		let channels_available = self.header.channels as usize;
+		// Extract some of the mixer state needed to pass to the channels so they can know where we're at
+		let mix_state = MixState::new(self);
 		// Loop through each one to update it
 		for (idx, channel) in self.channels[0..channels_available].iter_mut().enumerate() {
-			if channel.advance_tick() {
+			if channel.advance_tick(mix_state) {
 				// Enable this mixer channel if the channel has something to play
 				self.mixer_channels[self.active_mixer_channels] = idx;
 				self.active_mixer_channels += 1;
@@ -330,5 +339,26 @@ impl ModuleMixer for ModuleFile<'_>
 			self.speed = 1;
 		}
 		false
+	}
+}
+
+impl MixState
+{
+	pub fn new(module: &ModuleFile) -> Self
+	{
+		Self {
+			module_type: module.module_type,
+			ticks_count: module.tick_count,
+		}
+	}
+
+	pub fn module_type(&self) -> ModuleType
+	{
+		self.module_type
+	}
+
+	pub fn ticks(&self) -> u32
+	{
+		self.ticks_count
 	}
 }

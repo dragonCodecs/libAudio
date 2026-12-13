@@ -4,6 +4,8 @@
 use bitmask_enum::bitmask;
 
 use self::mix_functions::MixFunctions;
+use super::MixState;
+use super::wave_tables::{RAMP_DOWN_TABLE, RANDOM_TABLE, SINUS_TABLE, SQUARE_TABLE};
 use crate::console;
 use crate::tracker::{Command, Effect, EffectMod, EffectS3m, Header, Sample};
 
@@ -400,7 +402,7 @@ impl Channel<'_>
 			ChannelFlags::Panbrello);
 	}
 
-	pub fn advance_tick(&mut self, module: &ModuleFile) -> bool
+	pub(super) fn advance_tick(&mut self, mix_state: MixState) -> bool
 	{
 		// Extract out if this channel was last running backwards through its sample data
 		let _increment_negative = self.increment.as_i32() < 0;
@@ -415,12 +417,39 @@ impl Channel<'_>
 		if self.period != 0 && self.length != 0 {
 			// Compute all volume adjustments needed
 			let mut volume = self.raw_volume as u16;
+			if self.flags.contains(ChannelFlags::Tremolo) {
+				volume = volume.wrapping_add_signed(self.apply_tremolo(mix_state, volume));
+			}
 
 			// Having applied all volume effects, store the result back to the channel
 			self.volume = volume.clamp(0, 128) as u8;
 		}
 
 		false
+	}
+
+	fn apply_tremolo(&mut self, mix_state: MixState, new_volume: u16) -> i16
+	{
+		let mut adjustment = 0;
+		// If we're not trying to adjust silence
+		if new_volume != 0 {
+			// Extract which kind of tremolo we're applying and how deeply it should affect volume
+			let depth = (self.tremolo_depth as i16) << 4;
+			adjustment = ((match self.tremolo_type & 0x03 {
+				// Grab the adjustment from the tables
+				0 => SINUS_TABLE[self.tremolo_position as usize] as i16,
+				1 => RAMP_DOWN_TABLE[self.tremolo_position as usize] as i16,
+				2 => SQUARE_TABLE[self.tremolo_position as usize] as i16,
+				3 => RANDOM_TABLE[self.tremolo_position as usize] as i16,
+				_ => unreachable!(),
+			}) * depth) >> 8;
+		}
+		// If we're after the start tick for this effect, update the position appropriately
+		if mix_state.ticks() > self.start_tick {
+			self.tremolo_position = (self.tremolo_position + self.tremolo_speed) & 0x3f;
+		}
+		// Return the tremolo adjustment
+		adjustment
 	}
 }
 
