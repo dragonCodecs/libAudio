@@ -14,6 +14,8 @@ pub trait MixFunctions
 
 	fn stereo_8bit_mix(&mut self, mix_buffer: &mut [i32], samples: usize);
 	fn stereo_8bit_ramp_mix(&mut self, mix_buffer: &mut [i32], samples: usize);
+	fn stereo_16bit_mix(&mut self, mix_buffer: &mut [i32], samples: usize);
+	fn stereo_16bit_ramp_mix(&mut self, mix_buffer: &mut [i32], samples: usize);
 }
 
 trait MixHelpers
@@ -22,6 +24,7 @@ trait MixHelpers
 	fn mono_16bit_sample(&self, sample_offset: u32, position: u32) -> (i16, i16);
 
 	fn stereo_8bit_sample(&self, sample_offset: u32, position: u32) -> (i16, i16);
+	fn stereo_16bit_sample(&self, sample_offset: u32, position: u32) -> (i16, i16);
 
 	fn store_mono(
 		&mut self,
@@ -126,6 +129,16 @@ impl MixFunctions for Channel<'_>
 	{
 		sample_loop!(self, mix_buffer, samples, stereo_8bit_sample, ramp_stereo);
 	}
+
+	fn stereo_16bit_mix(&mut self, mix_buffer: &mut [i32], samples: usize)
+	{
+		sample_loop!(self, mix_buffer, samples, stereo_16bit_sample, store_stereo);
+	}
+
+	fn stereo_16bit_ramp_mix(&mut self, mix_buffer: &mut [i32], samples: usize)
+	{
+		sample_loop!(self, mix_buffer, samples, stereo_16bit_sample, ramp_stereo);
+	}
 }
 
 impl MixHelpers for Channel<'_>
@@ -156,6 +169,16 @@ impl MixHelpers for Channel<'_>
 		let offset = (sample_offset + ((position >> 16) << 1)) as usize;
 		// Extract the sample pair and convert them to 16-bit for mixing, returning the result
 		((sample_data[offset] as i16) << 8, (sample_data[offset + 1] as i16) << 8)
+	}
+
+	fn stereo_16bit_sample(&self, sample_offset: u32, position: u32) -> (i16, i16)
+	{
+		// Convert the sample data to be interpeted as i16's
+		let sample_data = unsafe { mem::transmute::<&[u8], &[i16]>(self.sample_data.unwrap_unchecked()) };
+		// Calculate the stereo position for the sample pair
+		let offset = (sample_offset + ((position >> 16) << 1)) as usize;
+		// Extract the sample pair and return the result
+		(sample_data[offset], sample_data[offset + 1])
 	}
 
 	fn store_mono(
