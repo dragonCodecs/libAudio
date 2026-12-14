@@ -618,7 +618,7 @@ impl<'a> Channel<'a>
 		&mut self,
 		mix_state: &mut MixState,
 		samples: &[Rc<dyn Sample + 'a>],
-		sample_data: &[Rc<[u8]>],
+		sample_data: &[Option<Rc<[u8]>>],
 		position_jump: &mut Option<u8>,
 		break_row: &mut Option<u16>,
 		pattern_loop_row: &mut Option<u16>,
@@ -1123,7 +1123,7 @@ impl<'a> Channel<'a>
 		&mut self,
 		mix_state: &MixState,
 		samples: &[Rc<dyn Sample + 'a>],
-		sample_data: &[Rc<[u8]>],
+		sample_data: &[Option<Rc<[u8]>>],
 		sample_index: usize,
 		do_portamento: bool,
 	)
@@ -1230,7 +1230,7 @@ impl<'a> Channel<'a>
 		}
 		self.c4_speed = sample.c4_speed();
 		self.fine_tune = sample.fine_tune();
-		self.new_sample_data = Some(sample_data[sample_index].clone());
+		self.new_sample_data = sample_data[sample_index].clone();
 		self.sample = Some(sample);
 		// Bound the loops and lengths properly
 		if self.loop_end > self.length {

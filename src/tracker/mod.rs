@@ -31,7 +31,7 @@ pub trait ModuleLoader
 	fn load_header(file: &mut File) -> Result<Header, LoaderError>;
 	fn load_sample<'a>(file: &mut File) -> Result<Rc<dyn Sample + 'a>, LoaderError>;
 	fn load_pattern(file: &mut File, channels: u8) -> Result<Option<Pattern>, LoaderError>;
-	fn load_sample_data(file: &mut File, samples: &[Rc<dyn Sample>]) -> Result<Box<[Rc<[u8]>]>, LoaderError>;
+	fn load_sample_data(file: &mut File, samples: &[Rc<dyn Sample>]) -> Result<Box<[Option<Rc<[u8]>>]>, LoaderError>;
 }
 
 pub struct ModuleFile<'a>
@@ -41,7 +41,7 @@ pub struct ModuleFile<'a>
 	samples: Box<[Rc<dyn Sample + 'a>]>,
 	patterns: Box<[Option<Pattern>]>,
 	// instruments: Box<[Instrument]>,
-	sample_data: Box<[Rc<[u8]>]>,
+	sample_data: Box<[Option<Rc<[u8]>>]>,
 
 	// Mixer data
 	mix_sample_rate: u32,
@@ -399,7 +399,7 @@ impl<'a> ModuleFile<'a>
 		samples: Box<[Rc<dyn Sample + 'a>]>,
 		patterns: Box<[Option<Pattern>]>,
 		// instruments: Box<[Instrument]>,
-		sample_data: Box<[Rc<[u8]>]>,
+		sample_data: Box<[Option<Rc<[u8]>>]>,
 		min_period: u32,
 		max_period: u32,
 	) -> Self

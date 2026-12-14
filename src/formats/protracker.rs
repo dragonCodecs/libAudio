@@ -317,7 +317,7 @@ impl ModuleLoader for Protracker<'_>
 		}))
 	}
 
-	fn load_sample_data(file: &mut File, samples: &[Rc<dyn Sample>]) -> Result<Box<[Rc<[u8]>]>, LoaderError>
+	fn load_sample_data(file: &mut File, samples: &[Rc<dyn Sample>]) -> Result<Box<[Option<Rc<[u8]>>]>, LoaderError>
 	{
 		// Allocate storage for the sample data
 		let mut sample_data = Box::new_uninit_slice(samples.len());
@@ -332,16 +332,16 @@ impl ModuleLoader for Protracker<'_>
 				// Samples must start with the first sample bytes 0'd
 				pcm_data[0] = 0;
 				pcm_data[1] = 0;
-				*sample_data = MaybeUninit::new(sample);
+				*sample_data = MaybeUninit::new(Some(sample));
 			} else {
-				// Otherwise fill the slot with an empty sample
-				*sample_data = MaybeUninit::new(Rc::default());
+				// Otherwise fill the slot with a lack of sample
+				*sample_data = MaybeUninit::new(None);
 			}
 		}
 
 		Ok(unsafe { sample_data.assume_init() }
 			.into_iter()
-			.map(|sample| unsafe { sample.assume_init() })
+			.map(|sample| sample.map(|sample| unsafe { sample.assume_init() }))
 			.collect())
 	}
 }
