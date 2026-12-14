@@ -300,8 +300,11 @@ impl<'a> Channel<'a>
 		// Work through the DC offset that's accumulated, and apply fixing factors to the buffer
 		let mut dc_offset_left = self.dc_offset_left;
 		let mut dc_offset_right = self.dc_offset_right;
-		let mut offset = 0;
-		while offset < sample_count && (dc_offset_left | dc_offset_right) != 0 {
+		for offset in 0..sample_count {
+			// If we've exhausted the DC offset to adjust for, we're done
+			if (dc_offset_left | dc_offset_right) == 0 {
+				break;
+			}
 			let mut offset_left = -dc_offset_left;
 			let mut offset_right = -dc_offset_right;
 
@@ -320,9 +323,8 @@ impl<'a> Channel<'a>
 			dc_offset_right -= offset_right;
 
 			// Apply the offset adjustments to the current sample
-			mix_buffer[offset << 1] += dc_offset_left;
+			mix_buffer[offset << 1] += dc_offset_right;
 			mix_buffer[(offset << 1) + 1] += dc_offset_left;
-			offset += 1;
 		}
 		// Transfer the resulting offset adjustments to the global DC offset, zero'ing the channel's
 		*global_dc_offset_left += dc_offset_left;

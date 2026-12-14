@@ -169,12 +169,15 @@ impl ModuleMixer for ModuleFile<'_>
 	fn dc_fixing_fill(&mut self, sample_count: usize)
 	{
 		// Reset buffer contents to 0
-		self.mix_buffer.fill(0);
+		self.mix_buffer[0..sample_count * 2].fill(0);
 		// Work through the DC offset that's accumulated, and apply fixing factors to the buffer
 		let mut dc_offset_left = self.dc_offset_left;
 		let mut dc_offset_right = self.dc_offset_right;
-		let mut offset = 0;
-		while offset < sample_count && (dc_offset_left | dc_offset_right) != 0 {
+		for offset in 0..sample_count {
+			// If we've exhausted the DC offset to adjust for, we're done
+			if (dc_offset_left | dc_offset_right) == 0 {
+				break;
+			}
 			let mut offset_left = -dc_offset_left;
 			let mut offset_right = -dc_offset_right;
 
@@ -193,9 +196,8 @@ impl ModuleMixer for ModuleFile<'_>
 			dc_offset_right -= offset_right;
 
 			// Apply the offset adjustments to the current sample
-			self.mix_buffer[offset << 1] += dc_offset_left;
+			self.mix_buffer[offset << 1] += dc_offset_right;
 			self.mix_buffer[(offset << 1) + 1] += dc_offset_left;
-			offset += 1;
 		}
 		// Write back the offset adjustments
 		self.dc_offset_left = dc_offset_left;
