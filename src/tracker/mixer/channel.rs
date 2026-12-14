@@ -5,8 +5,11 @@ use bitmask_enum::bitmask;
 
 use self::frequency_tables::{MOD_PERIODS, MOD_TUNED_PERIODS, S3M_PERIODS};
 use self::mix_functions::MixFunctions;
-use super::MixState;
 use super::wave_tables::{RAMP_DOWN_TABLE, RANDOM_TABLE, SINUS_TABLE, SQUARE_TABLE};
+use super::{
+	MixState, fine_linear_slide_down_period, fine_linear_slide_up_period, linear_slide_down_period,
+	linear_slide_up_period,
+};
 use crate::console;
 use crate::tracker::{Command, Effect, EffectMod, EffectS3m, Header, HeaderFlags, ModuleType, Sample};
 
@@ -85,13 +88,9 @@ pub struct Channel<'a>
 	tremolo_speed: u8,
 	tremolo_position: u8,
 	tremolo_type: u8,
-	#[allow(unused)]
 	vibrato_depth: u8,
-	#[allow(unused)]
 	vibrato_speed: u8,
-	#[allow(unused)]
 	vibrato_position: u8,
-	#[allow(unused)]
 	vibrato_type: u8,
 	#[allow(unused)]
 	panbrello_depth: u8,
@@ -498,6 +497,9 @@ impl Channel<'_>
 			if mix_state.header_flags.contains(HeaderFlags::AmigaLimits) {
 				period = period.clamp(452, 3424);
 			}
+			// Apply pitch envelopes and vibrato
+			period = self.apply_pitch_envelope(period);
+			period = period.wrapping_add_signed(self.apply_vibrato(mix_state, period) as i32);
 		}
 
 		false
@@ -662,6 +664,60 @@ impl Channel<'_>
 		todo!()
 	}
 
+	fn apply_vibrato(&mut self, mix_state: &MixState, period: u32) -> i16
+	{
+		// If this channel is set for needing vibrato applied
+		if self.flags.contains(ChannelFlags::Vibrato) {
+			// Extract the base amount from the tables based on the type
+			let mut delta = match self.vibrato_type & 3 {
+				0 => SINUS_TABLE[self.vibrato_position as usize],
+				1 => RAMP_DOWN_TABLE[self.vibrato_position as usize],
+				2 => SQUARE_TABLE[self.vibrato_position as usize],
+				3 => RANDOM_TABLE[self.vibrato_position as usize],
+				_ => unreachable!(),
+			} as i16;
+			// Determine if we're in old effects mode
+			let old_effects =
+				mix_state.module_type() == ModuleType::It && mix_state.header_flags.contains(HeaderFlags::OldITEffects);
+			// Calculate the shift for and apply the depth modulation
+			let depth_shift = if old_effects {
+				7
+			} else {
+				6
+			} as usize;
+			delta = (delta * self.vibrato_depth as i16) >> depth_shift;
+			// If this is an Impulse Tracker module, apply linear slides if required
+			if mix_state.module_type() == ModuleType::It && mix_state.header_flags.contains(HeaderFlags::LinearSlides) {
+				// If the delta is negative, apply a slide down
+				if delta < 0 {
+					let amount = -delta as u16;
+					delta = (linear_slide_down_period(period, (amount >> 2) as u8) - period) as i16;
+					let fine_slide = (amount & 3) as u8;
+					if fine_slide != 0 {
+						delta += (fine_linear_slide_down_period(period, fine_slide) - period) as i16;
+					}
+				}
+				// If the delta is positive, apply a slide up
+				else if delta > 0 {
+					let amount = delta as u16;
+					delta = (linear_slide_up_period(period, (amount >> 2) as u8) - period) as i16;
+					let fine_slide = (amount & 3) as u8;
+					if fine_slide != 0 {
+						delta += (fine_linear_slide_up_period(period, fine_slide) - period) as i16;
+					}
+				}
+			}
+			// If we're not on the first tick or we're in old effects mode
+			if mix_state.ticks() != 0 || old_effects {
+				// Update the vibrato position
+				self.vibrato_position = (self.vibrato_position + self.vibrato_speed) & 0x3f;
+			}
+			delta
+		} else {
+			0
+		}
+	}
+
 	fn apply_volume_envelope(&mut self, _mix_state: &MixState, volume: u16) -> u16
 	{
 		// If this channel doesn't have an assigned instrument, there's nothing to do
@@ -674,6 +730,15 @@ impl Channel<'_>
 	fn apply_panning_envelope(&mut self)
 	{
 		// If this channel doesn't have an assigned instrument, there's nothing to do
+		todo!()
+	}
+
+	fn apply_pitch_envelope(&mut self, period: u32) -> u32
+	{
+		// If this channel doesn't have an assigned instrument, there's nothing to do
+		if true {
+			return period;
+		}
 		todo!()
 	}
 
