@@ -429,9 +429,8 @@ impl MixState
 	}
 }
 
-#[allow(unused)]
 #[inline]
-fn linear_slide_up(slide: u8) -> i32
+fn linear_slide_up(slide: u8) -> u32
 {
 	((Fixed32d32::from_positive(slide as u32) / 192).pow2() * 65536).into()
 }
@@ -454,9 +453,8 @@ fn fine_linear_slide_up_period(period: u32, slide: u8) -> u32
 	(((period * slide) + 32768) / 65536).into()
 }
 
-#[allow(unused)]
 #[inline]
-fn linear_slide_down(slide: u8) -> i32
+fn linear_slide_down(slide: u8) -> u32
 {
 	((Fixed32d32::from_negative(slide as u32) / 192).pow2() * 65535).into()
 }

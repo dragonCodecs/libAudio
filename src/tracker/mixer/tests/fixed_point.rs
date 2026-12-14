@@ -49,7 +49,7 @@ fn calc_linear_slide_up()
 	// For each possible slide value
 	for (idx, &table_value) in LINEAR_SLIDE_UP_TABLE.iter().enumerate() {
 		// Compute the slide with the fixed point implementation
-		let slide = linear_slide_up(idx as u8) as u32;
+		let slide = linear_slide_up(idx as u8);
 		// If it's not a perfect match, determine how off we are
 		if slide != table_value {
 			let delta = table_value.wrapping_sub(slide) as i32;
@@ -69,7 +69,7 @@ fn calc_linear_slide_down()
 	// For each possible slide value
 	for (idx, &table_value) in LINEAR_SLIDE_DOWN_TABLE.iter().enumerate() {
 		// Compute the slide with the fixed point implementation
-		let slide = linear_slide_down(idx as u8) as u32;
+		let slide = linear_slide_down(idx as u8);
 		// If it's not a perfect match, determine how off we are
 		if slide != table_value {
 			let delta = table_value.wrapping_sub(slide) as i32;
