@@ -2,10 +2,12 @@
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
 use self::channel::Channel;
+use self::fixed_point::Fixed32d32;
 use super::{HeaderFlags, MIX_BUFFER_SIZE, MixerError, ModuleFile, ModuleType};
 use crate::FileInfo;
 
 pub(super) mod channel;
+mod fixed_point;
 mod wave_tables;
 
 pub trait ModuleMixer
@@ -425,4 +427,10 @@ impl MixState
 	{
 		self.max_period
 	}
+}
+
+#[inline]
+pub fn linear_slide_up(slide: u8) -> i32
+{
+	((slide as u32 / Fixed32d32::from_positive(192)).pow2() * Fixed32d32::from_positive(65536)).into()
 }
