@@ -109,6 +109,16 @@ impl Add for Fixed32d32
 	}
 }
 
+impl Add<u32> for Fixed32d32
+{
+	type Output = Self;
+
+	fn add(self, rhs: u32) -> Self
+	{
+		self + Fixed32d32::from_positive(rhs)
+	}
+}
+
 impl AddAssign for Fixed32d32
 {
 	fn add_assign(&mut self, rhs: Self)
@@ -145,6 +155,16 @@ impl Mul<Fixed32d32> for u32
 	fn mul(self, rhs: Fixed32d32) -> Fixed32d32
 	{
 		Fixed32d32::from_positive(self) * rhs
+	}
+}
+
+impl Mul<u32> for Fixed32d32
+{
+	type Output = Self;
+
+	fn mul(self, rhs: u32) -> Self
+	{
+		self * Fixed32d32::from_positive(rhs)
 	}
 }
 
@@ -202,13 +222,13 @@ impl Div for Fixed32d32
 	}
 }
 
-impl Div<Fixed32d32> for u32
+impl Div<u32> for Fixed32d32
 {
-	type Output = Fixed32d32;
+	type Output = Self;
 
-	fn div(self, rhs: Fixed32d32) -> Fixed32d32
+	fn div(self, rhs: u32) -> Self
 	{
-		Fixed32d32::from_positive(self) / rhs
+		self / Self::from_positive(rhs)
 	}
 }
 

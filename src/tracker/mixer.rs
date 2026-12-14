@@ -429,18 +429,52 @@ impl MixState
 	}
 }
 
+#[allow(unused)]
 #[inline]
-pub fn linear_slide_up(slide: u8) -> i32
+fn linear_slide_up(slide: u8) -> i32
 {
-	((Fixed32d32::from_positive(slide as u32) / Fixed32d32::from_positive(192)).pow2() *
-		Fixed32d32::from_positive(65536))
-	.into()
+	((Fixed32d32::from_positive(slide as u32) / 192).pow2() * 65536).into()
 }
 
 #[inline]
-pub fn linear_slide_down(slide: u8) -> i32
+fn linear_slide_up_period(period: u32, slide: u8) -> u32
 {
-	((Fixed32d32::from_negative(slide as u32) / Fixed32d32::from_positive(192)).pow2() *
-		Fixed32d32::from_positive(65535))
-	.into()
+	// Calculate the core slide
+	let slide = (Fixed32d32::from_positive(slide as u32) / 192).pow2() * 65536;
+	// Scale and recenter the resulting value, converting back to an int
+	(((period * slide) + 32768) / 65536).into()
+}
+
+#[inline]
+fn fine_linear_slide_up_period(period: u32, slide: u8) -> u32
+{
+	// Calculate the fine slide
+	let slide = ((Fixed32d32::from_positive(slide as u32) / 4) / 192).pow2() * 65536;
+	// Scale and recenter the resulting value, converting back to an int
+	(((period * slide) + 32768) / 65536).into()
+}
+
+#[allow(unused)]
+#[inline]
+fn linear_slide_down(slide: u8) -> i32
+{
+	((Fixed32d32::from_negative(slide as u32) / 192).pow2() * 65535).into()
+}
+
+#[inline]
+fn linear_slide_down_period(period: u32, slide: u8) -> u32
+{
+	// Calculate the core slide
+	let slide = (Fixed32d32::from_negative(slide as u32) / 192).pow2() * 65535;
+	// Scale and recenter the resulting value, converting back to an int
+	(((period * slide) + 32768) / 65536).into()
+}
+
+#[inline]
+fn fine_linear_slide_down_period(period: u32, slide: u8) -> u32
+{
+	// Calculate the fine slide
+	let slide = ((Fixed32d32::from_negative(slide as u32) / 4) / 192).pow2() * 65535;
+	// Scale and recenter the resulting value, converting back to an int
+	(((period * slide) + 32768) / 65536).into()
 }
