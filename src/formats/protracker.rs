@@ -11,7 +11,7 @@ use std::rc::Rc;
 use crate::FileInfo;
 use crate::tracker::{
 	Command, DecoderContext, Header, LoaderError, MixerError, ModuleFile, ModuleLoader, ModuleType, Pattern, Sample,
-	SampleFlags, SampleNative,
+	SampleAllocation, SampleFlags, SampleNative,
 };
 
 pub struct Protracker<'a>
@@ -317,7 +317,7 @@ impl ModuleLoader for Protracker<'_>
 		}))
 	}
 
-	fn load_sample_data(file: &mut File, samples: &[Rc<dyn Sample>]) -> Result<Box<[Option<Rc<[u8]>>]>, LoaderError>
+	fn load_sample_data(file: &mut File, samples: &[Rc<dyn Sample>]) -> Result<Box<[SampleAllocation]>, LoaderError>
 	{
 		// Allocate storage for the sample data
 		let mut sample_data = Box::new_uninit_slice(samples.len());

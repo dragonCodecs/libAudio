@@ -25,13 +25,15 @@ pub struct DecoderContext<'a>
 	file_info: FileInfo,
 }
 
+pub type SampleAllocation = Option<Rc<[u8]>>;
+
 pub trait ModuleLoader
 {
 	fn load_file<'a>(file: &mut File) -> Result<ModuleFile<'a>, LoaderError>;
 	fn load_header(file: &mut File) -> Result<Header, LoaderError>;
 	fn load_sample<'a>(file: &mut File) -> Result<Rc<dyn Sample + 'a>, LoaderError>;
 	fn load_pattern(file: &mut File, channels: u8) -> Result<Option<Pattern>, LoaderError>;
-	fn load_sample_data(file: &mut File, samples: &[Rc<dyn Sample>]) -> Result<Box<[Option<Rc<[u8]>>]>, LoaderError>;
+	fn load_sample_data(file: &mut File, samples: &[Rc<dyn Sample>]) -> Result<Box<[SampleAllocation]>, LoaderError>;
 }
 
 pub struct ModuleFile<'a>

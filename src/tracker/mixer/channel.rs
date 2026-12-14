@@ -13,15 +13,17 @@ use super::{
 	linear_slide_up, linear_slide_up_period,
 };
 use crate::console;
-use crate::tracker::{Command, Effect, EffectMod, EffectS3m, Header, HeaderFlags, ModuleType, Sample};
+use crate::tracker::{
+	Command, Effect, EffectMod, EffectS3m, Header, HeaderFlags, ModuleType, Sample, SampleAllocation,
+};
 
 pub(crate) mod frequency_tables;
 mod mix_functions;
 
 pub struct Channel<'a>
 {
-	sample_data: Option<Rc<[u8]>>,
-	new_sample_data: Option<Rc<[u8]>>,
+	sample_data: SampleAllocation,
+	new_sample_data: SampleAllocation,
 	note: u8,
 	ramp_length: u8,
 	new_note: u8,
@@ -618,7 +620,7 @@ impl<'a> Channel<'a>
 		&mut self,
 		mix_state: &mut MixState,
 		samples: &[Rc<dyn Sample + 'a>],
-		sample_data: &[Option<Rc<[u8]>>],
+		sample_data: &[SampleAllocation],
 		position_jump: &mut Option<u8>,
 		break_row: &mut Option<u16>,
 		pattern_loop_row: &mut Option<u16>,
@@ -1123,7 +1125,7 @@ impl<'a> Channel<'a>
 		&mut self,
 		mix_state: &MixState,
 		samples: &[Rc<dyn Sample + 'a>],
-		sample_data: &[Option<Rc<[u8]>>],
+		sample_data: &[SampleAllocation],
 		sample_index: usize,
 		do_portamento: bool,
 	)
