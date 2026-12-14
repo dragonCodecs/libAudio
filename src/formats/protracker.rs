@@ -277,15 +277,13 @@ impl ModuleLoader for Protracker<'_>
 			instrument_volume: 64,
 			loop_start: loop_start as u32 * 2,
 			loop_end: loop_end as u32 * 2,
-			file_name: "".to_owned(),
-			sample_pos: 0,
-			packing: 0,
 			flags: if loop_end == 0 {
 				SampleFlags::none()
 			} else {
 				SampleFlags::Loop
 			},
 			c4_speed: 8363,
+			..SampleNative::default()
 		}))
 	}
 

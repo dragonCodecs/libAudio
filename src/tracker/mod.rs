@@ -144,7 +144,21 @@ pub trait Sample
 	#[must_use]
 	fn length(&self) -> usize;
 	#[must_use]
+	fn loop_begin(&self) -> u32;
+	#[must_use]
+	fn loop_end(&self) -> u32;
+	#[must_use]
+	fn sustain_loop_begin(&self) -> u32;
+	#[must_use]
+	fn sustain_loop_end(&self) -> u32;
+	#[must_use]
+	fn fine_tune(&self) -> u8;
+	#[must_use]
+	fn c4_speed(&self) -> u32;
+	#[must_use]
 	fn volume(&self) -> u8;
+	#[must_use]
+	fn sample_volume(&self) -> u8;
 	#[must_use]
 	fn vibrato_speed(&self) -> u8;
 	#[must_use]
@@ -153,26 +167,44 @@ pub trait Sample
 	fn vibrato_type(&self) -> u8;
 	#[must_use]
 	fn vibrato_rate(&self) -> u8;
+	#[must_use]
+	fn panning(&self) -> u16;
 
 	#[must_use]
 	fn is_16_bit(&self) -> bool;
 	#[must_use]
 	fn is_stereo(&self) -> bool;
+	#[must_use]
+	fn is_looped(&self) -> bool;
+	#[must_use]
+	fn is_sustain_looped(&self) -> bool;
+	#[must_use]
+	fn is_bidi_looped(&self) -> bool;
+	#[must_use]
+	fn is_panned(&self) -> bool;
 }
+
+impl<'a> PartialEq for dyn Sample + 'a
+{
+	fn eq(&self, other: &Self) -> bool
+	{
+		let this = self as *const Self;
+		let other = other as *const Self;
+		std::ptr::addr_eq(this, other)
+	}
+}
+
+impl Eq for dyn Sample {}
 
 pub struct SampleNative
 {
 	#[allow(unused)]
 	pub name: String,
 	pub length: u32,
-	#[allow(unused)]
 	pub fine_tune: u8,
 	pub volume: u8,
-	#[allow(unused)]
 	pub instrument_volume: u8,
-	#[allow(unused)]
 	pub loop_start: u32,
-	#[allow(unused)]
 	pub loop_end: u32,
 	#[allow(unused)]
 	pub file_name: String,
@@ -181,8 +213,10 @@ pub struct SampleNative
 	#[allow(unused)]
 	pub packing: u8,
 	pub flags: SampleFlags,
-	#[allow(unused)]
 	pub c4_speed: u32,
+	pub default_panning: u8,
+	pub sustain_loop_begin: u32,
+	pub sustain_loop_end: u32,
 }
 
 #[bitmask(u8)]
@@ -191,7 +225,7 @@ pub enum SampleFlags
 	Loop = 0x01,
 	Stereo = 0x02,
 	Sample16Bit = 0x04,
-	LPingPong = 0x08,
+	PingPongLoop = 0x08,
 	LReverse = 0x10,
 	SustainLoop = 0x20,
 }
@@ -470,9 +504,44 @@ impl Sample for SampleNative
 		self.length as usize
 	}
 
+	fn loop_begin(&self) -> u32
+	{
+		self.loop_start
+	}
+
+	fn loop_end(&self) -> u32
+	{
+		self.loop_end
+	}
+
+	fn sustain_loop_begin(&self) -> u32
+	{
+		self.sustain_loop_begin
+	}
+
+	fn sustain_loop_end(&self) -> u32
+	{
+		self.sustain_loop_end
+	}
+
+	fn fine_tune(&self) -> u8
+	{
+		self.fine_tune
+	}
+
+	fn c4_speed(&self) -> u32
+	{
+		self.c4_speed
+	}
+
 	fn volume(&self) -> u8
 	{
 		self.volume
+	}
+
+	fn sample_volume(&self) -> u8
+	{
+		self.instrument_volume
 	}
 
 	fn vibrato_speed(&self) -> u8
@@ -495,6 +564,11 @@ impl Sample for SampleNative
 		0
 	}
 
+	fn panning(&self) -> u16
+	{
+		((self.default_panning & 0x7f) as u16) << 2
+	}
+
 	fn is_16_bit(&self) -> bool
 	{
 		self.flags.contains(SampleFlags::Sample16Bit)
@@ -503,6 +577,50 @@ impl Sample for SampleNative
 	fn is_stereo(&self) -> bool
 	{
 		self.flags.contains(SampleFlags::Stereo)
+	}
+
+	fn is_looped(&self) -> bool
+	{
+		self.flags.contains(SampleFlags::Loop)
+	}
+
+	fn is_sustain_looped(&self) -> bool
+	{
+		self.flags.contains(SampleFlags::SustainLoop)
+	}
+
+	fn is_bidi_looped(&self) -> bool
+	{
+		self.flags.contains(SampleFlags::PingPongLoop)
+	}
+
+	fn is_panned(&self) -> bool
+	{
+		(self.default_panning & 0x80) != 0
+	}
+}
+
+impl Default for SampleNative
+{
+	fn default() -> Self
+	{
+		SampleNative {
+			name: "".to_owned(),
+			length: 0,
+			fine_tune: 0,
+			volume: 0,
+			instrument_volume: 0,
+			loop_start: 0,
+			loop_end: 0,
+			file_name: "".to_owned(),
+			sample_pos: 0,
+			packing: 0,
+			flags: SampleFlags::none(),
+			c4_speed: 8363,
+			default_panning: 0,
+			sustain_loop_begin: 0,
+			sustain_loop_end: 0,
+		}
 	}
 }
 
