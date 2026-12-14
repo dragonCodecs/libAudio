@@ -127,8 +127,8 @@ impl Mul for Fixed32d32
 		let e = rhs.i as u64 * self.d as u64;
 		let f = self.i as u64 * rhs.d as u64;
 		// Now cross-multiply the same-halves and recombine, completing the Karatsuba method multiplication
-		let d = ((self.d as u64 * rhs.d as u64) >> 32) as u32 + e as u32 + f as u32;
 		let i = (self.i as u64 * rhs.i as u64) as u32 + (e >> 32) as u32 + (f >> 32) as u32;
+		let d = ((self.d as u64 * rhs.d as u64) >> 32) as u32 + e as u32 + f as u32;
 		// Finalise the result, handling the sign bit
 		Self {
 			i,
@@ -162,7 +162,7 @@ impl Div for Fixed32d32
 
 	fn div(self, rhs: Self) -> Self
 	{
-		// Reinterpret the two values as 64-bit numebrs
+		// Reinterpret the two values as 64-bit numbers
 		let mut numerator = ((self.i as u64) << 32) | self.d as u64;
 		let mut denominator = ((rhs.i as u64) << 32) | rhs.d as u64;
 
@@ -176,12 +176,12 @@ impl Div for Fixed32d32
 		// Adjust the numerator based on how much fractionally remains after that
 		numerator -= q_i as u64 * denominator;
 		// Prepare some tracking to calculate by successive aproximation the decimal portion of the quotient
-		let mut q_d = 0;
+		let mut q_d = 0u32;
 		for bit in 0..32 {
 			// If we're out of bits to consume, we're done
 			if numerator == 0 || denominator == 0 {
 				// Adjust the position of the value in the decimal quotient
-				q_d <<= 33 - bit;
+				q_d = q_d.unbounded_shl(32 - bit);
 				break;
 			}
 			// Otherwise shift the quotient decimal portion up and see if we've a bit to shift in
@@ -196,7 +196,7 @@ impl Div for Fixed32d32
 
 		Self {
 			i: q_i,
-			d: q_d,
+			d: q_d << 1,
 			is_negative: self.is_negative ^ rhs.is_negative,
 		}
 	}
