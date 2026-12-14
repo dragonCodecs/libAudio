@@ -24,7 +24,6 @@ pub struct Channel<'a>
 	new_sample_data: Option<Rc<[u8]>>,
 	note: u8,
 	ramp_length: u8,
-	#[allow(unused)]
 	new_note: u8,
 	new_sample: u8,
 	loop_start: u32,
@@ -39,13 +38,11 @@ pub struct Channel<'a>
 	pub channel_volume: u8,
 	#[allow(unused)]
 	channel_volume_slide: u8,
-	#[allow(unused)]
 	sample_volume: u8,
 	auto_vibrato_depth: u16,
 	auto_vibrato_position: u8,
 	sample: Option<Rc<dyn Sample + 'a>>,
 	// instrument
-	#[allow(unused)]
 	fine_tune: u8,
 	#[allow(unused)]
 	panning_slide: u8,
@@ -59,7 +56,6 @@ pub struct Channel<'a>
 	row_param: u8,
 	flags: ChannelFlags,
 	period: u32,
-	#[allow(unused)]
 	c4_speed: u32,
 	position_high: u32,
 	position_low: u32,
@@ -71,7 +67,6 @@ pub struct Channel<'a>
 	portamento: u8,
 	#[allow(unused)]
 	portamento_slide: u8,
-	#[allow(unused)]
 	arpeggio: u8,
 	extended_command: u8,
 	tremor: u8,
@@ -96,13 +91,9 @@ pub struct Channel<'a>
 	panbrello_speed: u8,
 	panbrello_position: u16,
 	panbrello_type: u8,
-	#[allow(unused)]
 	envelop_volume_position: u16,
-	#[allow(unused)]
 	envelop_panning_position: u16,
-	#[allow(unused)]
 	envelop_pitch_position: u16,
-	#[allow(unused)]
 	fade_out_volume: u16,
 	dc_offset_left: i32,
 	dc_offset_right: i32,
@@ -627,6 +618,7 @@ impl<'a> Channel<'a>
 		&mut self,
 		mix_state: &mut MixState,
 		samples: &[Rc<dyn Sample + 'a>],
+		sample_data: &[Rc<[u8]>],
 		position_jump: &mut Option<u8>,
 		break_row: &mut Option<u16>,
 		pattern_loop_row: &mut Option<u16>,
@@ -636,7 +628,7 @@ impl<'a> Channel<'a>
 		let mut sample = self.row_sample;
 		let command = self.row_effect;
 		let mut param = self.row_param;
-		let do_portamento = matches!(command, Effect::TonePortamento | Effect::TonePortamentoVolume);
+		let mut do_portamento = matches!(command, Effect::TonePortamento | Effect::TonePortamentoVolume);
 		// || self.row_volume_effect == VolumeEffect::Portamento
 
 		// Clear the fast volume ramp flag
@@ -715,6 +707,16 @@ impl<'a> Channel<'a>
 			// If we have a valid sample still
 			if sample != 0 {
 				let current_sample = self.sample.clone();
+				self.sample_change(mix_state, samples, sample_data, sample as usize - 1, do_portamento);
+				self.new_sample = 0;
+				// Special case - if an Impulse Tracker or Scream Tracker 3 module tries to change note
+				// and also do a portamento simultaneously, ignore the portamento
+				if matches!(mix_state.module_type, ModuleType::S3m | ModuleType::It) &&
+					current_sample != self.sample &&
+					(1..128).contains(&note)
+				{
+					do_portamento = false;
+				}
 			}
 		}
 	}
@@ -994,9 +996,126 @@ impl<'a> Channel<'a>
 		todo!()
 	}
 
-	fn sample_change(&mut self, sample_index: usize, do_portamento: bool)
+	fn sample_change(
+		&mut self,
+		mix_state: &MixState,
+		samples: &[Rc<dyn Sample + 'a>],
+		sample_data: &[Rc<[u8]>],
+		sample_index: usize,
+		do_portamento: bool,
+	)
 	{
-		//
+		// Bounds check the sample index
+		if !mix_state.has_instruments && sample_index > samples.len() {
+			return;
+		}
+		// Lookup the instrument and sample
+		let _note = self.note;
+		// If we have an instrument, and a valid note, look up its sample
+		// Otherwise grab the sample normally
+		let sample = Some(samples[sample_index].clone());
+		// Grab the sample's volume, if it's a valid sample
+		self.raw_volume = sample.as_ref().map(|sample| sample.volume()).unwrap_or_default();
+		// If the instrument is different, mark the instrument change
+		let _instrument_changed = false;
+		// Clear the new sample value
+		self.new_sample = 0;
+		// If we've a valid sample, extract the sample volume and panning from it
+		if let Some(sample) = sample.as_ref() {
+			// If we have a valid instrument
+			// Otherwise just grab the sample volume
+			self.sample_volume = sample.sample_volume();
+			// If the sample itself is panned, grab that
+			if sample.is_panned() {
+				self.raw_panning = sample.panning();
+			}
+		}
+		// If we don't need to do portamento, or this isn't an Impulse Tracker module, or there is no sample length
+		// set or any note fade running
+		if !do_portamento ||
+			mix_state.module_type != ModuleType::It ||
+			self.length != 0 ||
+			(self.flags.contains(ChannelFlags::NoteFade) && self.fade_out_volume == 0)
+		{
+			// Clean up and reset various effect tracking parameters
+			self.flags |= ChannelFlags::FastVolumeRamp;
+			// If this is an Impulse Tracker module that hasn't had an instrument change, has a valid instrument,
+			// and isn't running a note off or note fade
+			// Otherwise
+			self.envelop_volume_position = 0;
+			self.envelop_panning_position = 0;
+			self.envelop_pitch_position = 0;
+			// Also reset the auto vibrato parameters
+			self.auto_vibrato_depth = 0;
+			self.auto_vibrato_position = 0;
+		}
+		// Otherwise if we have a valid instrument with a volume envelope
+		// Unpack if we have a valid sample
+		let sample = if let Some(sample) = sample {
+			sample
+		} else {
+			// Reset the sample parameters and exit as we don't have a valid sample
+			self.sample = None;
+			self.new_sample_data = None;
+			self.sample_volume = 0;
+			return;
+		};
+		// If we're doing a portamento and the sample's the same
+		if do_portamento && Some(sample.clone()) == self.sample {
+			// For Scream Tracker 3 and Impulse tracker modules, just exit
+			if matches!(mix_state.module_type, ModuleType::S3m | ModuleType::It) {
+				return;
+			}
+			// For everything else, re-setup the channel flags for looping and note effects
+			self.flags &= !(ChannelFlags::NoteOff |
+				ChannelFlags::NoteFade |
+				ChannelFlags::Loop |
+				ChannelFlags::SustainLoop |
+				ChannelFlags::PingPongLoop |
+				ChannelFlags::PingPongReverse);
+		} else {
+			// Otherwise reset channel flags for everything other than if ping-pong is currently in reverse
+			self.flags &= !(ChannelFlags::NoteOff |
+				ChannelFlags::NoteFade |
+				ChannelFlags::Loop |
+				ChannelFlags::SustainLoop |
+				ChannelFlags::PingPongLoop);
+		}
+		// Mark if this sample has a loop of some kind
+		if sample.is_sustain_looped() || sample.is_looped() {
+			self.flags |= ChannelFlags::Loop;
+		}
+		// Mark then if it's a ping-pong (bidirectional) loop
+		if sample.is_sustain_looped() && sample.is_bidi_looped() {
+			self.flags |= ChannelFlags::PingPongLoop;
+		}
+		// Mark if the sample's got a sustain loop
+		if sample.is_sustain_looped() {
+			self.flags |= ChannelFlags::SustainLoop;
+		}
+		// Setup the sample on the channel
+		self.length = sample.length() as u32;
+		if sample.is_sustain_looped() {
+			self.loop_start = sample.sustain_loop_begin();
+			self.loop_end = sample.sustain_loop_end();
+		} else if sample.is_looped() {
+			self.loop_start = sample.loop_begin();
+			self.loop_end = sample.loop_end();
+		} else {
+			self.loop_start = 0;
+			self.loop_end = self.length;
+		}
+		self.c4_speed = sample.c4_speed();
+		self.fine_tune = sample.fine_tune();
+		self.new_sample_data = Some(sample_data[sample_index].clone());
+		self.sample = Some(sample);
+		// Bound the loops and lengths properly
+		if self.loop_end > self.length {
+			self.loop_end = self.length;
+		}
+		if self.length > self.loop_end {
+			self.length = self.loop_end;
+		}
 	}
 
 	fn period_from_note(&self, mix_state: &MixState, note: u8) -> u32

@@ -367,6 +367,7 @@ impl ModuleMixer for ModuleFile<'_>
 			channel.process_effects(
 				&mut mix_state,
 				&self.samples,
+				&self.sample_data,
 				&mut position_jump,
 				&mut break_row,
 				&mut pattern_loop_row,
