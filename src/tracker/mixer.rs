@@ -37,6 +37,7 @@ struct MixState
 	min_period: u32,
 	max_period: u32,
 	header_flags: HeaderFlags,
+	sample_rate: u32,
 }
 
 impl ModuleMixer for ModuleFile<'_>
@@ -390,42 +391,13 @@ impl MixState
 			min_period: module.min_period,
 			max_period: module.max_period,
 			header_flags: module.header.flags,
+			sample_rate: module.mix_sample_rate,
 		}
-	}
-
-	pub fn module_type(&self) -> ModuleType
-	{
-		self.module_type
 	}
 
 	pub fn ticks(&self) -> u32
 	{
 		self.ticks_count
-	}
-
-	pub fn current_row(&self) -> u16
-	{
-		self.current_row
-	}
-
-	pub fn has_instruments(&self) -> bool
-	{
-		self.has_instruments
-	}
-
-	pub fn global_volume(&self) -> u16
-	{
-		self.global_volume
-	}
-
-	pub fn min_period(&self) -> u32
-	{
-		self.min_period
-	}
-
-	pub fn max_period(&self) -> u32
-	{
-		self.max_period
 	}
 }
 

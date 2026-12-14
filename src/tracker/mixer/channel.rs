@@ -426,7 +426,7 @@ impl Channel<'_>
 	pub(super) fn advance_tick(&mut self, mix_state: &MixState) -> bool
 	{
 		// Extract out if this channel was last running backwards through its sample data
-		let _increment_negative = self.increment.as_i32() < 0;
+		let increment_negative = self.increment.as_i32() < 0;
 
 		// Reset basic channel state to prepare for this new tick
 		self.increment.reset();
@@ -462,14 +462,14 @@ impl Channel<'_>
 
 			// Apply global and channel volume scaling on the result
 			volume = muldiv_u32(
-				volume as u32 * mix_state.global_volume() as u32,
+				volume as u32 * mix_state.global_volume as u32,
 				self.channel_volume as u32 * self.sample_volume as u32,
 				1 << 19,
 			) as u16;
 			// Having applied all volume effects, store the result back to the channel
 			self.volume = volume.clamp(0, 128) as u8;
 			// Now aply the min and max period parameters
-			let mut period = self.period.clamp(mix_state.min_period(), mix_state.max_period());
+			let mut period = self.period.clamp(mix_state.min_period, mix_state.max_period);
 			self.period = period;
 			// If the channel is in a portamento and glissando slide, apply that
 			if self.flags.contains(ChannelFlags::Glissando | ChannelFlags::Portamento) {
@@ -521,6 +521,21 @@ impl Channel<'_>
 			}
 			// Calculate the note frequency from the period and its fractional adjustment
 			let freq = self.freq_from_period(mix_state, period, fractional_period);
+			// Silence impulse tracker notes that fall off the bottom of the reproduction spectrum
+			if mix_state.module_type == ModuleType::It && freq < 256 {
+				self.fade_out_volume = 0;
+				self.volume = 0;
+				self.flags |= ChannelFlags::NoteFade;
+			}
+			// Calculate from the frequency an increment factor for stepping throught the sample data
+			let mut inc = muldiv_u32(freq, 65536, mix_state.sample_rate) as i32 + 1;
+			// If the original increment was negative, make this one negative if we're not at the start
+			// of the sample and are in a ping-pong loop
+			if increment_negative && self.flags.contains(ChannelFlags::PingPongLoop) && self.position_high != 0 {
+				inc = -inc;
+			}
+			// Update the channel increment value accordingly
+			self.increment = inc.into();
 		}
 
 		false
@@ -562,7 +577,7 @@ impl Channel<'_>
 				} {
 					Effect::ModExtended(EffectMod::DelaySample) => self.start_tick = (param & 0x0f) as u32,
 					Effect::ModExtended(EffectMod::Loop) | Effect::S3MExtended(EffectS3m::Loop) => {
-						let loop_row = self.pattern_loop(param & 0x0f, mix_state.current_row());
+						let loop_row = self.pattern_loop(param & 0x0f, mix_state.current_row);
 						if loop_row.is_some() {
 							*pattern_loop_row = loop_row;
 						}
@@ -591,7 +606,7 @@ impl Channel<'_>
 			// If we have no note and we do have a sample
 			if note == 0 && sample != 0 {
 				// If this track has instruments
-				if mix_state.has_instruments() {
+				if mix_state.has_instruments {
 					// If the channel has an active instrument assignment, look up the instrument's volume
 					// If it's an XM or MT2 module, apply a cut to the old note
 				} else {
@@ -651,7 +666,7 @@ impl Channel<'_>
 	{
 		let mut adjustment = 0;
 		// if we've run at least one tick, or it's a Scream Tracker 3 module
-		if mix_state.ticks() != 0 || mix_state.module_type() == ModuleType::S3m {
+		if mix_state.ticks() != 0 || mix_state.module_type == ModuleType::S3m {
 			// Figure out the start tick for the tremor
 			let on_time = (self.tremor >> 4) + 1;
 			// Figure out where we are in the tremor
@@ -699,7 +714,7 @@ impl Channel<'_>
 			} as i16;
 			// Determine if we're in old effects mode
 			let old_effects =
-				mix_state.module_type() == ModuleType::It && mix_state.header_flags.contains(HeaderFlags::OldITEffects);
+				mix_state.module_type == ModuleType::It && mix_state.header_flags.contains(HeaderFlags::OldITEffects);
 			// Calculate the shift for and apply the depth modulation
 			let depth_shift = if old_effects {
 				7
@@ -708,7 +723,7 @@ impl Channel<'_>
 			} as usize;
 			delta = (delta * self.vibrato_depth as i16) >> depth_shift;
 			// If this is an Impulse Tracker module, apply linear slides if required
-			if mix_state.module_type() == ModuleType::It && mix_state.header_flags.contains(HeaderFlags::LinearSlides) {
+			if mix_state.module_type == ModuleType::It && mix_state.header_flags.contains(HeaderFlags::LinearSlides) {
 				// If the delta is negative, apply a slide down
 				if delta < 0 {
 					let amount = -delta as u16;
@@ -912,7 +927,7 @@ impl Channel<'_>
 		// Otherwise, convert it to an index
 		let note = note as usize - 1;
 		// If this is an Impulse Tracker or Scream Tracker module
-		if matches!(mix_state.module_type(), ModuleType::It | ModuleType::S3m | ModuleType::Stm) {
+		if matches!(mix_state.module_type, ModuleType::It | ModuleType::S3m | ModuleType::Stm) {
 			// If the module is set to use linear slides
 			if mix_state.header_flags.contains(HeaderFlags::LinearSlides) {
 				((S3M_PERIODS[note % 12] as u32) << 5) >> (note / 12)
@@ -1060,6 +1075,17 @@ impl I16d16
 	{
 		self.high = 0;
 		self.low = 0;
+	}
+}
+
+impl From<i32> for I16d16
+{
+	fn from(value: i32) -> Self
+	{
+		Self {
+			high: (value >> 16) as i16,
+			low: value as u16,
+		}
 	}
 }
 
