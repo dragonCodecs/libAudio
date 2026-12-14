@@ -146,6 +146,11 @@ impl<'a> Channel<'a>
 		self.ramp_length as usize
 	}
 
+	pub fn reset_pattern_loop(&mut self)
+	{
+		self.pattern_loop_count = 0;
+	}
+
 	pub fn calculate_sample_count(&mut self, mut ramp_samples: usize) -> usize
 	{
 		// If we have no ramp samples requested, the increment speed is 0, or the sample has no length,

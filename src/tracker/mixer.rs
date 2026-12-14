@@ -24,6 +24,12 @@ pub trait ModuleMixer
 	fn advance_tick(&mut self) -> bool;
 	fn tick(&mut self) -> bool;
 	fn process_effects(&mut self) -> bool;
+	fn handle_navigation_effects(
+		&mut self,
+		pattern_loop_row: Option<u16>,
+		break_row: Option<u16>,
+		position_jump: Option<u8>,
+	) -> bool;
 }
 
 struct MixState
@@ -375,8 +381,50 @@ impl ModuleMixer for ModuleFile<'_>
 		}
 		// Transfer back the updated mixer state we care about
 		self.pattern_delay = mix_state.pattern_delay;
+		// Now apply navigation effects, so tick processing steers correctly
+		self.handle_navigation_effects(pattern_loop_row, break_row, position_jump)
+	}
 
-		false
+	fn handle_navigation_effects(
+		&mut self,
+		pattern_loop_row: Option<u16>,
+		break_row: Option<u16>,
+		position_jump: Option<u8>,
+	) -> bool
+	{
+		// If this is not the first tick
+		if self.tick_count != 0 {
+			// If we have a pattern loop to apply
+			if let Some(loop_row) = pattern_loop_row {
+				self.next_order = self.current_order;
+				self.next_row = loop_row;
+				// Adjust the next row to play by if there is a pattern delay in effect
+				if self.pattern_delay != 0 {
+					self.next_row += 1;
+				}
+			}
+			// Otherwise, check to see if we need to handle an effect that jumps about
+			if break_row.is_some() || position_jump.is_some() {
+				// Unpack where to jump to - if there is no valid position jump, it's the next selected pattern
+				let jump_order = position_jump
+					.map(|position| position as u16)
+					.unwrap_or(self.current_order + 1);
+				// Unpack what row to go to - if there's no valid row, it's the first of the new pattern
+				let target_row = break_row.unwrap_or_default();
+				// It was already guaranteed by the loop scanner that this won't cause a loop, so just do it
+				if jump_order != self.current_order || target_row != self.current_row {
+					// Clear out any pattern loop state as we do this
+					if jump_order != self.current_order {
+						for channel in self.channels.iter_mut() {
+							channel.reset_pattern_loop();
+						}
+					}
+					self.next_order = jump_order;
+					self.next_row = target_row;
+				}
+			}
+		}
+		true
 	}
 }
 
