@@ -72,15 +72,16 @@ impl Add for Fixed32d32
 		// If we're adding and the signs do not match, one side is negative and the other positive
 		if self.is_negative != rhs.is_negative {
 			// Convert to 64-bit signed and calculate the subtraction instead
-			let (mut d, overflow) = (self.d as i64).overflowing_sub(rhs.d as i64);
+			let mut d = self.d as i64 - rhs.d as i64;
 			let mut i = self.i as i64 - rhs.i as i64;
 			// Now apply a sign correction if it's us that's negative as we just did the opposite calculation
 			if self.is_negative {
 				d = -d;
 				i = -i;
 			}
-			// Adjust the decimal part if we overflowed
-			if overflow {
+			// Adjust the decimal part if it's negative now, as we want a positive decimal component
+			let d_negative = d < 0;
+			if d_negative {
 				d += 1 << 32;
 			}
 			// Build the final value, handling sign extraction and conversion
@@ -89,7 +90,7 @@ impl Add for Fixed32d32
 					-i
 				} else {
 					i
-				} as u32 - overflow as u32,
+				} as u32 - d_negative as u32,
 				d: d as u32,
 				is_negative: i < 0,
 			}
