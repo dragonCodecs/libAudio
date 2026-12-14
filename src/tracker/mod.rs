@@ -31,7 +31,7 @@ pub trait ModuleLoader
 {
 	fn load_file<'a>(file: &mut File) -> Result<ModuleFile<'a>, LoaderError>;
 	fn load_header(file: &mut File) -> Result<Header, LoaderError>;
-	fn load_sample<'a>(file: &mut File) -> Result<Rc<dyn Sample + 'a>, LoaderError>;
+	fn load_sample<'a>(file: &mut File, data_index: usize) -> Result<Rc<dyn Sample + 'a>, LoaderError>;
 	fn load_pattern(file: &mut File, channels: u8) -> Result<Option<Pattern>, LoaderError>;
 	fn load_sample_data(file: &mut File, samples: &[Rc<dyn Sample>]) -> Result<Box<[SampleAllocation]>, LoaderError>;
 }
@@ -143,6 +143,8 @@ pub enum HeaderFlags
 pub trait Sample
 {
 	#[must_use]
+	fn data_index(&self) -> usize;
+	#[must_use]
 	fn length(&self) -> usize;
 	#[must_use]
 	fn loop_begin(&self) -> u32;
@@ -199,6 +201,7 @@ impl Eq for dyn Sample {}
 
 pub struct SampleNative
 {
+	pub data_index: usize,
 	#[allow(unused)]
 	pub name: String,
 	pub length: u32,
@@ -500,6 +503,11 @@ impl Default for Header
 
 impl Sample for SampleNative
 {
+	fn data_index(&self) -> usize
+	{
+		self.data_index
+	}
+
 	fn length(&self) -> usize
 	{
 		self.length as usize
@@ -606,6 +614,7 @@ impl Default for SampleNative
 	fn default() -> Self
 	{
 		SampleNative {
+			data_index: usize::MAX,
 			name: "".to_owned(),
 			length: 0,
 			fine_tune: 0,

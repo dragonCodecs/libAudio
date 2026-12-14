@@ -115,8 +115,8 @@ impl ModuleLoader for Protracker<'_>
 		file.seek(SeekFrom::Start(20))?;
 		// Load the samples in and fill them out into a new Box
 		let mut samples = Box::new_uninit_slice(header.sample_count as usize);
-		for sample in samples.iter_mut() {
-			*sample = MaybeUninit::new(Self::load_sample(file)?);
+		for (index, sample) in samples.iter_mut().enumerate() {
+			*sample = MaybeUninit::new(Self::load_sample(file, index)?);
 		}
 		let samples = unsafe { samples.assume_init() };
 		// Skip back past the file header we already consumed so we can read patterns
@@ -240,7 +240,7 @@ impl ModuleLoader for Protracker<'_>
 		})
 	}
 
-	fn load_sample<'a>(file: &mut File) -> Result<Rc<dyn Sample + 'a>, LoaderError>
+	fn load_sample<'a>(file: &mut File, data_index: usize) -> Result<Rc<dyn Sample + 'a>, LoaderError>
 	{
 		// Read out the sample name and turn it into a string
 		let mut name = [0; 22];
@@ -271,6 +271,7 @@ impl ModuleLoader for Protracker<'_>
 		};
 
 		Ok(Rc::new(SampleNative {
+			data_index,
 			name: name.to_owned(),
 			length: length as u32 * 2,
 			fine_tune: fine_tune[0] & 0x0f,
