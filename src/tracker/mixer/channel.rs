@@ -964,6 +964,50 @@ impl<'a> Channel<'a>
 		todo!()
 	}
 
+	fn note_off(&mut self)
+	{
+		// Check if the note off flag is not already set, then set it
+		let note_on = !self.flags.contains(ChannelFlags::NoteOff);
+		self.flags |= ChannelFlags::NoteOff;
+		// If the channel is using an instrument without a volume envelope, enable a note fade
+		// If the sample's length is 0, we're done
+		if self.length == 0 {
+			return;
+		}
+		// Otherwise if the sample has a sustain loop and is valid and was playing
+		if self.flags.contains(ChannelFlags::SustainLoop) &&
+			let Some(sample) = &self.sample &&
+			note_on
+		{
+			// If the sample is looped
+			if sample.is_looped() {
+				// If it's a bidirectional loop, apply ping-pong looping
+				if sample.is_bidi_looped() {
+					self.flags |= ChannelFlags::PingPongLoop;
+				} else {
+					// Otherwise clear any ping-pong state
+					self.flags &= !(ChannelFlags::PingPongLoop | ChannelFlags::PingPongReverse);
+				}
+				// Mark the channel as loped and set things up for that
+				self.flags |= ChannelFlags::Loop;
+				self.length = sample.length() as u32;
+				self.loop_start = sample.loop_begin();
+				self.loop_end = sample.loop_end();
+				if self.loop_end > self.length {
+					self.loop_end = self.length;
+				}
+				if self.length > self.loop_end {
+					self.length = self.loop_end;
+				}
+			} else {
+				// Otherwise clear all loop flags and reset the sample length parameter
+				self.flags &= !(ChannelFlags::Loop | ChannelFlags::PingPongLoop | ChannelFlags::PingPongReverse);
+				self.length = sample.length() as u32;
+			}
+		}
+		// If an instrument is involved and has a volume envelope that should fade out
+	}
+
 	fn pattern_loop(&mut self, param: u8, row: u16) -> Option<u16>
 	{
 		// Figure out where the pattern loop is to
