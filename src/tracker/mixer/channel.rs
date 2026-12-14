@@ -520,6 +520,7 @@ impl Channel<'_>
 				fractional_period = 0;
 			}
 			// Calculate the note frequency from the period and its fractional adjustment
+			let freq = self.freq_from_period(mix_state, period, fractional_period);
 		}
 
 		false
@@ -931,6 +932,34 @@ impl Channel<'_>
 				((MOD_TUNED_PERIODS[(self.fine_tune as usize * 12) + (note % 12)] as u32) << 5) >> (note / 12)
 			} else {
 				(MOD_PERIODS[note - 36] as u32) << 2
+			}
+		}
+	}
+
+	fn freq_from_period(&self, mix_state: &MixState, period: u32, fractional_period: i8) -> u32
+	{
+		// If the period value is 0, no frequency
+		if period == 0 {
+			return 0;
+		}
+		// If this is a Protracker module
+		if mix_state.module_type == ModuleType::Mod {
+			// Apply the special frequency conversion factor - this is period of the 50Hz CIA timer of the Amiga
+			// (14187.5784) multiplied up by 1000 to preserve the fractional component as best as possible
+			14187578 / period
+		} else {
+			// Check if we're in linear slides mode
+			if mix_state.header_flags.contains(HeaderFlags::LinearSlides) {
+				// If the C4 speed is 0, use the default
+				let c4_speed = if self.c4_speed == 0 {
+					8363
+				} else {
+					self.c4_speed
+				};
+				muldiv_u32(c4_speed, 438272, (period << 8).wrapping_add_signed(fractional_period as i32))
+			} else {
+				// No linear slides? use a fixed C4 speed then
+				muldiv_u32(8363, 438272, (period << 8).wrapping_add_signed(fractional_period as i32))
 			}
 		}
 	}
