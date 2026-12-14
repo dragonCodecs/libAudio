@@ -432,5 +432,15 @@ impl MixState
 #[inline]
 pub fn linear_slide_up(slide: u8) -> i32
 {
-	((slide as u32 / Fixed32d32::from_positive(192)).pow2() * Fixed32d32::from_positive(65536)).into()
+	((Fixed32d32::from_positive(slide as u32) / Fixed32d32::from_positive(192)).pow2() *
+		Fixed32d32::from_positive(65536))
+	.into()
+}
+
+#[inline]
+pub fn linear_slide_down(slide: u8) -> i32
+{
+	((Fixed32d32::from_negative(slide as u32) / Fixed32d32::from_positive(192)).pow2() *
+		Fixed32d32::from_positive(65535))
+	.into()
 }
