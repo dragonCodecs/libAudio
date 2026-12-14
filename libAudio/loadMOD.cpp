@@ -45,8 +45,8 @@ void modMOD_t::ensurePlayable() noexcept
 		const auto buffer = mod_playback_buffer(self);
 		const fileInfo_t &info = fileInfo();
 		player(make_unique_nothrow<playback_t>(this, audioFillBuffer, buffer.ptr, static_cast<uint32_t>(buffer.len), info));
-		mod_init_mixer(self);
 	}
+	mod_init_mixer(self);
 }
 
 void *modOpenR(const char *fileName) { return modMOD_t::openR(fileName); }
