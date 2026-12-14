@@ -17,7 +17,6 @@ extern "C"
 
 	const FileInfo *mod_file_info(const Protracker *);
 	u8Slice_t mod_playback_buffer(const Protracker *);
-	void mod_init_mixer(Protracker *);
 	int64_t mod_fill_buffer(Protracker *, void *, size_t);
 
 	bool is_mod(int32_t fd);
@@ -46,7 +45,6 @@ void modMOD_t::ensurePlayable() noexcept
 		const fileInfo_t &info = fileInfo();
 		player(make_unique_nothrow<playback_t>(this, audioFillBuffer, buffer.ptr, static_cast<uint32_t>(buffer.len), info));
 	}
-	mod_init_mixer(self);
 }
 
 void *modOpenR(const char *fileName) { return modMOD_t::openR(fileName); }

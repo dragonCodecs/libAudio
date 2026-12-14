@@ -3,6 +3,7 @@
 
 use self::channel::Channel;
 use self::fixed_point::Fixed32d32;
+use super::loop_scanner::LoopScanner;
 use super::{HeaderFlags, MIX_BUFFER_SIZE, MixerError, ModuleFile, ModuleType};
 use crate::FileInfo;
 
@@ -79,6 +80,7 @@ impl ModuleMixer for ModuleFile<'_>
 
 		self.rows_in_pattern = 2;
 		self.reset_channel_panning();
+		self.loop_scan_patterns(info);
 	}
 
 	fn reset_channel_panning(&mut self)

@@ -9,7 +9,6 @@ use std::{fmt, io};
 
 use bitmask_enum::bitmask;
 
-use self::loop_scanner::LoopScanner;
 use self::mixer::ModuleMixer;
 use self::mixer::channel::Channel;
 use self::mixer::channel::frequency_tables::MOD_PERIODS;
@@ -365,7 +364,7 @@ impl DecoderContext<'_>
 	{
 		let mut module = Module::load_file(&mut file)?;
 		let mut file_info = module.build_file_info();
-		module.loop_scan_patterns(&mut file_info);
+		module.init_mixer(&mut file_info);
 		Ok(Self {
 			playback_buffer: unsafe { Box::new_zeroed_slice(8192).assume_init() },
 			module,
@@ -381,13 +380,6 @@ impl DecoderContext<'_>
 	pub fn file_info(&self) -> &FileInfo
 	{
 		&self.file_info
-	}
-
-	pub fn init_mixer(&mut self)
-	{
-		if !self.module.is_mixer_initialised() {
-			self.module.init_mixer(&mut self.file_info);
-		}
 	}
 
 	pub fn fill_buffer(&mut self, buffer: &mut [u8]) -> Result<usize, MixerError>
@@ -462,11 +454,6 @@ impl<'a> ModuleFile<'a>
 			info.title = self.header.name.clone();
 		}
 		info
-	}
-
-	pub fn is_mixer_initialised(&self) -> bool
-	{
-		!self.mixer_channels.is_empty()
 	}
 }
 
