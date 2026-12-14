@@ -73,7 +73,8 @@ macro_rules! sample_loop {
 		let mut position = $self.position_low;
 		let increment = $self.increment.as_i32();
 		// Grab the offset we're currently at into the sample data, and unpack access to the sample buffer
-		let sample_offset = $self.position_high << (unsafe { $self.sample.unwrap_unchecked() }.is_stereo() as u32);
+		let sample_offset =
+			$self.position_high << (unsafe { $self.sample.as_ref().unwrap_unchecked() }.is_stereo() as u32);
 		// Grab the volume to mix the sample at
 		let mut left_volume = $self.left_volume as u32;
 		let mut right_volume = $self.right_volume as u32;
@@ -146,7 +147,7 @@ impl MixHelpers for Channel<'_>
 	fn mono_8bit_sample(&self, sample_offset: u32, position: u32) -> (i16, i16)
 	{
 		// Convert the sample data to be interpreted as i8's
-		let sample_data = unsafe { mem::transmute::<&[u8], &[i8]>(self.sample_data.unwrap_unchecked()) };
+		let sample_data = unsafe { mem::transmute::<&[u8], &[i8]>(self.sample_data.as_ref().unwrap_unchecked()) };
 		// Extract the sample and convert it to 16-bit for mixing, returning the result
 		let sample = (sample_data[(sample_offset + (position >> 16)) as usize] as i16) << 8;
 		(sample, sample)
@@ -155,7 +156,7 @@ impl MixHelpers for Channel<'_>
 	fn mono_16bit_sample(&self, sample_offset: u32, position: u32) -> (i16, i16)
 	{
 		// Convert the sample data to be interpeted as i16's
-		let sample_data = unsafe { mem::transmute::<&[u8], &[i16]>(self.sample_data.unwrap_unchecked()) };
+		let sample_data = unsafe { mem::transmute::<&[u8], &[i16]>(self.sample_data.as_ref().unwrap_unchecked()) };
 		// Extract the sample, returning the result
 		let sample = sample_data[(sample_offset + (position >> 16)) as usize];
 		(sample, sample)
@@ -164,7 +165,7 @@ impl MixHelpers for Channel<'_>
 	fn stereo_8bit_sample(&self, sample_offset: u32, position: u32) -> (i16, i16)
 	{
 		// Convert the sample data to be interpreted as i8's
-		let sample_data = unsafe { mem::transmute::<&[u8], &[i8]>(self.sample_data.unwrap_unchecked()) };
+		let sample_data = unsafe { mem::transmute::<&[u8], &[i8]>(self.sample_data.as_ref().unwrap_unchecked()) };
 		// Calculate the stereo position for the sample pair
 		let offset = (sample_offset + ((position >> 16) << 1)) as usize;
 		// Extract the sample pair and convert them to 16-bit for mixing, returning the result
@@ -174,7 +175,7 @@ impl MixHelpers for Channel<'_>
 	fn stereo_16bit_sample(&self, sample_offset: u32, position: u32) -> (i16, i16)
 	{
 		// Convert the sample data to be interpeted as i16's
-		let sample_data = unsafe { mem::transmute::<&[u8], &[i16]>(self.sample_data.unwrap_unchecked()) };
+		let sample_data = unsafe { mem::transmute::<&[u8], &[i16]>(self.sample_data.as_ref().unwrap_unchecked()) };
 		// Calculate the stereo position for the sample pair
 		let offset = (sample_offset + ((position >> 16) << 1)) as usize;
 		// Extract the sample pair and return the result

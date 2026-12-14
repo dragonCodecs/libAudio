@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
+use std::rc::Rc;
+
 use bitmask_enum::bitmask;
 
 use self::frequency_tables::{MOD_PERIODS, MOD_TUNED_PERIODS, S3M_PERIODS};
@@ -18,9 +20,8 @@ mod mix_functions;
 
 pub struct Channel<'a>
 {
-	sample_data: Option<&'a [u8]>,
-	new_sample_data: Option<&'a [u8]>,
-	#[allow(unused)]
+	sample_data: Option<Rc<[u8]>>,
+	new_sample_data: Option<Rc<[u8]>>,
 	note: u8,
 	ramp_length: u8,
 	#[allow(unused)]
@@ -42,7 +43,7 @@ pub struct Channel<'a>
 	sample_volume: u8,
 	auto_vibrato_depth: u16,
 	auto_vibrato_pos: u8,
-	sample: Option<&'a dyn Sample>,
+	sample: Option<Rc<dyn Sample + 'a>>,
 	// instrument
 	#[allow(unused)]
 	fine_tune: u8,
@@ -135,7 +136,7 @@ struct I16d16
 	low: u16,
 }
 
-impl Channel<'_>
+impl<'a> Channel<'a>
 {
 	pub fn is_active(&self) -> bool
 	{
@@ -338,7 +339,7 @@ impl Channel<'_>
 		self.dc_offset_right = -mix_buffer[(samples * 2) - 2];
 		self.dc_offset_left = -mix_buffer[(samples * 2) - 1];
 		// Run the mixing operation (this is safe because we ensure elsewhere that to get here, sample is valid)
-		let sample = unsafe { self.sample.unwrap_unchecked() };
+		let sample = unsafe { self.sample.as_ref().unwrap_unchecked() };
 		if sample.is_stereo() {
 			if sample.is_16_bit() {
 				if self.ramp_length == 0 {
@@ -552,7 +553,7 @@ impl Channel<'_>
 		}
 		// If possible, set up any new sample data that's incoming as the channel's sample data
 		self.sample_data = if self.new_sample_data.is_some() && self.length != 0 && self.increment.as_i32() != 0 {
-			self.new_sample_data
+			self.new_sample_data.clone()
 		} else {
 			None
 		};
@@ -625,7 +626,7 @@ impl Channel<'_>
 	pub(super) fn process_effects(
 		&mut self,
 		mix_state: &mut MixState,
-		samples: &[Box<dyn Sample + '_>],
+		samples: &[Rc<dyn Sample + 'a>],
 		position_jump: &mut Option<u8>,
 		break_row: &mut Option<u16>,
 		pattern_loop_row: &mut Option<u16>,
@@ -713,8 +714,7 @@ impl Channel<'_>
 			}
 			// If we have a valid sample still
 			if sample != 0 {
-				let current_sample = self.sample;
-				self.sample_change(sample as usize, do_portamento);
+				let current_sample = self.sample.clone();
 			}
 		}
 	}
@@ -838,7 +838,7 @@ impl Channel<'_>
 	fn apply_auto_vibrato(&mut self, mix_state: &MixState, period: u32) -> (i16, i8)
 	{
 		// If the channel has a valid sample and that has a vibrato requirement
-		if let Some(sample) = self.sample &&
+		if let Some(sample) = &self.sample &&
 			sample.vibrato_depth() != 0
 		{
 			// If the vibrato rate is 0, set up the depth parameter tracking

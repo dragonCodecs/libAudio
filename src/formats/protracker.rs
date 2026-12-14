@@ -6,6 +6,7 @@ use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::mem::MaybeUninit;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use crate::FileInfo;
 use crate::tracker::{
@@ -239,7 +240,7 @@ impl ModuleLoader for Protracker<'_>
 		})
 	}
 
-	fn load_sample<'a>(file: &mut File) -> Result<Box<dyn Sample + 'a>, LoaderError>
+	fn load_sample<'a>(file: &mut File) -> Result<Rc<dyn Sample + 'a>, LoaderError>
 	{
 		// Read out the sample name and turn it into a string
 		let mut name = [0; 22];
@@ -269,7 +270,7 @@ impl ModuleLoader for Protracker<'_>
 			0
 		};
 
-		Ok(Box::new(SampleNative {
+		Ok(Rc::new(SampleNative {
 			name: name.to_owned(),
 			length: length as u32 * 2,
 			fine_tune: fine_tune[0] & 0x0f,
@@ -316,7 +317,7 @@ impl ModuleLoader for Protracker<'_>
 		}))
 	}
 
-	fn load_sample_data(file: &mut File, samples: &[Box<dyn Sample>]) -> Result<Box<[Box<[u8]>]>, LoaderError>
+	fn load_sample_data(file: &mut File, samples: &[Rc<dyn Sample>]) -> Result<Box<[Rc<[u8]>]>, LoaderError>
 	{
 		// Allocate storage for the sample data
 		let mut sample_data = Box::new_uninit_slice(samples.len());
@@ -324,8 +325,8 @@ impl ModuleLoader for Protracker<'_>
 			let length = sample.length();
 			// If there is a sample in this slot, allocate it and read its data from the file
 			if length != 0 {
-				let mut sample = Box::new_zeroed_slice(length);
-				let pcm_data = unsafe { sample.assume_init_mut() };
+				let mut sample = Rc::new_zeroed_slice(length);
+				let pcm_data = unsafe { Rc::make_mut(&mut sample).assume_init_mut() };
 				file.read_exact(pcm_data)?;
 				// TODO: Handle ADPCM data here if sample starts with b"ADPCM"
 				// Samples must start with the first sample bytes 0'd
@@ -333,8 +334,8 @@ impl ModuleLoader for Protracker<'_>
 				pcm_data[1] = 0;
 				*sample_data = MaybeUninit::new(sample);
 			} else {
-				// Otherwise fill the slot with an empty box
-				*sample_data = MaybeUninit::new(Box::default());
+				// Otherwise fill the slot with an empty sample
+				*sample_data = MaybeUninit::new(Rc::default());
 			}
 		}
 
