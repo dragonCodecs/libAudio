@@ -92,13 +92,9 @@ pub struct Channel<'a>
 	vibrato_speed: u8,
 	vibrato_position: u8,
 	vibrato_type: u8,
-	#[allow(unused)]
 	panbrello_depth: u8,
-	#[allow(unused)]
 	panbrello_speed: u8,
-	#[allow(unused)]
 	panbrello_position: u16,
-	#[allow(unused)]
 	panbrello_type: u8,
 	#[allow(unused)]
 	envelop_volume_position: u16,
@@ -500,6 +496,7 @@ impl Channel<'_>
 			// Apply pitch envelopes and vibrato
 			period = self.apply_pitch_envelope(period);
 			period = period.wrapping_add_signed(self.apply_vibrato(mix_state, period) as i32);
+			self.apply_panbrello();
 		}
 
 		false
@@ -715,6 +712,29 @@ impl Channel<'_>
 			delta
 		} else {
 			0
+		}
+	}
+
+	fn apply_panbrello(&mut self)
+	{
+		// If this channel is set for needing panbrello applied
+		if self.flags.contains(ChannelFlags::Panbrello) {
+			// Calculate the current linearised position in the tables
+			let position = ((self.panbrello_position as usize + 1) >> 2) & 0x3f;
+			// Extract the base amount from the tables based on the type
+			let delta = match self.panbrello_type & 3 {
+				0 => SINUS_TABLE[position],
+				1 => RAMP_DOWN_TABLE[position],
+				2 => SQUARE_TABLE[position],
+				3 => RANDOM_TABLE[position],
+				_ => unreachable!(),
+			} as i16;
+			// Update the position in the tables and apply the panbrello to the panning
+			self.panbrello_position += self.panbrello_speed as u16;
+			self.panning = self
+				.panning
+				.saturating_add_signed(((delta * self.panbrello_depth as i16) + 2) >> 3)
+				.clamp(0, 256);
 		}
 	}
 
