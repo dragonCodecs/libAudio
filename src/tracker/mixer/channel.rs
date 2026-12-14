@@ -19,6 +19,7 @@ mod mix_functions;
 pub struct Channel<'a>
 {
 	sample_data: Option<&'a [u8]>,
+	new_sample_data: Option<&'a [u8]>,
 	#[allow(unused)]
 	note: u8,
 	ramp_length: u8,
@@ -537,8 +538,88 @@ impl Channel<'_>
 			// Update the channel increment value accordingly
 			self.increment = inc.into();
 		}
+		// If the channel volume in any part is non-zero, we're in a volume ramp
+		if self.volume != 0 || self.left_volume != 0 || self.right_volume != 0 {
+			self.flags |= ChannelFlags::VolumeRamp;
+		} else {
+			self.flags &= !ChannelFlags::VolumeRamp;
+		}
+		// Reset the new left and right volumes and figure out if we should stop looping
+		self.new_left_volume = 0;
+		self.new_right_volume = 0;
+		if self.increment.high as i32 + 1 > self.loop_end as i32 {
+			self.flags &= !ChannelFlags::Loop;
+		}
+		// If possible, set up any new sample data that's incoming as the channel's sample data
+		self.sample_data = if self.new_sample_data.is_some() && self.length != 0 && self.increment.as_i32() != 0 {
+			self.new_sample_data
+		} else {
+			None
+		};
+		if self.sample_data.is_some() {
+			// If we're mixing in stereo and the channel's not in surround sound mode
+			if mix_state.mix_channels == 2 && !self.flags.contains(ChannelFlags::Surround) {
+				// Calculate the new channel volumes based on the panning
+				self.new_left_volume = ((self.volume as u16 * self.panning) >> 8) as u8;
+				self.new_right_volume = ((self.volume as u16 * (256 - self.panning)) >> 8) as u8;
+			} else {
+				self.new_left_volume = self.volume;
+				self.new_right_volume = self.volume;
+			}
 
-		false
+			// Reset the volume ramps
+			self.right_ramp = 0;
+			self.left_ramp = 0;
+			// If the ping-pong loop is marked as running in reverse, flip the increment
+			if self.flags.contains(ChannelFlags::PingPongReverse) {
+				self.increment.negate();
+			}
+			// If the channel is marked for volume ramping, check left or right volume actually needs ramping
+			if self.flags.contains(ChannelFlags::VolumeRamp) &&
+				(self.left_volume != self.new_left_volume || self.right_volume != self.new_right_volume)
+			{
+				// Calculate deltas for the volumes
+				let left_delta = self.new_left_volume as i16 - self.left_volume as i16;
+				let right_delta = self.new_right_volume as i16 - self.right_volume as i16;
+				// Calculate the ramp length needed
+				let ramp_length = if (self.left_volume | self.right_volume) != 0 &&
+					(self.new_left_volume | self.new_right_volume) != 0 &&
+					self.flags.contains(ChannelFlags::FastVolumeRamp)
+				{
+					// Fast ramps take not more than samples_to_mix, clamped to 2 < samples < 256
+					mix_state.samples_to_mix.clamp(2, 256) as i16
+				} else {
+					1
+				};
+				// Calculate the ramping value to use during mixing
+				self.left_ramp = left_delta / ramp_length;
+				self.right_ramp = right_delta / ramp_length;
+				// Normalise the current volume so the ramping won't under/overshoot
+				self.left_volume = self.new_left_volume - (self.left_ramp * ramp_length) as u8;
+				self.right_volume = self.new_right_volume - (self.right_ramp * ramp_length) as u8;
+				// If the ramp values aren't already 0, store the ramp length back
+				if self.left_ramp != 0 || self.right_ramp != 0 {
+					self.ramp_length = ramp_length as u8;
+				} else {
+					// Otherwise we're all done with ramping, so turn ramping back off
+					self.flags &= !ChannelFlags::VolumeRamp;
+					self.left_volume = self.new_left_volume;
+					self.right_volume = self.new_right_volume;
+				}
+			} else {
+				// Ensure there's no ramp and no volume differences
+				self.flags &= !ChannelFlags::Vibrato;
+				self.left_volume = self.new_left_volume;
+				self.right_volume = self.new_right_volume;
+			}
+		} else {
+			// As we've got no sample data to play, set the channel as being silent
+			self.left_volume = 0;
+			self.right_volume = 0;
+			self.length = 0;
+		}
+		// Return whether the channel has a valid, playable, sample set up on it
+		self.sample_data.is_some()
 	}
 
 	pub(super) fn process_effects(
@@ -986,6 +1067,7 @@ impl Default for Channel<'_>
 	{
 		Self {
 			sample_data: None,
+			new_sample_data: None,
 			note: 0,
 			ramp_length: 0,
 			new_note: 0,
@@ -1084,7 +1166,8 @@ impl From<i32> for I16d16
 	{
 		Self {
 			high: (value >> 16) as i16,
-			low: value as u16,
+			// Ignore the bottom 2 bits of the incoming value
+			low: (value as u16) & !3,
 		}
 	}
 }

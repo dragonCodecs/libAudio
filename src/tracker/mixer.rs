@@ -38,6 +38,8 @@ struct MixState
 	max_period: u32,
 	header_flags: HeaderFlags,
 	sample_rate: u32,
+	mix_channels: u8,
+	samples_to_mix: usize,
 }
 
 impl ModuleMixer for ModuleFile<'_>
@@ -392,6 +394,8 @@ impl MixState
 			max_period: module.max_period,
 			header_flags: module.header.flags,
 			sample_rate: module.mix_sample_rate,
+			mix_channels: module.mix_channels,
+			samples_to_mix: module.samples_to_mix,
 		}
 	}
 
