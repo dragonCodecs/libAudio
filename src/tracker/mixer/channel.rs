@@ -731,6 +731,39 @@ impl<'a> Channel<'a>
 				// Followed by a note change
 				self.note_change(mix_state, sample_data, note, do_portamento);
 			}
+			// Handle volume change volume effects
+			// Handle panning change volume effects
+		}
+		self.apply_effects(mix_state, param, break_row, position_jump)
+	}
+
+	fn apply_effects(
+		&mut self,
+		mix_state: &MixState,
+		param: u8,
+		break_row: &mut Option<u16>,
+		position_jump: &mut Option<u8>,
+	)
+	{
+		match self.row_effect {
+			// If this is the starting tick for effects processing, and the channel has a valid note defined
+			Effect::Arpeggio if mix_state.ticks() == self.start_tick && self.period != 0 && self.note != 0xff => {
+				// If the effect parameter is 0 and this is not a Scream Tracker 3 module, we're done
+				if param == 0 && mix_state.module_type != ModuleType::S3m {
+					return;
+				}
+				// Otherwise apply the arpeggiation
+				self.flags |= ChannelFlags::Arpeggio;
+				if param != 0 {
+					self.arpeggio = param;
+				}
+			},
+			// If this is a position jump, load the parameter in for that
+			Effect::PositionJump => *position_jump = Some(param),
+			// Likewise for pattern break
+			Effect::PatternBreak => *break_row = Some(param as u16),
+			// For everything else, do nothing
+			_ => {},
 		}
 	}
 
