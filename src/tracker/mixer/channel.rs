@@ -729,7 +729,7 @@ impl<'a> Channel<'a>
 					self.new_sample = 0;
 				}
 				// Followed by a note change
-				self.note_change(mix_state, note, do_portamento);
+				self.note_change(mix_state, sample_data, note, do_portamento);
 			}
 		}
 	}
@@ -1045,7 +1045,13 @@ impl<'a> Channel<'a>
 		}
 	}
 
-	fn note_change(&mut self, mix_state: &MixState, note: u8, mut handle_portamento: bool)
+	fn note_change(
+		&mut self,
+		mix_state: &MixState,
+		sample_data: &[SampleAllocation],
+		note: u8,
+		mut handle_portamento: bool,
+	)
 	{
 		// If the note's not valid, we're already done
 		if note == 0 {
@@ -1055,7 +1061,7 @@ impl<'a> Channel<'a>
 		// Otherwise clone the current sample for the channel
 		let sample = self.sample.clone();
 		// If the note is one of the specials
-		if note >= 128 {
+		let sample = if note >= 128 {
 			// If it's note off or this is not an Impulse Tracker module
 			if note == 0xff || mix_state.module_type != ModuleType::It {
 				self.note_off();
@@ -1077,10 +1083,14 @@ impl<'a> Channel<'a>
 			// Nothing more to do for specials
 			return;
 		}
-		// If there's no valid sample on the channel, we're also now done
-		else if sample.is_none() {
-			return;
+		// If we have a valid sample, unpack it so we can use it
+		else if let Some(sample) = sample {
+			sample
 		}
+		// If there's no valid sample on the channel, we're also now done
+		else {
+			return;
+		};
 		// Apply bounds on the note and store it to the channel
 		let note = note.clamp(1, 132);
 		self.note = note;
@@ -1104,12 +1114,87 @@ impl<'a> Channel<'a>
 			// a Scream Tracker 3 module
 			if !handle_portamento || (self.length == 0 && mix_state.module_type != ModuleType::S3m) {
 				// Setup new sample parameters
-				self.sample = sample.clone();
-				// self.length = sample
+				self.sample = Some(sample.clone());
+				self.new_sample_data = sample_data[sample.data_index()].clone();
+				self.length = sample.length() as u32;
+				self.flags &= !(ChannelFlags::Loop | ChannelFlags::PingPongLoop);
+				// Unpack and apply sample looping to the channel
+				if sample.is_sustain_looped() {
+					self.flags |= ChannelFlags::Loop | ChannelFlags::SustainLoop;
+					self.loop_start = sample.sustain_loop_begin();
+					self.loop_end = sample.sustain_loop_end();
+					if sample.is_bidi_looped() {
+						self.flags |= ChannelFlags::PingPongLoop;
+					}
+				} else if sample.is_looped() {
+					self.flags |= ChannelFlags::Loop;
+					let loop_start = sample.loop_begin();
+					if loop_start < self.length {
+						self.loop_start = loop_start;
+					} else {
+						self.loop_start = self.length;
+					}
+					self.loop_end = sample.loop_end();
+				} else {
+					self.loop_start = 0;
+					self.loop_end = self.length;
+				}
+				// Reset the playback position counters
+				self.position_high = 0;
+				self.position_low = 0;
+				// Reset vibrato and tremolo position information
+				if self.vibrato_type < 4 {
+					// If this is an impulse tracker module using old effects, the start position is 16 instead
+					if mix_state.module_type == ModuleType::It &&
+						mix_state.header_flags.contains(HeaderFlags::OldITEffects)
+					{
+						self.vibrato_position = 16;
+					} else {
+						self.vibrato_position = 0;
+					}
+				}
+				if self.tremolo_type < 4 {
+					self.tremolo_position = 0;
+				}
 			}
 		} else {
 			// Otherwise, reset that we should be handling portamento
 			handle_portamento = false;
+		}
+		// If we're not doing portamento, or this is not an Impulse Tracker module, or there's note fade requested
+		// with the fade out volume set to 0
+		if !handle_portamento ||
+			mix_state.module_type != ModuleType::It ||
+			(self.flags.contains(ChannelFlags::NoteFade) && self.fade_out_volume == 0)
+		{
+			// If this is an impulse tracker module w/ fade to 0
+			if mix_state.module_type == ModuleType::It &&
+				self.flags.contains(ChannelFlags::NoteFade) &&
+				self.fade_out_volume == 0
+			{
+				// Reset the envelope positions
+				self.envelop_volume_position = 0;
+				self.envelop_panning_position = 0;
+				self.envelop_pitch_position = 0;
+				// Reset auto-vibrato, and turn of note fade, resetting the fade volume
+				self.auto_vibrato_depth = 0;
+				self.auto_vibrato_position = 0;
+				self.flags &= !ChannelFlags::NoteFade;
+				self.fade_out_volume = u16::MAX;
+			} else if !handle_portamento {
+				// Otherwise, as we're not handling portamento, turn off note fade and reset the fade volume
+				self.flags &= !ChannelFlags::NoteFade;
+				self.fade_out_volume = u16::MAX;
+			}
+		}
+		// Finally, unmark the channel for note off and if we're really actually not handling portamento
+		self.flags &= !ChannelFlags::NoteOff;
+		if !handle_portamento {
+			// Define a volume ramp to 0 with no tremor
+			self.flags |= ChannelFlags::FastVolumeRamp;
+			self.tremor_count = 0;
+			self.left_volume = 0;
+			self.right_volume = 0;
 		}
 	}
 
@@ -1232,7 +1317,7 @@ impl<'a> Channel<'a>
 		}
 		self.c4_speed = sample.c4_speed();
 		self.fine_tune = sample.fine_tune();
-		self.new_sample_data = sample_data[sample_index].clone();
+		self.new_sample_data = sample_data[sample.data_index()].clone();
 		self.sample = Some(sample);
 		// Bound the loops and lengths properly
 		if self.loop_end > self.length {
