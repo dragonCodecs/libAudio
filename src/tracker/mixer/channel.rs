@@ -718,6 +718,17 @@ impl<'a> Channel<'a>
 					do_portamento = false;
 				}
 			}
+			// If we have a valid note
+			if note != 0 {
+				// Do we need to do a sample change?
+				if sample == 0 && self.new_sample != 0 && note < 128 {
+					// Run the sample change
+					self.sample_change(mix_state, samples, sample_data, self.new_sample as usize - 1, do_portamento);
+					self.new_sample = 0;
+				}
+				// Followed by a note change
+				self.note_change(mix_state, note, do_portamento);
+			}
 		}
 	}
 
@@ -1029,6 +1040,74 @@ impl<'a> Channel<'a>
 			// If this was to set where the loop should start, store that
 			self.pattern_loop_start = row;
 			None
+		}
+	}
+
+	fn note_change(&mut self, mix_state: &MixState, note: u8, mut handle_portamento: bool)
+	{
+		// If the note's not valid, we're already done
+		if note == 0 {
+			return;
+		}
+		// Otherwise if an instrument is involved on the channel
+		// Otherwise clone the current sample for the channel
+		let sample = self.sample.clone();
+		// If the note is one of the specials
+		if note >= 128 {
+			// If it's note off or this is not an Impulse Tracker module
+			if note == 0xff || mix_state.module_type != ModuleType::It {
+				self.note_off();
+			} else {
+				// Otherwise apply a note fade
+				self.flags |= ChannelFlags::NoteFade;
+			}
+
+			// If it's note cut
+			if note == 0xfe {
+				// Apply a note fade to ramp the volume to 0
+				self.flags |= ChannelFlags::NoteFade | ChannelFlags::FastVolumeRamp;
+				// If this is not an Impulse Tracker module or there are instruments
+				if mix_state.module_type != ModuleType::It {
+					self.raw_volume = 0;
+				}
+				self.fade_out_volume = 0;
+			}
+			// Nothing more to do for specials
+			return;
+		}
+		// If there's no valid sample on the channel, we're also now done
+		else if sample.is_none() {
+			return;
+		}
+		// Apply bounds on the note and store it to the channel
+		let note = note.clamp(1, 132);
+		self.note = note;
+		// Reset the new sample value if we're not doing portamento or
+		// this is a Scream Tracker 3 or Impulse Tracker module
+		if !handle_portamento || matches!(mix_state.module_type, ModuleType::S3m | ModuleType::It) {
+			self.new_sample = 0;
+		}
+		// Calculate the period for this note
+		let period = self.period_from_note(mix_state, note);
+		// If that resulted in a valid period value
+		if period != 0 {
+			// If we're not handling portamento or the channel's period was not valid
+			if !handle_portamento || self.period == 0 {
+				// Store the calculated period to the channel
+				self.period = period;
+			}
+			// Store this period as the portamento target too
+			self.portamento_target = period;
+			// If we're not handling portamento, or the sample length was invalid on something other than
+			// a Scream Tracker 3 module
+			if !handle_portamento || (self.length == 0 && mix_state.module_type != ModuleType::S3m) {
+				// Setup new sample parameters
+				self.sample = sample.clone();
+				// self.length = sample
+			}
+		} else {
+			// Otherwise, reset that we should be handling portamento
+			handle_portamento = false;
 		}
 	}
 
