@@ -42,7 +42,7 @@ pub struct Channel<'a>
 	#[allow(unused)]
 	sample_volume: u8,
 	auto_vibrato_depth: u16,
-	auto_vibrato_pos: u8,
+	auto_vibrato_position: u8,
 	sample: Option<Rc<dyn Sample + 'a>>,
 	// instrument
 	#[allow(unused)]
@@ -860,29 +860,29 @@ impl<'a> Channel<'a>
 				}
 			}
 			// Increment the position we're at in the auto vibrato
-			self.auto_vibrato_pos += sample.vibrato_speed();
+			self.auto_vibrato_position += sample.vibrato_speed();
 			// Figure out, based on the required type, the amount of vibrato to apply
 			let delta = match sample.vibrato_type() {
 				// Square
 				1 => {
-					if (self.auto_vibrato_pos & 0x80) != 0 {
+					if (self.auto_vibrato_position & 0x80) != 0 {
 						64
 					} else {
 						-64
 					}
 				},
 				// Ramp up
-				2 => ((0x40 + (self.auto_vibrato_pos >> 1)) & 0x7f) as i8 - 0x40,
+				2 => ((0x40 + (self.auto_vibrato_position >> 1)) & 0x7f) as i8 - 0x40,
 				// Ramp down
-				3 => ((0x40 - (self.auto_vibrato_pos >> 1)) & 0x7f) as i8 - 0x40,
+				3 => ((0x40 - (self.auto_vibrato_position >> 1)) & 0x7f) as i8 - 0x40,
 				// Random
 				4 => {
-					let delta = RANDOM_TABLE[self.auto_vibrato_pos as usize & 0x3f];
-					self.auto_vibrato_pos += 1;
+					let delta = RANDOM_TABLE[self.auto_vibrato_position as usize & 0x3f];
+					self.auto_vibrato_position += 1;
 					delta
 				},
 				// FT2 vibrato table
-				_ => FT2_VIBRATO_TABLE[self.auto_vibrato_pos as usize],
+				_ => FT2_VIBRATO_TABLE[self.auto_vibrato_position as usize],
 			};
 			// Apply the vibrato depth to the delta
 			let vibrato = ((delta as i32 * self.auto_vibrato_depth as i32) >> 8) as i16;
@@ -1083,7 +1083,7 @@ impl Default for Channel<'_>
 			channel_volume_slide: 0,
 			sample_volume: 0,
 			auto_vibrato_depth: 0,
-			auto_vibrato_pos: 0,
+			auto_vibrato_position: 0,
 			sample: None,
 			fine_tune: 0,
 			panning_slide: 0,
