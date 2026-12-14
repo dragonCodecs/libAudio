@@ -141,9 +141,22 @@ pub enum HeaderFlags
 
 pub trait Sample
 {
+	#[must_use]
 	fn length(&self) -> usize;
+	#[must_use]
 	fn volume(&self) -> u8;
+	#[must_use]
+	fn vibrato_speed(&self) -> u8;
+	#[must_use]
+	fn vibrato_depth(&self) -> u8;
+	#[must_use]
+	fn vibrato_type(&self) -> u8;
+	#[must_use]
+	fn vibrato_rate(&self) -> u8;
+
+	#[must_use]
 	fn is_16_bit(&self) -> bool;
+	#[must_use]
 	fn is_stereo(&self) -> bool;
 }
 
@@ -460,6 +473,26 @@ impl Sample for SampleNative
 	fn volume(&self) -> u8
 	{
 		self.volume
+	}
+
+	fn vibrato_speed(&self) -> u8
+	{
+		0
+	}
+
+	fn vibrato_depth(&self) -> u8
+	{
+		0
+	}
+
+	fn vibrato_type(&self) -> u8
+	{
+		0
+	}
+
+	fn vibrato_rate(&self) -> u8
+	{
+		0
 	}
 
 	fn is_16_bit(&self) -> bool

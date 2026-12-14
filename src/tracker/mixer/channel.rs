@@ -5,10 +5,10 @@ use bitmask_enum::bitmask;
 
 use self::frequency_tables::{MOD_PERIODS, MOD_TUNED_PERIODS, S3M_PERIODS};
 use self::mix_functions::MixFunctions;
-use super::wave_tables::{RAMP_DOWN_TABLE, RANDOM_TABLE, SINUS_TABLE, SQUARE_TABLE};
+use super::wave_tables::{FT2_VIBRATO_TABLE, RAMP_DOWN_TABLE, RANDOM_TABLE, SINUS_TABLE, SQUARE_TABLE};
 use super::{
-	MixState, fine_linear_slide_down_period, fine_linear_slide_up_period, linear_slide_down_period,
-	linear_slide_up_period,
+	MixState, fine_linear_slide_down_period, fine_linear_slide_up_period, linear_slide_down, linear_slide_down_period,
+	linear_slide_up, linear_slide_up_period,
 };
 use crate::console;
 use crate::tracker::{Command, Effect, EffectMod, EffectS3m, Header, HeaderFlags, ModuleType, Sample};
@@ -39,9 +39,7 @@ pub struct Channel<'a>
 	channel_volume_slide: u8,
 	#[allow(unused)]
 	sample_volume: u8,
-	#[allow(unused)]
 	auto_vibrato_depth: u16,
-	#[allow(unused)]
 	auto_vibrato_pos: u8,
 	sample: Option<&'a dyn Sample>,
 	// instrument
@@ -497,6 +495,31 @@ impl Channel<'_>
 			period = self.apply_pitch_envelope(period);
 			period = period.wrapping_add_signed(self.apply_vibrato(mix_state, period) as i32);
 			self.apply_panbrello();
+			let (amount, mut fractional_period) = self.apply_auto_vibrato(mix_state, period);
+			period = period.wrapping_add_signed(amount as i32);
+			// If the period value has gone below the minimum or went negative
+			if period <= mix_state.min_period || (period & 0x80000000) != 0 {
+				// If it's a Scream Tracker 3 module, reset the sample length
+				if mix_state.module_type == ModuleType::S3m {
+					self.length = 0;
+				}
+				// And re-bound to the minimum period
+				period = mix_state.min_period;
+			}
+			// Otherwise if it went above the max
+			if period > mix_state.max_period {
+				// If it's an Impulse Tracker module or went above 1048576
+				if mix_state.module_type == ModuleType::It || period >= 0x100000 {
+					// Reset the channel volume and mark this as a note fade
+					self.fade_out_volume = 0;
+					self.volume = 0;
+					self.flags |= ChannelFlags::NoteFade;
+				}
+				// Re-bound to the max period and reset the fractional component
+				period = mix_state.max_period;
+				fractional_period = 0;
+			}
+			// Calculate the note frequency from the period and its fractional adjustment
 		}
 
 		false
@@ -712,6 +735,86 @@ impl Channel<'_>
 			delta
 		} else {
 			0
+		}
+	}
+
+	fn apply_auto_vibrato(&mut self, mix_state: &MixState, period: u32) -> (i16, i8)
+	{
+		// If the channel has a valid sample and that has a vibrato requirement
+		if let Some(sample) = self.sample &&
+			sample.vibrato_depth() != 0
+		{
+			// If the vibrato rate is 0, set up the depth parameter tracking
+			if sample.vibrato_rate() == 0 {
+				self.auto_vibrato_depth = (sample.vibrato_depth() as u16) << 8;
+			} else {
+				// Otherwise if this is an Impulse Tracker module add the rate to accumulate depth
+				if mix_state.module_type == ModuleType::It {
+					self.auto_vibrato_depth += sample.vibrato_rate() as u16;
+				// Otherwise if we're not handling a note off command
+				} else if !self.flags.contains(ChannelFlags::NoteOff) {
+					// Accumulate depth it as a fraction of the depth to rate
+					self.auto_vibrato_depth +=
+						((sample.vibrato_depth() as u16) << 8) / (sample.vibrato_rate() >> 3) as u16;
+				}
+				// If the auto vibrato depth is more than the main vibrato depth, clamp to the vibrato depth
+				if (self.auto_vibrato_depth >> 8) as u8 > self.vibrato_depth {
+					self.auto_vibrato_depth = (self.vibrato_depth as u16) << 8;
+				}
+			}
+			// Increment the position we're at in the auto vibrato
+			self.auto_vibrato_pos += sample.vibrato_speed();
+			// Figure out, based on the required type, the amount of vibrato to apply
+			let delta = match sample.vibrato_type() {
+				// Square
+				1 => {
+					if (self.auto_vibrato_pos & 0x80) != 0 {
+						64
+					} else {
+						-64
+					}
+				},
+				// Ramp up
+				2 => ((0x40 + (self.auto_vibrato_pos >> 1)) & 0x7f) as i8 - 0x40,
+				// Ramp down
+				3 => ((0x40 - (self.auto_vibrato_pos >> 1)) & 0x7f) as i8 - 0x40,
+				// Random
+				4 => {
+					let delta = RANDOM_TABLE[self.auto_vibrato_pos as usize & 0x3f];
+					self.auto_vibrato_pos += 1;
+					delta
+				},
+				// FT2 vibrato table
+				_ => FT2_VIBRATO_TABLE[self.auto_vibrato_pos as usize],
+			};
+			// Apply the vibrato depth to the delta
+			let vibrato = ((delta as i32 * self.auto_vibrato_depth as i32) >> 8) as i16;
+			// If this is an Impulse Tracker module
+			if mix_state.module_type == ModuleType::It {
+				// If the vibrato is for a negative amount
+				let (mut slide, a, b) = if vibrato < 0 {
+					// Turn the vibrato into a slide amount
+					let slide = ((-vibrato as u16) >> 8) as u8;
+					// Calculate two slide values for where the vibrato sits between
+					(slide, linear_slide_up(slide), linear_slide_up(slide + 1))
+				// Otherwise it's positive
+				} else {
+					// Turn the vibrato into a slide amount
+					let slide = ((vibrato as u16) >> 8) as u8;
+					// Calculate two slide values for where the vibrato sits between
+					(slide, linear_slide_down(slide), linear_slide_down(slide + 1))
+				};
+				slide >>= 2;
+				// Rescale the note period to produce a finer vibrato amount via a LERP
+				let vibrato = muldiv_u32(period, a + (((b - a) * (slide & 0x3f) as u32) >> 6), 256);
+				// Apply the result to the period to get a delta, and extract the bottom 8 bits for a fine adjust
+				((period - (vibrato >> 8)) as i16, vibrato as i8)
+			} else {
+				// Otherwise we're done, just return the simple vibrato value
+				(vibrato, 0)
+			}
+		} else {
+			(0, 0)
 		}
 	}
 
