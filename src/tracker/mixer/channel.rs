@@ -703,7 +703,7 @@ impl<'a> Channel<'a>
 				self.new_note = note;
 				// If we're not handling portamento, check if this should trigger a new note action
 				if !do_portamento {
-					self.handle_nna(sample, note);
+					self.handle_nna(mix_state, sample, note);
 				}
 			}
 			// If we have a valid sample still
@@ -965,6 +965,9 @@ impl<'a> Channel<'a>
 	fn apply_panning_envelope(&mut self)
 	{
 		// If this channel doesn't have an assigned instrument, there's nothing to do
+		if true {
+			return;
+		}
 		todo!()
 	}
 
@@ -1198,10 +1201,17 @@ impl<'a> Channel<'a>
 		}
 	}
 
-	fn handle_nna(&mut self, _instrument: u8, note: u8)
+	fn handle_nna(&mut self, mix_state: &MixState, _instrument: u8, note: u8)
 	{
 		if !(1..=128).contains(&note) {
 			return;
+		}
+		// If not an Impulse Tracker module, or we have no actual instruments, always cut on NNA
+		if mix_state.module_type != ModuleType::It || !mix_state.has_instruments {
+			// If the channel is already silent and we don't have instruments, we're done
+			if self.length == 0 || self.left_volume == 0 || self.raw_volume == 0 || !mix_state.has_instruments {
+				return;
+			}
 		}
 		todo!()
 	}
