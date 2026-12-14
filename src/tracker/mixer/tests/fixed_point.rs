@@ -55,12 +55,10 @@ fn calc_linear_slide_up()
 			let delta = table_value.wrapping_sub(slide) as i32;
 			// if the match is within 2, we're happy
 			if (-2..=2).contains(&delta) {
-				println!("Warning: {slide} != {table_value} but within error margin");
+				println!("{idx} - Warning: {slide} != {table_value} but within error margin");
 			} else {
 				assert_eq!(slide, table_value);
 			}
-		} else {
-			println!("{slide} == {table_value}");
 		}
 	}
 }
@@ -77,12 +75,10 @@ fn calc_linear_slide_down()
 			let delta = table_value.wrapping_sub(slide) as i32;
 			// if the match is within 2, we're happy
 			if (-2..=2).contains(&delta) {
-				println!("Warning: {slide} != {table_value} but within error margin");
+				println!("{idx} - Warning: {slide} != {table_value} but within error margin");
 			} else {
 				assert_eq!(slide, table_value);
 			}
-		} else {
-			println!("{slide} == {table_value}");
 		}
 	}
 }
