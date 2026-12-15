@@ -764,6 +764,7 @@ impl<'a> Channel<'a>
 				}
 			},
 			Effect::PortamentoUp => self.portamento_up(mix_state, param),
+			Effect::PortamentoDown => self.portamento_down(mix_state, param),
 			// If this is the start tick for the effect
 			Effect::Offset if mix_state.ticks() == self.start_tick => {
 				// Adjust the sample playback position based on the offset value
@@ -1166,7 +1167,7 @@ impl<'a> Channel<'a>
 			}
 			// Otherwise if the module uses linear slides
 			if mix_state.header_flags.contains(HeaderFlags::LinearSlides) {
-				// Calculate the linear slid period value
+				// Calculate the linear slide period value
 				let period = self.period;
 				self.period = linear_slide_down_period(period, param);
 				// If that resulted in no change, manually cause a change up (smaller period == higher pitch)
@@ -1218,6 +1219,98 @@ impl<'a> Channel<'a>
 			// Re-bound the note period in the minimum note period
 			if self.period < mix_state.min_period {
 				self.period = mix_state.min_period;
+			}
+		}
+	}
+
+	fn portamento_down(&mut self, mix_state: &MixState, mut param: u8)
+	{
+		// If this parameter is 0 and this is a Protracker module, do nothing
+		if param == 0 && mix_state.module_type == ModuleType::Mod {
+			return;
+		}
+
+		// Reconstitute the parameter value if needed, store it otherwise
+		if param == 0 {
+			param = self.portamento;
+		} else {
+			self.portamento = param;
+		}
+
+		// Extract which kind of portamento this is from the parameter
+		let command = param & 0xf0;
+		// If this is a Scream Tracker, or Impulse tracker module, and it's some kind of finer portamento
+		if matches!(mix_state.module_type, ModuleType::S3m | ModuleType::Stm | ModuleType::It) && command >= 0xe0 {
+			// Remove the command nibble from the parameter and check it's not 0
+			param &= 0x0f;
+			if param != 0 {
+				// Determine if this is a fine or extra-fine portamento
+				if command == 0xf0 {
+					self.fine_portamento_down(mix_state, param);
+				} else {
+					self.extra_fine_portamento_down(mix_state, param);
+				}
+			}
+		// Otherwise if we're past the first tick this should apply on
+		} else if mix_state.ticks() > self.start_tick {
+			// If the note is silent, do nothing
+			if self.period == 0 {
+				return;
+			}
+			// Otherwise if the module uses linear slides
+			if mix_state.header_flags.contains(HeaderFlags::LinearSlides) {
+				// Calculate the linear slide period value
+				let period = self.period;
+				self.period = linear_slide_up_period(period, param);
+				// If that resulted in no change, manually cause a change down (larger period == lower pitch)
+				if self.period == period {
+					self.period += 1;
+				}
+			} else {
+				// No linear slides means just apply the parameter as a slide directly
+				self.period += (param as u32) << 2;
+			}
+			// Re-bound the note period in the maximum note period
+			if self.period > mix_state.max_period {
+				self.period = mix_state.max_period;
+				if mix_state.module_type == ModuleType::It {
+					self.flags |= ChannelFlags::NoteFade;
+					self.fade_out_volume = 0;
+				}
+			}
+		}
+	}
+
+	fn fine_portamento_down(&mut self, mix_state: &MixState, param: u8)
+	{
+		// If this is the start tick of the effect and we've valid parameters to apply it
+		if mix_state.ticks() == self.start_tick && self.period != 0 && param != 0 {
+			// Determine if this should be done by linear slides rules, or by direct application
+			if mix_state.header_flags.contains(HeaderFlags::LinearSlides) {
+				self.period = linear_slide_up_period(self.period, param);
+			} else {
+				self.period += (param as u32) << 2;
+			}
+			// Re-bound the note period in the minimum note period
+			if self.period > mix_state.max_period {
+				self.period = mix_state.max_period;
+			}
+		}
+	}
+
+	fn extra_fine_portamento_down(&mut self, mix_state: &MixState, param: u8)
+	{
+		// If this is the start tick of the effect and we've valid parameters to apply it
+		if mix_state.ticks() == self.start_tick && self.period != 0 && param != 0 {
+			// Determine if this should be done by linear slides rules, or by direct application
+			if mix_state.header_flags.contains(HeaderFlags::LinearSlides) {
+				self.period = fine_linear_slide_up_period(self.period, param);
+			} else {
+				self.period += param as u32;
+			}
+			// Re-bound the note period in the minimum note period
+			if self.period > mix_state.max_period {
+				self.period = mix_state.max_period;
 			}
 		}
 	}
