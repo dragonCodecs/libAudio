@@ -43,7 +43,6 @@ pub struct Channel<'a>
 	sample: Option<Rc<dyn Sample + 'a>>,
 	// instrument
 	fine_tune: u8,
-	#[allow(unused)]
 	panning_slide: u8,
 	pub raw_panning: u16,
 	panning: u16, // TODO: panning should be u8?
@@ -844,6 +843,7 @@ impl<'a> Channel<'a>
 			},
 			// If this is the start tick for this effect
 			Effect::Panning if mix_state.ticks() == self.start_tick => self.panning(mix_state, param),
+			Effect::PanningSlide => self.panning_slide(mix_state, param),
 			Effect::FineVibrato => self.vibrato(param, 1),
 			// If this is the first tick on the row, apply tremor
 			Effect::Tremor if mix_state.ticks() == 0 => {
@@ -1710,9 +1710,44 @@ impl<'a> Channel<'a>
 			}
 		}
 
-		// If the volume has change as a result, clip and apply it back to the channel
+		// If the volume has change as a result, clip and apply it back to the global volume
 		if volume != mix_state.global_volume {
-			mix_state.global_volume = volume.clamp(0, 128);
+			mix_state.global_volume = volume.clip(0, 128);
+		}
+	}
+
+	fn panning_slide(&mut self, mix_state: &mut MixState, mut param: u8)
+	{
+		// Reconstitute the parameter value if needed, store it otherwise
+		if param == 0 {
+			param = self.panning_slide;
+		} else {
+			self.panning_slide = param;
+		}
+		// Grab the current panning to build from
+		let mut panning = self.raw_panning;
+
+		// Extract the low and high nibbles of the slide parameter
+		let slide_low = param & 0x0f;
+		let slide_high = param & 0xf0;
+		// If this is the start tick of the row
+		if mix_state.ticks() == 0 {
+			// Apply a slide up or down appropriately
+			if slide_low == 0x0f && slide_high != 0 {
+				panning += (slide_high as u16) >> 2;
+			} else if slide_high == 0xf0 && slide_low != 0 {
+				panning -= (slide_low as u16) << 2;
+			}
+		// Otherwise apply the slide more generally, dependant on which half was 0 or not
+		} else if slide_low != 0 {
+			panning -= (slide_low as u16) << 2;
+		} else {
+			panning += (slide_high as u16) >> 2;
+		}
+
+		// If the panning has change as a result, clip and apply it back to the channel
+		if panning != self.raw_panning {
+			self.raw_panning = panning.clip(0, 256);
 		}
 	}
 
