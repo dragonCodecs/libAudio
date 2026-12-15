@@ -784,6 +784,14 @@ impl<'a> Channel<'a>
 				self.sample_volume_slide(mix_state, param >> 4);
 				self.tone_portamento(mix_state, param & 0x0f);
 			},
+			Effect::VibratoVolume => {
+				// If the parameter's not 0, apply a volume slide
+				if param != 0 {
+					self.sample_volume_slide(mix_state, param);
+				}
+				// Mark the channel as having vibrato
+				self.flags |= ChannelFlags::Vibrato;
+			},
 			// If this is the start tick for the effect
 			Effect::Offset if mix_state.ticks() == self.start_tick => {
 				// Adjust the sample playback position based on the offset value
