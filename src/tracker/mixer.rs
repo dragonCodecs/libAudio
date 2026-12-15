@@ -245,7 +245,7 @@ impl ModuleMixer for ModuleFile<'_>
 				// Now we've mixed that many samples, update the mixing tracking
 				samples_mixed += samples;
 				// And update the ramp handling
-				channel.update_volume_ramp(sample_count);
+				channel.update_volume_ramp(samples);
 			}
 		}
 	}
