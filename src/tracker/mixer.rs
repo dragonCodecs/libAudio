@@ -352,7 +352,7 @@ impl ModuleMixer for ModuleFile<'_>
 				self.next_row = 0;
 			}
 			// Update the channels with the instructions for this pattern row
-			for (idx, channel) in self.channels.iter_mut().enumerate() {
+			for (idx, channel) in self.channels[0..self.header.channels as usize].iter_mut().enumerate() {
 				channel.update_from_command(&pattern.commands[idx][self.current_row as usize], &self.header);
 			}
 		}
