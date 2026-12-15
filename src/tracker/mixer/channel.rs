@@ -33,9 +33,7 @@ pub struct Channel<'a>
 	length: u32,
 	raw_volume: u8,
 	volume: u8,
-	#[allow(unused)]
 	sample_volume_slide: u8,
-	#[allow(unused)]
 	fine_sample_volume_slide: u8,
 	pub channel_volume: u8,
 	#[allow(unused)]
@@ -766,6 +764,26 @@ impl<'a> Channel<'a>
 			Effect::PortamentoDown => self.portamento_down(mix_state, param),
 			Effect::TonePortamento => self.tone_portamento(mix_state, param),
 			Effect::Vibrato => self.vibrato(param, 4),
+			Effect::TonePortamentoVolume => {
+				// If we have a volume slide parameter, apply it
+				if param != 0 {
+					self.sample_volume_slide(mix_state, param);
+				}
+				// Apply tone portamento from the channel settings
+				self.tone_portamento(mix_state, 0);
+			},
+			Effect::TonePortamentoVolumeUp => {
+				// param contains the volume in the high nibble, and the portamento slide in the low
+				// setting the low nibble of the volume param passed makes it a slide up
+				self.sample_volume_slide(mix_state, param & 0xf0);
+				self.tone_portamento(mix_state, param & 0x0f);
+			},
+			Effect::TonePortamentoVolumeDown => {
+				// param contains the volume in the high nibble, and the portamento slide in the low
+				// setting the high nibble of the volume param passed makes it a slide down
+				self.sample_volume_slide(mix_state, param >> 4);
+				self.tone_portamento(mix_state, param & 0x0f);
+			},
 			// If this is the start tick for the effect
 			Effect::Offset if mix_state.ticks() == self.start_tick => {
 				// Adjust the sample playback position based on the offset value
@@ -1401,6 +1419,87 @@ impl<'a> Channel<'a>
 		}
 		// Mark the channel for having panbrello
 		self.flags |= ChannelFlags::Panbrello;
+	}
+
+	fn sample_volume_slide(&mut self, mix_state: &MixState, mut param: u8)
+	{
+		// Reconstitute the parameter value if needed, store it otherwise
+		if param == 0 {
+			param = self.sample_volume_slide;
+		} else {
+			self.sample_volume_slide = param;
+		}
+		// Grab the current volume to build from
+		let mut volume = self.raw_volume as u16;
+
+		// If this is a Scream Tracker or Impulse Tracker module
+		if matches!(mix_state.module_type, ModuleType::S3m | ModuleType::Stm | ModuleType::It) {
+			// Check and see if this is a fine slide of some kind
+			if (param & 0x0f) == 0x0f {
+				// See if this is a fine slide up
+				if (param & 0xf0) != 0 {
+					// It is, so apply the slide using the provided lambda
+					self.fine_sample_volume_slide(mix_state, param >> 4, |volume, adjust| volume + adjust as u16);
+					return;
+				// If it was not and this is the start tick without fast slides
+				} else if mix_state.ticks() == self.start_tick &&
+					!mix_state.header_flags.contains(HeaderFlags::FastSlides)
+				{
+					// Make an adjustment so this value applies correctly
+					volume -= 0x1e;
+				}
+			} else if (param & 0xf0) == 0xf0 {
+				// Sef if this is a fine slide down
+				if (param & 0x0f) != 0 {
+					// It is, so apply the slide using the provided lambda
+					self.fine_sample_volume_slide(mix_state, param & 0x0f, |volume, adjust| volume - adjust as u16);
+					return;
+				// If it was not and this is the start tick without fast slides
+				} else if mix_state.ticks() == self.start_tick &&
+					!mix_state.header_flags.contains(HeaderFlags::FastSlides)
+				{
+					// Make an adjustment so this value applies correctly
+					volume += 0x1e;
+				}
+			}
+		}
+		// If we're past the first tick, or we're running fast slides
+		if mix_state.ticks() > self.start_tick || mix_state.header_flags.contains(HeaderFlags::FastSlides) {
+			// Check if this is a slide up and apply that
+			if (param & 0xf0) != 0 && (param & 0x0f) == 0 {
+				volume += ((param & 0xf0) >> 1) as u16;
+			// Otherwise check if it's a slide down and apply that
+			} else if (param & 0x0f) != 0 && (param & 0xf0) == 0 {
+				volume -= ((param & 0x0f) << 1) as u16;
+			}
+			// If this is a Protracker module, apply this as a fast volume ramp
+			if mix_state.module_type == ModuleType::Mod {
+				self.flags |= ChannelFlags::FastVolumeRamp;
+			}
+		}
+		// Clip the computed volume and apply it
+		self.raw_volume = volume.clamp(0, 128) as u8;
+	}
+
+	fn fine_sample_volume_slide(&mut self, mix_state: &MixState, mut param: u8, op: impl Fn(u16, u8) -> u16)
+	{
+		// Reconstitute the parameter value if needed, store it otherwise
+		if param == 0 {
+			param = self.fine_sample_volume_slide;
+		} else {
+			self.fine_sample_volume_slide = param;
+		}
+
+		// If it's the start tick for the effect, apply it
+		if mix_state.ticks() == self.start_tick {
+			let volume = op(self.raw_volume as u16, param << 1);
+			// If this is a Protracker module, apply this as a fast volume ramp
+			if mix_state.module_type == ModuleType::Mod {
+				self.flags |= ChannelFlags::FastVolumeRamp;
+			}
+			// Clip and store the volume calculated
+			self.raw_volume = volume.clamp(0, 128) as u8;
+		}
 	}
 
 	fn note_change(
