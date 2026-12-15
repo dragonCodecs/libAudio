@@ -36,7 +36,6 @@ pub struct Channel<'a>
 	sample_volume_slide: u8,
 	fine_sample_volume_slide: u8,
 	pub channel_volume: u8,
-	#[allow(unused)]
 	channel_volume_slide: u8,
 	sample_volume: u8,
 	auto_vibrato_depth: u16,
@@ -803,6 +802,7 @@ impl<'a> Channel<'a>
 					self.position_high = self.length;
 				}
 			},
+			Effect::ChannelVolumeSlide => self.channel_volume_slide(mix_state, param),
 			// If this is a position jump, load the parameter in for that
 			Effect::PositionJump => *position_jump = Some(param),
 			// Likewise for pattern break
@@ -1522,6 +1522,41 @@ impl<'a> Channel<'a>
 			}
 			// Clip and store the volume calculated
 			self.raw_volume = volume.clamp(0, 128) as u8;
+		}
+	}
+
+	fn channel_volume_slide(&mut self, mix_state: &MixState, mut param: u8)
+	{
+		// Reconstitute the parameter value if needed, store it otherwise
+		if param == 0 {
+			param = self.channel_volume_slide;
+		} else {
+			self.channel_volume_slide = param;
+		}
+		// Grab the current volume to build from
+		let mut volume = self.channel_volume;
+
+		// Extract the low and high nibbles of the slide parameter
+		let slide_low = param & 0x0f;
+		let slide_high = param & 0xf0;
+		// If this is the start tick of the row
+		if mix_state.ticks() == 0 {
+			// Apply a slide up or down appropriately
+			if slide_high == 0xf0 && slide_low != 0 {
+				volume -= slide_low;
+			} else if slide_low == 0x0f && slide_high != 0 {
+				volume += slide_high >> 4;
+			}
+		// Otherwise apply the slide more generally, dependant on which half was 0 or not
+		} else if slide_low != 0 {
+			volume -= slide_low;
+		} else {
+			volume += slide_high >> 4;
+		}
+
+		// If the volume has change as a result, clip and apply it back to the channel
+		if volume != self.channel_volume {
+			self.channel_volume = volume.clamp(0, 64);
 		}
 	}
 
