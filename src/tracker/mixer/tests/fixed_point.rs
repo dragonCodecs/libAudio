@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
-use super::super::{linear_slide_down, linear_slide_up};
+use super::super::{fine_linear_slide_down_period, fine_linear_slide_up_period, linear_slide_down, linear_slide_up};
 
 const LINEAR_SLIDE_UP_TABLE: [u32; 256] = [
 	65536, 65773, 66010, 66249, 66489, 66729, 66971, 67213, 67456, 67700, 67945, 68190, 68437, 68685, 68933, 69182,
@@ -24,6 +24,10 @@ const LINEAR_SLIDE_UP_TABLE: [u32; 256] = [
 	163361, 163952, 164545,
 ];
 
+const FINE_LINEAR_SLIDE_UP_TABLE: [u32; 16] = [
+	65536, 65595, 65654, 65714, 65773, 65832, 65892, 65951, 66011, 66071, 66130, 66190, 66250, 66309, 66369, 66429,
+];
+
 const LINEAR_SLIDE_DOWN_TABLE: [u32; 256] = [
 	65535, 65299, 65064, 64830, 64596, 64363, 64131, 63900, 63670, 63440, 63212, 62984, 62757, 62531, 62305, 62081,
 	61857, 61634, 61412, 61191, 60970, 60751, 60532, 60314, 60096, 59880, 59664, 59449, 59235, 59021, 58809, 58597,
@@ -41,6 +45,10 @@ const LINEAR_SLIDE_DOWN_TABLE: [u32; 256] = [
 	30928, 30817, 30706, 30595, 30485, 30375, 30266, 30157, 30048, 29940, 29832, 29724, 29617, 29510, 29404, 29298,
 	29192, 29087, 28982, 28878, 28774, 28670, 28567, 28464, 28361, 28259, 28157, 28056, 27955, 27854, 27754, 27654,
 	27554, 27455, 27356, 27257, 27159, 27061, 26964, 26866, 26770, 26673, 26577, 26481, 26386, 26291, 26196, 26102,
+];
+
+const FINE_LINEAR_SLIDE_DOWN_TABLE: [u32; 16] = [
+	65535, 65477, 65418, 65359, 65300, 65241, 65182, 65123, 65065, 65006, 64947, 64888, 64830, 64772, 64713, 64654,
 ];
 
 #[test]
@@ -64,12 +72,52 @@ fn calc_linear_slide_up()
 }
 
 #[test]
+fn calc_fine_linear_slide_up()
+{
+	// For each possibe slide value
+	for (idx, &table_value) in FINE_LINEAR_SLIDE_UP_TABLE.iter().enumerate() {
+		// Compute the slide with the fixed point implementation, undoing the final scaling and rounding step
+		let slide = (fine_linear_slide_up_period(32768, idx as u8) * 2) - 1;
+		// If it's not a perfect match, determine how off we are
+		if slide != table_value {
+			let delta = table_value.wrapping_sub(slide) as i32;
+			// if the match is within 2, we're happy
+			if (-2..=2).contains(&delta) {
+				println!("{idx} - Warning: {slide} != {table_value} but within error margin");
+			} else {
+				assert_eq!(slide, table_value);
+			}
+		}
+	}
+}
+
+#[test]
 fn calc_linear_slide_down()
 {
 	// For each possible slide value
 	for (idx, &table_value) in LINEAR_SLIDE_DOWN_TABLE.iter().enumerate() {
 		// Compute the slide with the fixed point implementation
 		let slide = linear_slide_down(idx as u8);
+		// If it's not a perfect match, determine how off we are
+		if slide != table_value {
+			let delta = table_value.wrapping_sub(slide) as i32;
+			// if the match is within 2, we're happy
+			if (-2..=2).contains(&delta) {
+				println!("{idx} - Warning: {slide} != {table_value} but within error margin");
+			} else {
+				assert_eq!(slide, table_value);
+			}
+		}
+	}
+}
+
+#[test]
+fn calc_fine_linear_slide_down()
+{
+	// For each possibe slide value
+	for (idx, &table_value) in FINE_LINEAR_SLIDE_DOWN_TABLE.iter().enumerate() {
+		// Compute the slide with the fixed point implementation, undoing the final scaling and rounding step
+		let slide = (fine_linear_slide_down_period(32768, idx as u8) * 2) - 1;
 		// If it's not a perfect match, determine how off we are
 		if slide != table_value {
 			let delta = table_value.wrapping_sub(slide) as i32;
