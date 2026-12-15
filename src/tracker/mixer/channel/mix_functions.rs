@@ -89,7 +89,7 @@ macro_rules! sample_loop {
 				&mut left_volume,
 				&mut right_volume,
 			);
-			position = position.wrapping_add_signed(increment);
+			position = position.strict_add_signed(increment);
 		}
 		// Store back where we ended up
 		$self.position_high += position >> 16;

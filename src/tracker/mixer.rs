@@ -207,9 +207,9 @@ impl ModuleMixer for ModuleFile<'_>
 	fn create_stereo_mix(&mut self, sample_count: usize)
 	{
 		// Loop through all the active mixer channels
-		for mixer_channel in &self.mixer_channels[0..self.active_mixer_channels] {
+		for &mixer_channel in self.mixer_channels[0..self.active_mixer_channels].iter() {
 			// Extract the channel this maps and equates to
-			let channel = &mut self.channels[*mixer_channel];
+			let channel = &mut self.channels[mixer_channel];
 			// If this channel is not in use, skip it
 			if !channel.is_active() {
 				continue;
@@ -229,7 +229,7 @@ impl ModuleMixer for ModuleFile<'_>
 				// If the result is for no samples, do a DC fixing fill for the volume ramp instead
 				if samples == 0 {
 					channel.fix_dc_offset(
-						&mut self.mix_buffer[samples_mixed * 2..],
+						&mut self.mix_buffer[samples_mixed * 2..sample_count * 2],
 						sample_count - samples_mixed,
 						&mut self.dc_offset_left,
 						&mut self.dc_offset_right,
