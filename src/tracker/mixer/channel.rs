@@ -457,11 +457,11 @@ impl<'a> Channel<'a>
 			}
 
 			// Apply global and channel volume scaling on the result
-			volume = muldiv_u32(
+			let volume = muldiv_u32(
 				volume as u32 * mix_state.global_volume as u32,
 				self.channel_volume as u32 * self.sample_volume as u32,
 				1 << 19,
-			) as u16;
+			);
 			// Having applied all volume effects, store the result back to the channel
 			self.volume = volume.clip(0, 128) as u8;
 			// Now aply the min and max period parameters
@@ -1742,7 +1742,7 @@ impl<'a> Channel<'a>
 			return;
 		};
 		// Apply bounds on the note and store it to the channel
-		let note = note.clip(1, 132);
+		let note = note.clamp(1, 132);
 		self.note = note;
 		// Reset the new sample value if we're not doing portamento or
 		// this is a Scream Tracker 3 or Impulse Tracker module

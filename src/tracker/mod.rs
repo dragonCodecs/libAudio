@@ -510,7 +510,7 @@ impl Default for Header
 
 			seperation: 128,
 			message_offset: 0,
-			volumes: [0; 64],
+			volumes: [64; 64],
 			pan_surround: [false; 64],
 		}
 	}
