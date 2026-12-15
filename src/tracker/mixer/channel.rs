@@ -792,6 +792,7 @@ impl<'a> Channel<'a>
 				// Mark the channel as having vibrato
 				self.flags |= ChannelFlags::Vibrato;
 			},
+			Effect::Tremolo => self.tremolo(param),
 			// If this is the start tick for the effect
 			Effect::Offset if mix_state.ticks() == self.start_tick => {
 				// Adjust the sample playback position based on the offset value
@@ -1427,6 +1428,20 @@ impl<'a> Channel<'a>
 		}
 		// Mark the channel for having panbrello
 		self.flags |= ChannelFlags::Panbrello;
+	}
+
+	fn tremolo(&mut self, param: u8)
+	{
+		// Check if there's a depth, and copy that into the channel
+		if (param & 0x0f) != 0 {
+			self.tremolo_depth = param & 0x0f;
+		}
+		// Check if there's a speed, and copy that into the channel
+		if (param & 0xf0) != 0 {
+			self.tremolo_speed = param >> 4;
+		}
+		// Mark the channel for having tremolo
+		self.flags |= ChannelFlags::Tremolo;
 	}
 
 	fn sample_volume_slide(&mut self, mix_state: &MixState, mut param: u8)
