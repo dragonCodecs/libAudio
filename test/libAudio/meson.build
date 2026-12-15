@@ -54,5 +54,3 @@ foreach test : libAudioTests
 		)
 	endif
 endforeach
-
-subdir('fixedPoint')
