@@ -802,6 +802,10 @@ impl<'a> Channel<'a>
 					self.position_high = self.length;
 				}
 			},
+			// If the param's not zero or this is a not a Protracker module, apply the slide
+			Effect::VolumeSlide if param != 0 || mix_state.module_type != ModuleType::Mod => {
+				self.sample_volume_slide(mix_state, param)
+			},
 			Effect::ChannelVolumeSlide => self.channel_volume_slide(mix_state, param),
 			// If this is a position jump, load the parameter in for that
 			Effect::PositionJump => *position_jump = Some(param),
