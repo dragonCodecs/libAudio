@@ -735,12 +735,13 @@ impl<'a> Channel<'a>
 			// Handle volume change volume effects
 			// Handle panning change volume effects
 		}
-		self.apply_effects(mix_state, param, break_row, position_jump)
+		self.apply_effects(mix_state, sample_data, param, break_row, position_jump)
 	}
 
 	fn apply_effects(
 		&mut self,
 		mix_state: &mut MixState,
+		sample_data: &[SampleAllocation],
 		param: u8,
 		break_row: &mut Option<u16>,
 		position_jump: &mut Option<u8>,
@@ -824,6 +825,10 @@ impl<'a> Channel<'a>
 				if (1..=max_speed).contains(&param) {
 					mix_state.speed = param;
 				}
+			},
+			// If the parameter's not 0 and the tick count's a multiple of the parameter, apply retrigger
+			Effect::Retrigger if param != 0 && mix_state.ticks().is_multiple_of(param as u32) => {
+				self.note_change(mix_state, sample_data, self.new_note, false);
 			},
 			// If this is the first tick on the row, apply the volume indicated
 			Effect::Volume if mix_state.ticks() == 0 => {
