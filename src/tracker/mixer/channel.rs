@@ -821,6 +821,8 @@ impl<'a> Channel<'a>
 			Effect::Retrigger if param != 0 && mix_state.ticks().is_multiple_of(param as u32) => {
 				self.note_change(mix_state, sample_data, self.new_note, false);
 			},
+			// If this is the first tick on the row, apply the tempo change
+			Effect::Tempo if mix_state.ticks() == 0 => mix_state.apply_tempo(param),
 			// If this is the first tick on the row, apply the volume indicated
 			Effect::Volume if mix_state.ticks() == 0 => {
 				// Bound the volume change so we don't blow eardrums

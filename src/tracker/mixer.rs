@@ -49,6 +49,7 @@ struct MixState
 	mix_channels: MixKind,
 	samples_to_mix: usize,
 	speed: u8,
+	tempo: u8,
 }
 
 impl ModuleMixer for ModuleFile<'_>
@@ -388,6 +389,7 @@ impl ModuleMixer for ModuleFile<'_>
 		// Transfer back the updated mixer state we care about
 		self.pattern_delay = mix_state.pattern_delay;
 		self.speed = mix_state.speed;
+		self.tempo = mix_state.tempo;
 		self.global_volume = mix_state.global_volume;
 		self.global_volume_slide = mix_state.global_volume_slide;
 		// Now apply navigation effects, so tick processing steers correctly
@@ -456,6 +458,7 @@ impl MixState
 			mix_channels: module.mix_channels,
 			samples_to_mix: module.samples_to_mix,
 			speed: module.speed,
+			tempo: module.tempo,
 		}
 	}
 
@@ -475,6 +478,30 @@ impl MixState
 		// If the parameter's reasonable, update the playback tick speed
 		if (1..=max_speed).contains(&param) {
 			self.speed = param;
+		}
+	}
+
+	pub fn apply_tempo(&mut self, param: u8)
+	{
+		// If the tempo param is less than 32, then it's a tempo slide
+		if param < 32 {
+			// If it's more than or equal 16, then it's a slide up
+			if param >= 16 {
+				// Multiply the tempo change by 2 and apply it
+				// making sure changes that would exceed u8::MAX only saturate to that point
+				self.tempo = self.tempo.saturating_add((param & 0x0f) << 1);
+			// Otherwise, it's a slide down
+			} else {
+				// Multiply the tempo change by 2 and apply it
+				self.tempo -= (param & 0x0f) << 1;
+				// Make sure we don't go under 32
+				if self.tempo < 32 {
+					self.tempo = 32;
+				}
+			}
+		// Otherwise it's a raw tempo to take
+		} else {
+			self.tempo = param;
 		}
 	}
 }
