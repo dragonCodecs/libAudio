@@ -463,6 +463,20 @@ impl MixState
 	{
 		self.ticks_count
 	}
+
+	pub fn apply_speed(&mut self, param: u8)
+	{
+		// Calculate the actual maximum speed that should be applied
+		let max_speed = if matches!(self.module_type, ModuleType::It | ModuleType::S3m) {
+			255
+		} else {
+			127
+		};
+		// If the parameter's reasonable, update the playback tick speed
+		if (1..=max_speed).contains(&param) {
+			self.speed = param;
+		}
+	}
 }
 
 #[inline]

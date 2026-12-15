@@ -814,19 +814,8 @@ impl<'a> Channel<'a>
 			Effect::PositionJump => *position_jump = Some(param),
 			// Likewise for pattern break
 			Effect::PatternBreak => *break_row = Some(param as u16),
-			// If this is the first tick on the row, apply the speed effect
-			Effect::Speed if mix_state.ticks() == 0 => {
-				// Calculate the actual maximum speed that should be applied
-				let max_speed = if matches!(mix_state.module_type, ModuleType::It | ModuleType::S3m) {
-					255
-				} else {
-					127
-				};
-				// If the parameter's reasonable, update the playback tick speed
-				if (1..=max_speed).contains(&param) {
-					mix_state.speed = param;
-				}
-			},
+			// If this is the first tick on the row, apply the speed change
+			Effect::Speed if mix_state.ticks() == 0 => mix_state.apply_speed(param),
 			Effect::ModExtended(effect) => self.apply_mod_extended(mix_state, sample_data, effect),
 			// If the parameter's not 0 and the tick count's a multiple of the parameter, apply retrigger
 			Effect::Retrigger if param != 0 && mix_state.ticks().is_multiple_of(param as u32) => {
