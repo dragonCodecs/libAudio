@@ -1574,7 +1574,7 @@ void ModuleFile::CreateStereoMix(uint32_t count)
 				buff += SampleCount * 2;
 			else
 			{
-				MixInterface MixFunc = MixFunctionTable[/*Flags*/MIX_NOSRC | (channel->RampLength ? MIX_RAMP : 0) |
+				MixInterface MixFunc = MixFunctionTable[(channel->RampLength ? MIX_RAMP : 0) |
 					(channel->Sample->Get16Bit() ? MIX_16BIT : 0) | (channel->Sample->GetStereo() ? MIX_STEREO : 0)];
 				int *BuffMax = buff + (SampleCount * 2U);
 				channel->DCOffsR = -((BuffMax - 2U)[0]);

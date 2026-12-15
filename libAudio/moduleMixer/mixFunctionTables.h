@@ -5,23 +5,21 @@
 
 #include "mixFunctions.h"
 
-#define MIX_NOSRC		0x00
 #define MIX_RAMP		0x01
-#define MIX_LINEARSRC	0x02
-#define MIX_STEREO		0x04
-#define MIX_16BIT		0x08
+#define MIX_STEREO		0x02
+#define MIX_16BIT		0x04
 
 const std::array<MixInterface, 16> MixFunctionTable
 {{
 	//// 8-bit ////
 	// Mono
-	Mono8BitMix, Mono8BitRampMix, Mono8BitLinearMix, Mono8BitLinearRampMix,
+	Mono8BitMix, Mono8BitRampMix,
 	// Stereo
-	Stereo8BitMix, Stereo8BitRampMix, NULL, NULL,
+	Stereo8BitMix, Stereo8BitRampMix,
 	//// 16-bit ////
-	Mono16BitMix, Mono16BitRampMix, Mono16BitLinearMix, Mono16BitLinearRampMix,
+	Mono16BitMix, Mono16BitRampMix,
 	// Stereo
-	Stereo16BitMix, Stereo16BitRampMix, NULL, NULL,
+	Stereo16BitMix, Stereo16BitRampMix,
 }};
 
 #endif /*LIBAUDIO_MODULEMIXER_MIXFUNCTIONTABLES_H*/

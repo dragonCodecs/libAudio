@@ -27,24 +27,6 @@ inline samplePair_t monoSample(const int16_t *const buffer, const uint32_t posit
 	return {sample, sample};
 }
 
-inline samplePair_t monoLinearSample(const int8_t *const buffer, const uint32_t position) noexcept
-{
-	const auto positionLow{uint8_t(position >> 8U)};
-	const auto firstSample{monoSample(buffer, position).first};
-	const auto secondSample{monoSample(buffer, position + (1U << 16U)).first};
-	const auto sample{static_cast<int16_t>((firstSample << 7U) + (positionLow * (secondSample - firstSample)))};
-	return {sample, sample};
-}
-
-inline samplePair_t monoLinearSample(const int16_t *const buffer, const uint32_t position) noexcept
-{
-	const auto positionLow{uint8_t(position >> 8U)};
-	const auto firstSample{monoSample(buffer, position).first};
-	const auto secondSample{monoSample(buffer, position + (1U << 16U)).first};
-	const auto sample{static_cast<int16_t>(firstSample + ((positionLow * (secondSample - firstSample)) >> 9U))};
-	return {sample, sample};
-}
-
 inline samplePair_t stereoSample(const int8_t *const buffer, const uint32_t position) noexcept
 {
 	const auto shiftedPosition{(position >> 16U) << 1U};
@@ -124,21 +106,11 @@ static void Mono8BitMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
 static void Mono8BitRampMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
 	{ sampleLoop<int8_t>(*chn, Buff, BuffMax, monoSample, rampMono); }
 
-static void Mono8BitLinearMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
-	{ sampleLoop<int8_t>(*chn, Buff, BuffMax, monoLinearSample, storeMono); }
-static void Mono8BitLinearRampMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
-	{ sampleLoop<int8_t>(*chn, Buff, BuffMax, monoLinearSample, rampMono); }
-
 // Mono 16-bit
 static void Mono16BitMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
 	{ sampleLoop<int16_t>(*chn, Buff, BuffMax, monoSample, storeMono); }
 static void Mono16BitRampMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
 	{ sampleLoop<int16_t>(*chn, Buff, BuffMax, monoSample, rampMono); }
-
-static void Mono16BitLinearMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
-	{ sampleLoop<int16_t>(*chn, Buff, BuffMax, monoLinearSample, storeMono); }
-static void Mono16BitLinearRampMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
-	{ sampleLoop<int16_t>(*chn, Buff, BuffMax, monoLinearSample, rampMono); }
 
 // Stereo 8-bit
 static void Stereo8BitMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
