@@ -842,6 +842,8 @@ impl<'a> Channel<'a>
 				// Apply a bound on the parameter and set the global volume
 				mix_state.global_volume = param.clamp(0, 128) as u16;
 			},
+			// If this is the start tick for this effect
+			Effect::Panning if mix_state.ticks() == self.start_tick => self.panning(mix_state, param),
 			Effect::FineVibrato => self.vibrato(param, 1),
 			// If this is the first tick on the row, apply tremor
 			Effect::Tremor if mix_state.ticks() == 0 => {
@@ -1536,6 +1538,25 @@ impl<'a> Channel<'a>
 		}
 		// Mark the channel for having tremolo
 		self.flags |= ChannelFlags::Tremolo;
+	}
+
+	fn panning(&mut self, mix_state: &MixState, param: u8)
+	{
+		// If this is a Protracker or Impulse Tracker module
+		if matches!(mix_state.module_type, ModuleType::Mod | ModuleType::It) {
+			// Slam the parameter straight into the panning setting
+			self.raw_panning = param as u16;
+		// Otherwise if it's a normal panning amount, scale and apply it
+		} else if param <= 128 {
+			self.raw_panning = (param as u16) << 1;
+		// Otherwise if it's the special marker value for surround sound
+		} else if param == 164 {
+			// Setup for surround sound panning
+			self.raw_panning = 128;
+			self.flags |= ChannelFlags::Surround;
+		}
+		// Mark the channel for a fast volume ramp to accomodate the panning change
+		self.flags |= ChannelFlags::FastVolumeRamp;
 	}
 
 	fn sample_volume_slide(&mut self, mix_state: &MixState, mut param: u8)
