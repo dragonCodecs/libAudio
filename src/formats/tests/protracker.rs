@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
-use std::fs;
 use std::fs::File;
 use std::io::Write;
+use std::{fs, io};
 
 use rand::Rng;
 use rand::rand_core::UnwrapErr;
 use rand::rngs::SysRng;
 
-use super::Protracker;
+use super::{Error, Protracker};
+use crate::tracker::LoaderError;
 
 #[test]
 fn read_mod()
@@ -34,4 +35,14 @@ fn read_mod()
 	assert_eq!(info.bits_per_sample, 16);
 	assert_eq!(info.channels, 2);
 	assert_eq!(info.title, "    folk'n'storm");
+}
+
+#[test]
+fn error_display()
+{
+	let error = Error::from(io::Error::new(io::ErrorKind::UnexpectedEof, "EOF"));
+	assert_eq!(error.to_string(), "I/O error: EOF");
+	let error = Error::from(LoaderError::from(io::Error::new(io::ErrorKind::UnexpectedEof, "EOF")));
+	assert_eq!(error.to_string(), "Module loading error - I/O error: EOF");
+	assert_eq!(Error::InvalidMOD.to_string(), "Invalid MOD file");
 }
