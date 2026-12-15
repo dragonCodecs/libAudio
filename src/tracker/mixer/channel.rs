@@ -1577,7 +1577,7 @@ impl<'a> Channel<'a>
 		// If this is a Scream Tracker or Impulse Tracker module
 		if matches!(mix_state.module_type, ModuleType::S3m | ModuleType::Stm | ModuleType::It) {
 			// Check and see if this is a fine slide of some kind
-			if (slide_low) == 0x0f {
+			if slide_low == 0x0f {
 				// See if this is a fine slide up
 				if slide_high != 0 {
 					// It is, so apply the slide using the provided lambda and exit
@@ -1592,7 +1592,7 @@ impl<'a> Channel<'a>
 				}
 			} else if slide_high == 0xf0 {
 				// Sef if this is a fine slide down
-				if (slide_low) != 0 {
+				if slide_low != 0 {
 					// It is, so apply the slide using the provided lambda and exit
 					self.fine_sample_volume_slide(mix_state, slide_low, |volume, adjust| volume - adjust as u16);
 					return;
@@ -1609,7 +1609,7 @@ impl<'a> Channel<'a>
 		if mix_state.ticks() > self.start_tick || mix_state.header_flags.contains(HeaderFlags::FastSlides) {
 			// Check if this is a slide up and apply that
 			if slide_high != 0 && slide_low == 0 {
-				volume += (slide_high >> 1) as u16;
+				volume += (slide_high >> 3) as u16;
 			// Otherwise check if it's a slide down and apply that
 			} else if slide_low != 0 && slide_high == 0 {
 				volume -= (slide_low << 1) as u16;
