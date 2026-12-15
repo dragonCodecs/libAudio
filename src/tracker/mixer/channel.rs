@@ -1550,14 +1550,18 @@ impl<'a> Channel<'a>
 		// Grab the current volume to build from
 		let mut volume = self.raw_volume as u16;
 
+		// Extract the low and high nibbles of the slide parameter
+		let slide_low = param & 0x0f;
+		let slide_high = param & 0xf0;
+
 		// If this is a Scream Tracker or Impulse Tracker module
 		if matches!(mix_state.module_type, ModuleType::S3m | ModuleType::Stm | ModuleType::It) {
 			// Check and see if this is a fine slide of some kind
-			if (param & 0x0f) == 0x0f {
+			if (slide_low) == 0x0f {
 				// See if this is a fine slide up
-				if (param & 0xf0) != 0 {
-					// It is, so apply the slide using the provided lambda
-					self.fine_sample_volume_slide(mix_state, param >> 4, |volume, adjust| volume + adjust as u16);
+				if slide_high != 0 {
+					// It is, so apply the slide using the provided lambda and exit
+					self.fine_sample_volume_slide(mix_state, slide_high >> 4, |volume, adjust| volume + adjust as u16);
 					return;
 				// If it was not and this is the start tick without fast slides
 				} else if mix_state.ticks() == self.start_tick &&
@@ -1566,11 +1570,11 @@ impl<'a> Channel<'a>
 					// Make an adjustment so this value applies correctly
 					volume -= 0x1e;
 				}
-			} else if (param & 0xf0) == 0xf0 {
+			} else if slide_high == 0xf0 {
 				// Sef if this is a fine slide down
-				if (param & 0x0f) != 0 {
-					// It is, so apply the slide using the provided lambda
-					self.fine_sample_volume_slide(mix_state, param & 0x0f, |volume, adjust| volume - adjust as u16);
+				if (slide_low) != 0 {
+					// It is, so apply the slide using the provided lambda and exit
+					self.fine_sample_volume_slide(mix_state, slide_low, |volume, adjust| volume - adjust as u16);
 					return;
 				// If it was not and this is the start tick without fast slides
 				} else if mix_state.ticks() == self.start_tick &&
@@ -1584,11 +1588,11 @@ impl<'a> Channel<'a>
 		// If we're past the first tick, or we're running fast slides
 		if mix_state.ticks() > self.start_tick || mix_state.header_flags.contains(HeaderFlags::FastSlides) {
 			// Check if this is a slide up and apply that
-			if (param & 0xf0) != 0 && (param & 0x0f) == 0 {
-				volume += ((param & 0xf0) >> 1) as u16;
+			if slide_high != 0 && slide_low == 0 {
+				volume += (slide_high >> 1) as u16;
 			// Otherwise check if it's a slide down and apply that
-			} else if (param & 0x0f) != 0 && (param & 0xf0) == 0 {
-				volume -= ((param & 0x0f) << 1) as u16;
+			} else if slide_low != 0 && slide_high == 0 {
+				volume -= (slide_low << 1) as u16;
 			}
 			// If this is a Protracker module, apply this as a fast volume ramp
 			if mix_state.module_type == ModuleType::Mod {
