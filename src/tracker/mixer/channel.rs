@@ -65,7 +65,6 @@ pub struct Channel<'a>
 	increment: I16d16,
 	portamento_target: u32,
 	portamento: u8,
-	#[allow(unused)]
 	portamento_slide: u8,
 	arpeggio: u8,
 	extended_command: u8,
@@ -765,6 +764,7 @@ impl<'a> Channel<'a>
 			},
 			Effect::PortamentoUp => self.portamento_up(mix_state, param),
 			Effect::PortamentoDown => self.portamento_down(mix_state, param),
+			Effect::TonePortamento => self.tone_portamento(mix_state, param),
 			// If this is the start tick for the effect
 			Effect::Offset if mix_state.ticks() == self.start_tick => {
 				// Adjust the sample playback position based on the offset value
@@ -1311,6 +1311,63 @@ impl<'a> Channel<'a>
 			// Re-bound the note period in the minimum note period
 			if self.period > mix_state.max_period {
 				self.period = mix_state.max_period;
+			}
+		}
+	}
+
+	fn tone_portamento(&mut self, mix_state: &MixState, param: u8)
+	{
+		// Save the parameter if it's not 0
+		if param != 0 {
+			self.portamento_slide = param;
+		}
+		self.flags |= ChannelFlags::Portamento;
+		// If we have valid parameters, and this is not the start tick for the effect
+		if self.period != 0 && self.portamento_target != 0 && mix_state.ticks() != self.start_tick {
+			// Determine if this should be a slide up or down
+			if self.period < self.portamento_target {
+				// Note is currently playing higher pitched than we're aiming for, slide down
+				let delta = if mix_state.header_flags.contains(HeaderFlags::LinearSlides) {
+					// Compute the slide and turn it into an amount to apply
+					let slide = linear_slide_up_period(self.period, self.portamento_slide) as i32 - self.period as i32;
+					// Bound the slide properly so we don't overshoot
+					if slide < 1 {
+						1
+					} else {
+						slide as u32
+					}
+				} else {
+					// Convert the slide factor directly into an amount to apply
+					(self.portamento_slide as u32) << 2
+				};
+				// If this overshots, adjust so we hit the target exactly
+				if self.portamento_target - self.period < delta {
+					self.period = self.portamento_target;
+				} else {
+					self.period += delta;
+				}
+			} else if self.period > self.portamento_target {
+				// Note is currently playing lower ptiched than we're aiming for, slide up
+				let delta = if mix_state.header_flags.contains(HeaderFlags::LinearSlides) {
+					// Compute the slide and turn it into an amount to apply
+					let slide =
+						linear_slide_down_period(self.period, self.portamento_slide) as i32 - self.period as i32;
+					// Bound the slide properly so we don't overshoot
+					if slide > -1 {
+						1
+					} else {
+						-slide as u32
+					}
+				} else {
+					// Convert the slide factor directly into an amount to apply
+					(self.portamento_slide as u32) << 2
+				};
+				// If this overshots, adjust so we hit the target exactly
+				if self.period - self.portamento_target < delta {
+					self.period = self.portamento_target;
+				} else {
+					self.period -= delta;
+				}
 			}
 		}
 	}
