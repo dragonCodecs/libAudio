@@ -844,6 +844,15 @@ impl<'a> Channel<'a>
 				mix_state.global_volume = param.clamp(0, 128) as u16;
 			},
 			Effect::FineVibrato => self.vibrato(param, 1),
+			// If this is the first tick on the row, apply tremor
+			Effect::Tremor if mix_state.ticks() == 0 => {
+				// If the parameter is valid, store it
+				if param != 0 {
+					self.tremor = param;
+				}
+				// Mark the channel as having tremor applied
+				self.flags |= ChannelFlags::Tremor;
+			},
 			Effect::Panbrello => self.panbrello(param),
 			// For everything else, do nothing
 			_ => {},
