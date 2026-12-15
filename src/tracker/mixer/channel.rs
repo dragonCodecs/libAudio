@@ -5,15 +5,14 @@ use std::rc::Rc;
 
 use bitmask_enum::bitmask;
 
-use self::frequency_tables::{MOD_PERIODS, MOD_TUNED_PERIODS, S3M_PERIODS};
+use self::frequency_tables::{MOD_PERIODS, MOD_TUNED_PERIODS, S3M_PERIODS, S3M_SPEED_TABLE};
 use self::mix_functions::MixFunctions;
 use super::wave_tables::{FT2_VIBRATO_TABLE, RAMP_DOWN_TABLE, RANDOM_TABLE, SINUS_TABLE, SQUARE_TABLE};
 use super::{
-	MixState, fine_linear_slide_down_period, fine_linear_slide_up_period, linear_slide_down, linear_slide_down_period,
-	linear_slide_up, linear_slide_up_period,
+	Clip, MixState, fine_linear_slide_down_period, fine_linear_slide_up_period, linear_slide_down,
+	linear_slide_down_period, linear_slide_up, linear_slide_up_period,
 };
 use crate::console;
-use crate::tracker::mixer::channel::frequency_tables::S3M_SPEED_TABLE;
 use crate::tracker::{
 	Command, Effect, EffectMod, EffectS3m, Header, HeaderFlags, MixKind, ModuleType, Sample, SampleAllocation,
 };
@@ -1600,7 +1599,7 @@ impl<'a> Channel<'a>
 			}
 		}
 		// Clip the computed volume and apply it
-		self.raw_volume = volume.clamp(0, 128) as u8;
+		self.raw_volume = volume.clip(0, 128) as u8;
 	}
 
 	fn fine_sample_volume_slide(&mut self, mix_state: &MixState, mut param: u8, op: impl Fn(u16, u8) -> u16)
@@ -1620,7 +1619,7 @@ impl<'a> Channel<'a>
 				self.flags |= ChannelFlags::FastVolumeRamp;
 			}
 			// Clip and store the volume calculated
-			self.raw_volume = volume.clamp(0, 128) as u8;
+			self.raw_volume = volume.clip(0, 128) as u8;
 		}
 	}
 
@@ -1655,7 +1654,7 @@ impl<'a> Channel<'a>
 
 		// If the volume has change as a result, clip and apply it back to the channel
 		if volume != self.channel_volume {
-			self.channel_volume = volume.clamp(0, 64);
+			self.channel_volume = volume.clip(0, 64);
 		}
 	}
 
@@ -1692,7 +1691,7 @@ impl<'a> Channel<'a>
 
 		// If the volume has change as a result, clip and apply it back to the channel
 		if volume != mix_state.global_volume {
-			mix_state.global_volume = volume.clamp(0, 128);
+			mix_state.global_volume = volume.clip(0, 128);
 		}
 	}
 
