@@ -10,8 +10,6 @@
 
 typedef void (*MixInterface)(channel_t *, int *, int *);
 
-constexpr static const uint32_t syncPhases{4096U};
-
 const std::array<int16_t, 1024> FastSinc
 {{
     0, 16384,     0,     0,   -31, 16383,    32,     0,   -63, 16381,    65,     0,   -93, 16378,   100,    -1,
@@ -79,45 +77,6 @@ const std::array<int16_t, 1024> FastSinc
    -7,   287, 16344,  -240,    -5,   247, 16353,  -211,    -4,   209, 16361,  -183,    -3,   172, 16368,  -153,
    -1,   135, 16374,  -124,    -1,   100, 16378,   -93,     0,    65, 16381,   -63,     0,    32, 16383,   -31,
 }};
-
-double zero(double y)
-{
-	double s = 1;
-	double ds = 1;
-	double d = 0;
-
-	do
-	{
-		d = d + 2;
-		ds = ds * (y * y) / (d * d);
-		s = s + ds;
-	}
-	while (ds > 1e-7 * s);
-	return s;
-}
-
-void getsinc(short **p_Sinc, double Beta, double LowPassFactor)
-{
-	double ZeroBeta = zero(Beta);
-	double LPAt = 4.0 * atan(1.0) * LowPassFactor;
-	short *Sinc = *p_Sinc = (short *)malloc(sizeof(short) * syncPhases * 8);
-	for (uint32_t i = 0; i < 8U * syncPhases; i++)
-	{
-		double FSinc;
-		int x = 7U - (i & 7U), n;
-		x = (x * syncPhases) + (i >> 3U);
-		if (x == 4 * syncPhases)
-			FSinc = 1.0;
-		else
-		{
-			double y = (x - (4 * syncPhases)) * (1.0 / syncPhases);
-			FSinc = sin(y * LPAt) * zero(Beta * sqrt(1 - y * y * (1.0 / 16.0))) / (ZeroBeta * y * LPAt);
-		}
-		n = (int)(FSinc * LowPassFactor * (16384 * 256));
-		*Sinc = static_cast<short>((n + 0x80U) >> 8U);
-		Sinc++;
-	}
-}
 
 using samplePair_t = std::pair<int16_t, int16_t>;
 template<typename T> using sampleFn_t = samplePair_t(const T *const, const uint32_t);
@@ -254,45 +213,6 @@ template<typename T> inline void sampleLoop(channel_t &channel, int32_t *begin, 
 	channel.rightVol = static_cast<uint8_t>(rightVol);
 }
 
-template<typename T> inline void sampleFilterLoop(channel_t &channel, int32_t *begin, const int32_t *const end,
-	sampleFn_t<T> sample, storeFn_t store) noexcept
-{
-	auto position{channel.PosLo};
-	const auto increment{channel.increment.iValue};
-	const auto *sampleData = reinterpret_cast<T *>(channel.SampleData) + channel.Pos;
-	if (channel.Sample->GetStereo())
-		sampleData += channel.Pos;
-	uint32_t leftVol{channel.leftVol};
-	uint32_t rightVol{channel.rightVol};
-	auto fltY1{channel.Filter_Y1};
-	auto fltY2{channel.Filter_Y2};
-	do
-	{
-		auto samples{sample(sampleData, position)};
-
-		// TODO: Figure out how this is actually supposed to work and fix it up as this is terrible.
-		auto fltY
-		{
-			(samples.first * channel.Filter_A0 + fltY1 * channel.Filter_B0 + fltY2 * channel.Filter_B1 + 4096) >> 13U
-		};
-
-		fltY2 = fltY1;
-		fltY1 = fltY - (samples.first & channel.Filter_HP);
-		samples = {static_cast<T>(fltY), static_cast<T>(fltY)};
-
-		store(channel, begin, samples.first, samples.second, leftVol, rightVol);
-		begin += 2U;
-		position += increment;
-	}
-	while (begin < end);
-	channel.Pos += position >> 16U;
-	channel.PosLo = position & 0xFFFFU;
-	channel.leftVol = static_cast<uint8_t>(leftVol);
-	channel.rightVol = static_cast<uint8_t>(rightVol);
-	channel.Filter_Y1 = fltY1;
-	channel.Filter_Y2 = fltY2;
-}
-
 // Interfaces
 // Mono 8-bit
 static void Mono8BitMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
@@ -325,39 +245,6 @@ static void Mono16BitHQMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
 	{ sampleLoop<int16_t>(*chn, Buff, BuffMax, monoHighQualitySample, storeMono); }
 static void Mono16BitHQRampMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
 	{ sampleLoop<int16_t>(*chn, Buff, BuffMax, monoHighQualitySample, rampMono); }
-
-// Filter Interfaces
-// Mono 8-bit
-static void FilterMono8BitMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
-	{ sampleFilterLoop<int8_t>(*chn, Buff, BuffMax, monoSample, storeMono); }
-static void FilterMono8BitRampMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
-	{ sampleFilterLoop<int8_t>(*chn, Buff, BuffMax, monoSample, rampMono); }
-
-static void FilterMono8BitLinearMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
-	{ sampleFilterLoop<int8_t>(*chn, Buff, BuffMax, monoLinearSample, storeMono); }
-static void FilterMono8BitLinearRampMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
-	{ sampleFilterLoop<int8_t>(*chn, Buff, BuffMax, monoLinearSample, rampMono); }
-
-static void FilterMono8BitHQMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
-	{ sampleFilterLoop<int8_t>(*chn, Buff, BuffMax, monoHighQualitySample, storeMono); }
-static void FilterMono8BitHQRampMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
-	{ sampleFilterLoop<int8_t>(*chn, Buff, BuffMax, monoHighQualitySample, rampMono); }
-
-// Mono 16-bit
-static void FilterMono16BitMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
-	{ sampleFilterLoop<int16_t>(*chn, Buff, BuffMax, monoSample, storeMono); }
-static void FilterMono16BitRampMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
-	{ sampleFilterLoop<int16_t>(*chn, Buff, BuffMax, monoSample, rampMono); }
-
-static void FilterMono16BitLinearMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
-	{ sampleFilterLoop<int16_t>(*chn, Buff, BuffMax, monoLinearSample, storeMono); }
-static void FilterMono16BitLinearRampMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
-	{ sampleFilterLoop<int16_t>(*chn, Buff, BuffMax, monoLinearSample, rampMono); }
-
-static void FilterMono16BitHQMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
-	{ sampleFilterLoop<int16_t>(*chn, Buff, BuffMax, monoHighQualitySample, storeMono); }
-static void FilterMono16BitHQRampMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
-	{ sampleFilterLoop<int16_t>(*chn, Buff, BuffMax, monoHighQualitySample, rampMono); }
 
 // Stereo 8-bit
 static void Stereo8BitMix(channel_t *chn, int *Buff, int *BuffMax) noexcept
