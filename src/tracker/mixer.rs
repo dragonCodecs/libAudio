@@ -52,6 +52,12 @@ struct MixState
 	pattern_delay: u8,
 }
 
+trait Clip
+{
+	/// Applies range clamping on a value, treating it as-if signed for how the min vs max rules apply
+	fn clip(self, min: Self, max: Self) -> Self;
+}
+
 impl ModuleMixer for ModuleFile<'_>
 {
 	fn init_mixer(&mut self, info: &mut FileInfo)
@@ -553,4 +559,55 @@ fn fine_linear_slide_down_period(period: u32, slide: u8) -> u32
 	let slide = ((Fixed32d32::from_negative(slide as u32) / 4) / 192).pow2() * 65535;
 	// Scale and recenter the resulting value, converting back to an int
 	(((period * slide) + 32768) / 65536).into()
+}
+
+impl Clip for u8
+{
+	fn clip(self, min: Self, max: Self) -> Self
+	{
+		// If the value is "negative", or less than the minimum, clamp it to the minimum
+		if (self & 0x80) != 0 || self < min {
+			min
+		// Otherwise if it exceeds the maximum, clamp it to the maximum
+		} else if self > max {
+			max
+		// Otherwise return the value back unharmed
+		} else {
+			self
+		}
+	}
+}
+
+impl Clip for u16
+{
+	fn clip(self, min: Self, max: Self) -> Self
+	{
+		// If the value is "negative", or less than the minimum, clamp it to the minimum
+		if (self & 0x8000) != 0 || self < min {
+			min
+		// Otherwise if it exceeds the maximum, clamp it to the maximum
+		} else if self > max {
+			max
+		// Otherwise return the value back unharmed
+		} else {
+			self
+		}
+	}
+}
+
+impl Clip for u32
+{
+	fn clip(self, min: Self, max: Self) -> Self
+	{
+		// If the value is "negative", or less than the minimum, clamp it to the minimum
+		if (self & 0x80000000) != 0 || self < min {
+			min
+		// Otherwise if it exceeds the maximum, clamp it to the maximum
+		} else if self > max {
+			max
+		// Otherwise return the value back unharmed
+		} else {
+			self
+		}
+	}
 }
