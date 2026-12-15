@@ -826,6 +826,7 @@ impl<'a> Channel<'a>
 					mix_state.speed = param;
 				}
 			},
+			Effect::ModExtended(effect) => self.apply_mod_extended(mix_state, effect),
 			// If the parameter's not 0 and the tick count's a multiple of the parameter, apply retrigger
 			Effect::Retrigger if param != 0 && mix_state.ticks().is_multiple_of(param as u32) => {
 				self.note_change(mix_state, sample_data, self.new_note, false);
@@ -853,6 +854,45 @@ impl<'a> Channel<'a>
 			Effect::FineVibrato => self.vibrato(param, 1),
 			Effect::Panbrello => self.panbrello(param),
 			// For everything else, do nothing
+			_ => {},
+		}
+	}
+
+	fn apply_mod_extended(&mut self, mix_state: &MixState, effect: EffectMod)
+	{
+		let param = self.row_param;
+
+		match effect {
+			// Filter commands are currently noop, but this should really be a 7kHz lowpass filter
+			EffectMod::Filter => {},
+			// If this is the start tick for the command, and we have valid params, apply the portamento up
+			EffectMod::FinePortamentoUp if mix_state.ticks() == self.start_tick && self.period != 0 && param != 0 => {
+				self.period -= (param as u32) << 2;
+				// Re-bound the note period in the minimum
+				if self.period < 56 {
+					self.period = 56;
+				}
+			},
+			// If this is the start tick for the command, and we have valid params, apply the portamento down
+			EffectMod::FinePortamentoUp if mix_state.ticks() == self.start_tick && self.period != 0 && param != 0 => {
+				self.period += (param as u32) << 2;
+				// Re-bound the note period in the maximum
+				if self.period > 7040 {
+					self.period = 7040;
+				}
+			},
+			EffectMod::Glissando => {
+				// Interpret the parameter as a bool, and apply glisando accordingly
+				if param == 0 {
+					self.flags &= !ChannelFlags::Glissando;
+				} else if param == 1 {
+					self.flags |= ChannelFlags::Glissando;
+				}
+			},
+			EffectMod::VibratoWaveform => self.vibrato_type = param & 0x07,
+			EffectMod::TremeloWaveform => self.tremolo_type = param & 0x07,
+			// If this is a Protracker module, invert the sample traversal direction on this command
+			EffectMod::InvertLoop if mix_state.module_type == ModuleType::Mod => self.increment.negate(),
 			_ => {},
 		}
 	}
