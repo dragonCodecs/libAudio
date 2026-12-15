@@ -905,6 +905,32 @@ impl<'a> Channel<'a>
 			EffectMod::Retrigger if param != 0 && mix_state.ticks().is_multiple_of(param as u32) => {
 				self.note_change(mix_state, sample_data, self.new_note, false);
 			},
+			// If the parameter is valid and this is the start tick for the effect, apply a fine volume up adjustment
+			EffectMod::FineVolumeUp if param != 0 && mix_state.ticks() == self.start_tick => {
+				// Adjust the parameter so it applies sufficiently
+				let param = param << 1;
+				// If the adjustment would not exceed the max sample volume
+				if 128 - param > self.raw_volume {
+					// Apply it to the channel
+					self.raw_volume += param;
+				} else {
+					// Otherwise apply the max
+					self.raw_volume = 128;
+				}
+			},
+			// If the parameter is valid and this is the start tick for the effect, apply a fine volume down adjustment
+			EffectMod::FineVolumeDown if param != 0 && mix_state.ticks() == self.start_tick => {
+				// Adjust the parameter so it applies sufficiently
+				let param = param << 1;
+				// If the adjustment would not exceed the min sample volume
+				if self.raw_volume > param {
+					// Apply it to the channel
+					self.raw_volume -= param;
+				} else {
+					// Otherwise apply the min
+					self.raw_volume = 0;
+				}
+			},
 			// If this is the tick the effect should be applied on, cut the playing note
 			EffectMod::Cut if mix_state.ticks() == param as u32 => {
 				self.raw_volume = 0;
