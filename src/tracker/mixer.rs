@@ -41,6 +41,7 @@ struct MixState
 	current_row: u16,
 	has_instruments: bool,
 	global_volume: u16,
+	global_volume_slide: u8,
 	min_period: u32,
 	max_period: u32,
 	header_flags: HeaderFlags,
@@ -388,6 +389,7 @@ impl ModuleMixer for ModuleFile<'_>
 		self.pattern_delay = mix_state.pattern_delay;
 		self.speed = mix_state.speed;
 		self.global_volume = mix_state.global_volume;
+		self.global_volume_slide = mix_state.global_volume_slide;
 		// Now apply navigation effects, so tick processing steers correctly
 		self.handle_navigation_effects(pattern_loop_row, break_row, position_jump)
 	}
@@ -446,6 +448,7 @@ impl MixState
 			current_row: module.current_row,
 			has_instruments: false, // XXX: Reserved for when we introduce instruments
 			global_volume: module.global_volume,
+			global_volume_slide: module.global_volume_slide,
 			min_period: module.min_period,
 			max_period: module.max_period,
 			header_flags: module.header.flags,

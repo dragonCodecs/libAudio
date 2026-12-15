@@ -807,6 +807,7 @@ impl<'a> Channel<'a>
 				self.sample_volume_slide(mix_state, param)
 			},
 			Effect::ChannelVolumeSlide => self.channel_volume_slide(mix_state, param),
+			Effect::GlobalVolumeSlide => self.global_volume_slide(mix_state, param),
 			// If this is a position jump, load the parameter in for that
 			Effect::PositionJump => *position_jump = Some(param),
 			// Likewise for pattern break
@@ -1561,6 +1562,43 @@ impl<'a> Channel<'a>
 		// If the volume has change as a result, clip and apply it back to the channel
 		if volume != self.channel_volume {
 			self.channel_volume = volume.clamp(0, 64);
+		}
+	}
+
+	fn global_volume_slide(&mut self, mix_state: &mut MixState, mut param: u8)
+	{
+		// Reconstitute the parameter value if needed, store it otherwise
+		if param == 0 {
+			param = mix_state.global_volume_slide;
+		} else {
+			mix_state.global_volume_slide = param;
+		}
+		// Grab the current volume to build from
+		let mut volume = mix_state.global_volume;
+
+		// Extract the low and high nibbles of the slide parameter
+		let slide_low = param & 0x0f;
+		let slide_high = param & 0xf0;
+		// Apply the slide in a mode that depens on ticks and the parameter halfs
+		if slide_high == 0xf0 && slide_low != 0 {
+			if mix_state.ticks() == 0 {
+				volume -= slide_low as u16;
+			}
+		} else if slide_low == 0x0f && slide_high != 0 {
+			if mix_state.ticks() == 0 {
+				volume += (slide_high >> 4) as u16;
+			}
+		} else if mix_state.ticks() != 0 {
+			if slide_low != 0 {
+				volume -= slide_low as u16;
+			} else {
+				volume += (slide_high >> 4) as u16;
+			}
+		}
+
+		// If the volume has change as a result, clip and apply it back to the channel
+		if volume != mix_state.global_volume {
+			mix_state.global_volume = volume.clamp(0, 128);
 		}
 	}
 
