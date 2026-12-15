@@ -4,7 +4,7 @@
 use self::channel::Channel;
 use self::fixed_point::Fixed32d32;
 use super::loop_scanner::LoopScanner;
-use super::{HeaderFlags, MIX_BUFFER_SIZE, MixerError, ModuleFile, ModuleType};
+use super::{HeaderFlags, MIX_BUFFER_SIZE, MixKind, MixerError, ModuleFile, ModuleType};
 use crate::FileInfo;
 
 pub(super) mod channel;
@@ -45,7 +45,7 @@ struct MixState
 	max_period: u32,
 	header_flags: HeaderFlags,
 	sample_rate: u32,
-	mix_channels: u8,
+	mix_channels: MixKind,
 	samples_to_mix: usize,
 }
 
@@ -54,7 +54,7 @@ impl ModuleMixer for ModuleFile<'_>
 	fn init_mixer(&mut self, info: &mut FileInfo)
 	{
 		self.mix_sample_rate = info.sample_rate;
-		self.mix_channels = info.channels;
+		self.mix_channels = MixKind::new(info);
 		self.mix_bits_per_sample = info.bits_per_sample;
 		self.speed = self.header.initial_speed;
 		self.tempo = self.header.initial_tempo;
@@ -113,7 +113,7 @@ impl ModuleMixer for ModuleFile<'_>
 
 	fn mix(&mut self, buffer: &mut [u8]) -> Result<usize, MixerError>
 	{
-		let bytes_per_sample = (self.mix_bits_per_sample / 8) as u16 * self.mix_channels as u16;
+		let bytes_per_sample = (self.mix_bits_per_sample / 8) as u16 * self.mix_channels.as_u16();
 		let mut max_samples = buffer.len() / bytes_per_sample as usize;
 
 		// If we calculate we can't fit any samples in the buffer, fail gracefully
@@ -146,7 +146,7 @@ impl ModuleMixer for ModuleFile<'_>
 			// Reset the sound buffer with a fill that compensates for DC offset from the previous buffer
 			self.dc_fixing_fill(sample_count);
 			// If we're in stereo then double the sample count
-			if self.mix_channels == 2 {
+			if self.mix_channels == MixKind::Stereo {
 				sample_count *= 2;
 				self.create_stereo_mix(count);
 			} else {
@@ -162,7 +162,7 @@ impl ModuleMixer for ModuleFile<'_>
 		if samples_mixed == 0 {
 			Err(MixerError::EndOfFile)
 		} else {
-			Ok(samples_mixed * (self.mix_bits_per_sample as usize / 8) * self.mix_channels as usize)
+			Ok(samples_mixed * (self.mix_bits_per_sample as usize / 8) * self.mix_channels.as_usize())
 		}
 	}
 

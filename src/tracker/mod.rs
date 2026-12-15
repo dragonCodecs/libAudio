@@ -51,7 +51,7 @@ pub struct ModuleFile<'a>
 	samples_to_mix: usize,
 	min_period: u32,
 	max_period: u32,
-	mix_channels: u8,
+	mix_channels: MixKind,
 	current_row: u16,
 	next_row: u16,
 	rows_in_pattern: u16,
@@ -88,6 +88,13 @@ pub enum ModuleType
 	FC1x,
 	#[allow(unused)]
 	It,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MixKind
+{
+	Mono,
+	Stereo,
 }
 
 pub struct Header
@@ -415,7 +422,7 @@ impl<'a> ModuleFile<'a>
 			samples_to_mix: 0,
 			min_period,
 			max_period,
-			mix_channels: 0,
+			mix_channels: MixKind::Mono,
 			current_row: 0,
 			next_row: 0,
 			rows_in_pattern: 0,
@@ -454,6 +461,31 @@ impl<'a> ModuleFile<'a>
 			info.title = self.header.name.clone();
 		}
 		info
+	}
+}
+
+impl MixKind
+{
+	pub fn new(info: &FileInfo) -> Self
+	{
+		if info.channels == 1 {
+			Self::Mono
+		} else {
+			Self::Stereo
+		}
+	}
+
+	pub fn as_usize(&self) -> usize
+	{
+		match self {
+			Self::Mono => 1,
+			Self::Stereo => 2,
+		}
+	}
+
+	pub fn as_u16(&self) -> u16
+	{
+		self.as_usize() as u16
 	}
 }
 

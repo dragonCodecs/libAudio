@@ -14,7 +14,7 @@ use super::{
 };
 use crate::console;
 use crate::tracker::{
-	Command, Effect, EffectMod, EffectS3m, Header, HeaderFlags, ModuleType, Sample, SampleAllocation,
+	Command, Effect, EffectMod, EffectS3m, Header, HeaderFlags, MixKind, ModuleType, Sample, SampleAllocation,
 };
 
 pub(crate) mod frequency_tables;
@@ -559,7 +559,7 @@ impl<'a> Channel<'a>
 		};
 		if self.sample_data.is_some() {
 			// If we're mixing in stereo and the channel's not in surround sound mode
-			if mix_state.mix_channels == 2 && !self.flags.contains(ChannelFlags::Surround) {
+			if mix_state.mix_channels == MixKind::Stereo && !self.flags.contains(ChannelFlags::Surround) {
 				// Calculate the new channel volumes based on the panning
 				self.new_left_volume = ((self.volume as u16 * self.panning) >> 8) as u8;
 				self.new_right_volume = ((self.volume as u16 * (256 - self.panning)) >> 8) as u8;
