@@ -3,7 +3,7 @@
 
 use std::fs::File;
 use std::io::Write;
-use std::{fs, io};
+use std::{assert_matches, fs, io};
 
 use rand::Rng;
 use rand::rand_core::UnwrapErr;
@@ -29,7 +29,7 @@ fn read_sndh()
 	let file = Sndh::open_read(&file_name);
 	// Clean up and unpack the result
 	assert!(fs::remove_file(&file_name).is_ok());
-	let file = file.unwrap();
+	let mut file = file.unwrap();
 	// Test the playback buffer is valid
 	assert_eq!(file.playback_buffer().len(), 8192);
 	// Extract the FileInfo that was created and validate it
@@ -38,6 +38,11 @@ fn read_sndh()
 	assert_eq!(info.sample_rate, 48000);
 	assert_eq!(info.bits_per_sample, 16);
 	assert_eq!(info.channels, 1);
+	// Then read out the samples and check they're okay
+	let mut buffer = [0; 192000];
+	assert_matches!(file.fill_buffer(&mut buffer), Ok(192000));
+	// Check that trying to fill the buffer again results in an EOF error
+	assert_matches!(file.fill_buffer(&mut buffer), Err(Error::EndOfFile));
 }
 
 #[test]
