@@ -877,3 +877,9 @@ impl Display for MixerError
 		}
 	}
 }
+
+#[cfg(test)]
+mod tests
+{
+	include!("tests/tracker.rs");
+}
