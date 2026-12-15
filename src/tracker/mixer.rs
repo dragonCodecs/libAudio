@@ -37,7 +37,7 @@ struct MixState
 {
 	module_type: ModuleType,
 	ticks_count: u32,
-	pub pattern_delay: u8,
+	pattern_delay: u8,
 	current_row: u16,
 	has_instruments: bool,
 	global_volume: u16,
