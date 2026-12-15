@@ -36,20 +36,20 @@ pub trait ModuleMixer
 struct MixState
 {
 	module_type: ModuleType,
-	ticks_count: u32,
-	pattern_delay: u8,
-	current_row: u16,
+	header_flags: HeaderFlags,
 	has_instruments: bool,
-	global_volume: u16,
-	global_volume_slide: u8,
+	sample_rate: u32,
+	ticks_count: u32,
+	samples_to_mix: usize,
 	min_period: u32,
 	max_period: u32,
-	header_flags: HeaderFlags,
-	sample_rate: u32,
 	mix_channels: MixKind,
-	samples_to_mix: usize,
+	current_row: u16,
 	speed: u8,
 	tempo: u8,
+	global_volume: u16,
+	global_volume_slide: u8,
+	pattern_delay: u8,
 }
 
 impl ModuleMixer for ModuleFile<'_>
@@ -445,23 +445,24 @@ impl MixState
 	{
 		Self {
 			module_type: module.module_type,
-			ticks_count: module.tick_count,
-			pattern_delay: module.pattern_delay,
-			current_row: module.current_row,
+			header_flags: module.header.flags,
 			has_instruments: false, // XXX: Reserved for when we introduce instruments
-			global_volume: module.global_volume,
-			global_volume_slide: module.global_volume_slide,
+			sample_rate: module.mix_sample_rate,
+			ticks_count: module.tick_count,
+			samples_to_mix: module.samples_to_mix,
 			min_period: module.min_period,
 			max_period: module.max_period,
-			header_flags: module.header.flags,
-			sample_rate: module.mix_sample_rate,
 			mix_channels: module.mix_channels,
-			samples_to_mix: module.samples_to_mix,
+			current_row: module.current_row,
 			speed: module.speed,
 			tempo: module.tempo,
+			global_volume: module.global_volume,
+			global_volume_slide: module.global_volume_slide,
+			pattern_delay: module.pattern_delay,
 		}
 	}
 
+	#[must_use]
 	pub fn ticks(&self) -> u32
 	{
 		self.ticks_count

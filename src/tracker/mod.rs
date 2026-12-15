@@ -68,7 +68,6 @@ pub struct ModuleFile<'a>
 	mixer_channels: Box<[usize]>,
 
 	global_volume: u16,
-	#[allow(unused)]
 	global_volume_slide: u8,
 	pattern_delay: u8,
 	frame_delay: u8,
@@ -86,7 +85,6 @@ pub enum ModuleType
 	Aon,
 	#[allow(unused)]
 	FC1x,
-	#[allow(unused)]
 	It,
 }
 
@@ -104,12 +102,10 @@ pub struct Header
 	#[allow(unused)]
 	pub remark: String,
 	pub sample_count: u16,
-	#[allow(unused)]
 	pub instrument_count: u16,
 	pub pattern_count: u16,
 	pub channels: u8,
 	pub orders: Box<[u8]>,
-	#[allow(unused)]
 	pub panning: Box<[u16]>,
 	pub flags: HeaderFlags,
 
