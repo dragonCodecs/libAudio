@@ -13,6 +13,7 @@ use super::{
 	linear_slide_up, linear_slide_up_period,
 };
 use crate::console;
+use crate::tracker::mixer::channel::frequency_tables::S3M_SPEED_TABLE;
 use crate::tracker::{
 	Command, Effect, EffectMod, EffectS3m, Header, HeaderFlags, MixKind, ModuleType, Sample, SampleAllocation,
 };
@@ -890,6 +891,15 @@ impl<'a> Channel<'a>
 				}
 			},
 			EffectMod::VibratoWaveform => self.vibrato_type = param & 0x07,
+			// If this is the starting tick for the effect, apply a fine tune
+			EffectMod::Finetune if mix_state.ticks() == self.start_tick => {
+				self.c4_speed = S3M_SPEED_TABLE[param as usize] as u32;
+				self.fine_tune = param;
+				// If the note to be tuned is not silent, calculate its new tuning
+				if self.period != 0 {
+					self.period = self.period_from_note(mix_state, self.note);
+				}
+			},
 			EffectMod::TremeloWaveform => self.tremolo_type = param & 0x07,
 			// If this is a Protracker module, invert the sample traversal direction on this command
 			EffectMod::InvertLoop if mix_state.module_type == ModuleType::Mod => self.increment.negate(),
