@@ -803,6 +803,15 @@ impl<'a> Channel<'a>
 				self.channel_volume = param;
 				self.flags |= ChannelFlags::FastVolumeRamp;
 			},
+			// If this is the start tick for the effect
+			Effect::GlobalVolume if mix_state.ticks() == self.start_tick => {
+				// If this is an Impulse Tracker module and the parameter is out of range, do nothing
+				if mix_state.module_type == ModuleType::It && param > 128 {
+					return;
+				}
+				// Apply a bound on the parameter and set the global volume
+				mix_state.global_volume = param.clamp(0, 128) as u16;
+			},
 			// For everything else, do nothing
 			_ => {},
 		}

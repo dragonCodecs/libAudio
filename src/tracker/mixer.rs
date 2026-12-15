@@ -387,6 +387,7 @@ impl ModuleMixer for ModuleFile<'_>
 		// Transfer back the updated mixer state we care about
 		self.pattern_delay = mix_state.pattern_delay;
 		self.speed = mix_state.speed;
+		self.global_volume = mix_state.global_volume;
 		// Now apply navigation effects, so tick processing steers correctly
 		self.handle_navigation_effects(pattern_loop_row, break_row, position_jump)
 	}
