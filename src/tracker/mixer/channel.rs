@@ -746,7 +746,7 @@ impl<'a> Channel<'a>
 
 	fn apply_effects(
 		&mut self,
-		mix_state: &MixState,
+		mix_state: &mut MixState,
 		param: u8,
 		break_row: &mut Option<u16>,
 		position_jump: &mut Option<u8>,
@@ -779,6 +779,19 @@ impl<'a> Channel<'a>
 			Effect::PositionJump => *position_jump = Some(param),
 			// Likewise for pattern break
 			Effect::PatternBreak => *break_row = Some(param as u16),
+			// If this is the first tick on the row, apply the speed effect
+			Effect::Speed if mix_state.ticks() == 0 => {
+				// Calculate the actual maximum speed that should be applied
+				let max_speed = if matches!(mix_state.module_type, ModuleType::It | ModuleType::S3m) {
+					255
+				} else {
+					127
+				};
+				// If the parameter's reasonable, update the playback tick speed
+				if (1..=max_speed).contains(&param) {
+					mix_state.speed = param;
+				}
+			},
 			// If this is the first tick on the row, apply the volume indicated
 			Effect::Volume if mix_state.ticks() == 0 => {
 				// Bound the volume change so we don't blow eardrums

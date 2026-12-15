@@ -47,6 +47,7 @@ struct MixState
 	sample_rate: u32,
 	mix_channels: MixKind,
 	samples_to_mix: usize,
+	speed: u8,
 }
 
 impl ModuleMixer for ModuleFile<'_>
@@ -385,6 +386,7 @@ impl ModuleMixer for ModuleFile<'_>
 		}
 		// Transfer back the updated mixer state we care about
 		self.pattern_delay = mix_state.pattern_delay;
+		self.speed = mix_state.speed;
 		// Now apply navigation effects, so tick processing steers correctly
 		self.handle_navigation_effects(pattern_loop_row, break_row, position_jump)
 	}
@@ -449,6 +451,7 @@ impl MixState
 			sample_rate: module.mix_sample_rate,
 			mix_channels: module.mix_channels,
 			samples_to_mix: module.samples_to_mix,
+			speed: module.speed,
 		}
 	}
 
