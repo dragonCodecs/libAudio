@@ -765,6 +765,7 @@ impl<'a> Channel<'a>
 			Effect::PortamentoUp => self.portamento_up(mix_state, param),
 			Effect::PortamentoDown => self.portamento_down(mix_state, param),
 			Effect::TonePortamento => self.tone_portamento(mix_state, param),
+			Effect::Vibrato => self.vibrato(param, 4),
 			// If this is the start tick for the effect
 			Effect::Offset if mix_state.ticks() == self.start_tick => {
 				// Adjust the sample playback position based on the offset value
@@ -812,6 +813,7 @@ impl<'a> Channel<'a>
 				// Apply a bound on the parameter and set the global volume
 				mix_state.global_volume = param.clamp(0, 128) as u16;
 			},
+			Effect::FineVibrato => self.vibrato(param, 1),
 			// For everything else, do nothing
 			_ => {},
 		}
@@ -1370,6 +1372,20 @@ impl<'a> Channel<'a>
 				}
 			}
 		}
+	}
+
+	fn vibrato(&mut self, param: u8, multiplier: u8)
+	{
+		// Check if there's a depth, and copy that into the channel
+		if (param & 0x0f) != 0 {
+			self.vibrato_depth = (param & 0x0f) * multiplier;
+		}
+		// Check if there's a speed, and copy that into the channel
+		if (param & 0xf0) != 0 {
+			self.vibrato_speed = param >> 4;
+		}
+		// Mark the channel for having vibrato
+		self.flags |= ChannelFlags::Vibrato;
 	}
 
 	fn note_change(
