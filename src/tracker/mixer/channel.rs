@@ -814,6 +814,7 @@ impl<'a> Channel<'a>
 				mix_state.global_volume = param.clamp(0, 128) as u16;
 			},
 			Effect::FineVibrato => self.vibrato(param, 1),
+			Effect::Panbrello => self.panbrello(param),
 			// For everything else, do nothing
 			_ => {},
 		}
@@ -1386,6 +1387,20 @@ impl<'a> Channel<'a>
 		}
 		// Mark the channel for having vibrato
 		self.flags |= ChannelFlags::Vibrato;
+	}
+
+	fn panbrello(&mut self, param: u8)
+	{
+		// Check if there's a depth, and copy that into the channel
+		if (param & 0x0f) != 0 {
+			self.panbrello_depth = param & 0x0f;
+		}
+		// Check if there's a speed, and copy that into the channel
+		if (param & 0xf0) != 0 {
+			self.panbrello_speed = param >> 4;
+		}
+		// Mark the channel for having panbrello
+		self.flags |= ChannelFlags::Panbrello;
 	}
 
 	fn note_change(
