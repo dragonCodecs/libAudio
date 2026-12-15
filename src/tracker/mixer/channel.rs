@@ -280,7 +280,7 @@ impl<'a> Channel<'a>
 			}
 		}
 		// Make sure the sample count returned is reasonable - not more than the number of ramp samples, not less than 1
-		sample_count.clamp(1, ramp_samples)
+		sample_count.clip(1, ramp_samples)
 	}
 
 	pub fn fix_dc_offset(
@@ -463,9 +463,9 @@ impl<'a> Channel<'a>
 				1 << 19,
 			) as u16;
 			// Having applied all volume effects, store the result back to the channel
-			self.volume = volume.clamp(0, 128) as u8;
+			self.volume = volume.clip(0, 128) as u8;
 			// Now aply the min and max period parameters
-			let mut period = self.period.clamp(mix_state.min_period, mix_state.max_period);
+			let mut period = self.period.clip(mix_state.min_period, mix_state.max_period);
 			self.period = period;
 			// If the channel is in a portamento and glissando slide, apply that
 			if self.flags.contains(ChannelFlags::Glissando | ChannelFlags::Portamento) {
@@ -485,7 +485,7 @@ impl<'a> Channel<'a>
 			}
 			// If we're running on Amiga period limits, apply them
 			if mix_state.header_flags.contains(HeaderFlags::AmigaLimits) {
-				period = period.clamp(452, 3424);
+				period = period.clip(452, 3424);
 			}
 			// Apply pitch envelopes and vibrato
 			period = self.apply_pitch_envelope(period);
@@ -582,7 +582,7 @@ impl<'a> Channel<'a>
 					self.flags.contains(ChannelFlags::FastVolumeRamp)
 				{
 					// Fast ramps take not more than samples_to_mix, clamped to 2 < samples < 256
-					mix_state.samples_to_mix.clamp(2, 256) as i16
+					mix_state.samples_to_mix.clip(2, 256) as i16
 				} else {
 					1
 				};
@@ -825,7 +825,7 @@ impl<'a> Channel<'a>
 			// If this is the first tick on the row, apply the volume indicated
 			Effect::Volume if mix_state.ticks() == 0 => {
 				// Bound the volume change so we don't blow eardrums
-				self.raw_volume = param.clamp(0, 64) << 1;
+				self.raw_volume = param.clip(0, 64) << 1;
 				self.flags |= ChannelFlags::FastVolumeRamp;
 			},
 			// If this is the first tick on the row, and the voume is valid, apply it
@@ -1156,7 +1156,7 @@ impl<'a> Channel<'a>
 			self.panning = self
 				.panning
 				.saturating_add_signed(((delta * self.panbrello_depth as i16) + 2) >> 3)
-				.clamp(0, 256);
+				.clip(0, 256);
 		}
 	}
 
@@ -1742,7 +1742,7 @@ impl<'a> Channel<'a>
 			return;
 		};
 		// Apply bounds on the note and store it to the channel
-		let note = note.clamp(1, 132);
+		let note = note.clip(1, 132);
 		self.note = note;
 		// Reset the new sample value if we're not doing portamento or
 		// this is a Scream Tracker 3 or Impulse Tracker module

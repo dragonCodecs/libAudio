@@ -611,3 +611,21 @@ impl Clip for u32
 		}
 	}
 }
+
+impl Clip for usize
+{
+	fn clip(self, min: Self, max: Self) -> Self
+	{
+		let sign_bit = 1 << (usize::BITS - 1);
+		// If the value is "negative", or less than the minimum, clamp it to the minimum
+		if (self & sign_bit) != 0 || self < min {
+			min
+		// Otherwise if it exceeds the maximum, clamp it to the maximum
+		} else if self > max {
+			max
+		// Otherwise return the value back unharmed
+		} else {
+			self
+		}
+	}
+}
