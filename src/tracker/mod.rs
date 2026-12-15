@@ -685,7 +685,7 @@ impl Command
 				// We landed too low, so see if that's because of an inexact match
 				if index > 0 {
 					let distance1 = period.wrapping_sub(MOD_PERIODS[index]);
-					let distance2 = MOD_PERIODS[index - 1].wrapping_sub(period);
+					let distance2 = (MOD_PERIODS[index - 1] as i32 - period as i32).unsigned_abs() as u16;
 					// If the first distance is less than the second, it's an inexact match
 					if distance1 < distance2 {
 						return 37 + index as u8;
@@ -697,7 +697,7 @@ impl Command
 				// We landed too high, so see if that's because of an inexact match
 				if index < 59 {
 					let distance1 = MOD_PERIODS[index].wrapping_sub(period);
-					let distance2 = period.wrapping_sub(MOD_PERIODS[index + 1]);
+					let distance2 = (period as i32 - MOD_PERIODS[index + 1] as i32).unsigned_abs() as u16;
 					// If the first distance is less than the second, it's an inexact match
 					if distance1 < distance2 {
 						return 37 + index as u8;
