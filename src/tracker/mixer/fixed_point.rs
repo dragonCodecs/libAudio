@@ -240,19 +240,6 @@ impl From<Fixed32d32> for u32
 	}
 }
 
-impl From<Fixed32d32> for i32
-{
-	fn from(value: Fixed32d32) -> Self
-	{
-		let value_unsigned = u32::from(value);
-		if value.is_negative {
-			-(value_unsigned as i32)
-		} else {
-			value_unsigned as i32
-		}
-	}
-}
-
 #[cfg(test)]
 mod tests
 {
