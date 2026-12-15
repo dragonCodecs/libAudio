@@ -769,6 +769,17 @@ impl<'a> Channel<'a>
 			Effect::PositionJump => *position_jump = Some(param),
 			// Likewise for pattern break
 			Effect::PatternBreak => *break_row = Some(param as u16),
+			// If this is the first tick on the row, apply the volume indicated
+			Effect::Volume if mix_state.ticks() == 0 => {
+				// Bound the volume change so we don't blow eardrums
+				self.raw_volume = param.clamp(0, 64) << 1;
+				self.flags |= ChannelFlags::FastVolumeRamp;
+			},
+			// If this is the first tick on the row, and the voume is valid, apply it
+			Effect::ChannelVolume if mix_state.ticks() == 0 && param <= 64 => {
+				self.channel_volume = param;
+				self.flags |= ChannelFlags::FastVolumeRamp;
+			},
 			// For everything else, do nothing
 			_ => {},
 		}
