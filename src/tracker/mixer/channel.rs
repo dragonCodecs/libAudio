@@ -765,6 +765,16 @@ impl<'a> Channel<'a>
 					self.arpeggio = param;
 				}
 			},
+			// If this is the start tick for the effect
+			Effect::Offset if mix_state.ticks() == self.start_tick => {
+				// Adjust the sample playback position based on the offset value
+				self.position_high = (param as u32) << 8;
+				self.position_low = 0;
+				// And re-bound the playback position in the sample's actual length
+				if self.position_high > self.length {
+					self.position_high = self.length;
+				}
+			},
 			// If this is a position jump, load the parameter in for that
 			Effect::PositionJump => *position_jump = Some(param),
 			// Likewise for pattern break
