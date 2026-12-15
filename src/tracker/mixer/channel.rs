@@ -827,7 +827,7 @@ impl<'a> Channel<'a>
 					mix_state.speed = param;
 				}
 			},
-			Effect::ModExtended(effect) => self.apply_mod_extended(mix_state, effect),
+			Effect::ModExtended(effect) => self.apply_mod_extended(mix_state, sample_data, effect),
 			// If the parameter's not 0 and the tick count's a multiple of the parameter, apply retrigger
 			Effect::Retrigger if param != 0 && mix_state.ticks().is_multiple_of(param as u32) => {
 				self.note_change(mix_state, sample_data, self.new_note, false);
@@ -859,7 +859,7 @@ impl<'a> Channel<'a>
 		}
 	}
 
-	fn apply_mod_extended(&mut self, mix_state: &MixState, effect: EffectMod)
+	fn apply_mod_extended(&mut self, mix_state: &MixState, sample_data: &[SampleAllocation], effect: EffectMod)
 	{
 		let param = self.row_param;
 
@@ -901,6 +901,15 @@ impl<'a> Channel<'a>
 				}
 			},
 			EffectMod::TremeloWaveform => self.tremolo_type = param & 0x07,
+			// If the parameter is valid and htis tick is a multiple of it
+			EffectMod::Retrigger if param != 0 && mix_state.ticks().is_multiple_of(param as u32) => {
+				self.note_change(mix_state, sample_data, self.new_note, false);
+			},
+			// If this is the tick the effect should be applied on, cut the playing note
+			EffectMod::Cut if mix_state.ticks() == param as u32 => {
+				self.raw_volume = 0;
+				self.flags |= ChannelFlags::FastVolumeRamp;
+			},
 			// If this is a Protracker module, invert the sample traversal direction on this command
 			EffectMod::InvertLoop if mix_state.module_type == ModuleType::Mod => self.increment.negate(),
 			_ => {},
