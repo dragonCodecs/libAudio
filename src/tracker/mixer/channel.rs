@@ -280,7 +280,7 @@ impl<'a> Channel<'a>
 			}
 		}
 		// Make sure the sample count returned is reasonable - not more than the number of ramp samples, not less than 1
-		sample_count.clip(1, ramp_samples)
+		sample_count.clamp(1, ramp_samples)
 	}
 
 	pub fn fix_dc_offset(
@@ -825,7 +825,7 @@ impl<'a> Channel<'a>
 			// If this is the first tick on the row, apply the volume indicated
 			Effect::Volume if mix_state.ticks() == 0 => {
 				// Bound the volume change so we don't blow eardrums
-				self.raw_volume = param.clip(0, 64) << 1;
+				self.raw_volume = param.clamp(0, 64) << 1;
 				self.flags |= ChannelFlags::FastVolumeRamp;
 			},
 			// If this is the first tick on the row, and the voume is valid, apply it
@@ -1691,7 +1691,7 @@ impl<'a> Channel<'a>
 
 		// If the volume has change as a result, clip and apply it back to the channel
 		if volume != mix_state.global_volume {
-			mix_state.global_volume = volume.clip(0, 128);
+			mix_state.global_volume = volume.clamp(0, 128);
 		}
 	}
 
