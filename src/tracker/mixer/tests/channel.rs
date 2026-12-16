@@ -158,6 +158,44 @@ fn apply_speed()
 }
 
 #[test]
+fn apply_tempo()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::Tempo,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	assert_eq!(mix_state.tempo, 125);
+	// Start by trying to reduce the tempo by nothing
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.tempo, 125);
+	// Now by 10
+	channel.apply_effects(&mut mix_state, &[], 5, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.tempo, 115);
+	// Try and increase it by nothing
+	channel.apply_effects(&mut mix_state, &[], 16, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.tempo, 115);
+	// And again but this time by 4
+	channel.apply_effects(&mut mix_state, &[], 18, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.tempo, 119);
+	// Directly set the tempo to 32
+	channel.apply_effects(&mut mix_state, &[], 32, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.tempo, 32);
+	// Try and reduce it by 2 (should ping back to 32)
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.tempo, 32);
+	// Now directly set it to the max
+	channel.apply_effects(&mut mix_state, &[], 255, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.tempo, 255);
+	// And try to increase it by 2 (should stay stuck at 255)
+	channel.apply_effects(&mut mix_state, &[], 17, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.tempo, 255);
+}
+
+#[test]
 fn apply_volume()
 {
 	// Build our base state
