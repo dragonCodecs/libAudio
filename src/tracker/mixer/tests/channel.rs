@@ -81,6 +81,27 @@ fn apply_vibrato()
 }
 
 #[test]
+fn apply_tremolo()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::Tremolo,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	assert_eq!(channel.tremolo_depth, 0);
+	assert_eq!(channel.tremolo_speed, 0);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Check to see if applying tremolo works
+	channel.apply_effects(&mut mix_state, &[], 0x63, &mut break_row, &mut position_jump);
+	assert_eq!(channel.tremolo_depth, 3);
+	assert_eq!(channel.tremolo_speed, 6);
+	assert_eq!(channel.flags, ChannelFlags::Tremolo);
+}
+
+#[test]
 fn apply_offset()
 {
 	// Build our base state
