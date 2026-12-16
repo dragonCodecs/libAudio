@@ -572,7 +572,7 @@ impl<'a> Channel<'a>
 					self.flags.contains(ChannelFlags::FastVolumeRamp)
 				{
 					// Fast ramps take not more than samples_to_mix, clamped to 2 < samples < 256
-					mix_state.samples_to_mix.clip(2, 256) as i16
+					mix_state.samples_to_mix.clamp(2, 256) as i16
 				} else {
 					1
 				};
