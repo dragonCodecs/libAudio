@@ -2226,3 +2226,9 @@ fn muldiv_u32(a: u32, b: u32, c: u32) -> u32
 		(d / c as u64) as u32
 	}
 }
+
+#[cfg(test)]
+mod tests
+{
+	include!("tests/channel.rs");
+}
