@@ -1236,9 +1236,8 @@ impl<'a> Channel<'a>
 				if self.pattern_loop_count == 0 {
 					return None;
 				}
-			}
 			// If there are no loops left to process, this is a new loop
-			else {
+			} else {
 				self.pattern_loop_count = param;
 			}
 			Some(self.pattern_loop_start)
