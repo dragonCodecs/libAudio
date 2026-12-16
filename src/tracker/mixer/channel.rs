@@ -1235,10 +1235,11 @@ impl<'a> Channel<'a>
 				// If this is the last loop, do no more
 				if self.pattern_loop_count == 0 {
 					return None;
-				} else {
-					// If there are no loops left to process, this is a new loop
-					self.pattern_loop_count = param;
 				}
+			}
+			// If there are no loops left to process, this is a new loop
+			else {
+				self.pattern_loop_count = param;
 			}
 			Some(self.pattern_loop_start)
 		} else {
