@@ -93,6 +93,75 @@ fn apply_arpeggio()
 }
 
 #[test]
+fn apply_portamento_up()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::PortamentoUp,
+		portamento: 1,
+		period: 1024,
+		fade_out_volume: 64,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Verify that a portamento up with a 0 parameter is ignored in Protracker module mode
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento, 1);
+	// Verify that the effect parameter is stored but not acted on when on-or-before the starting tick for the effect
+	channel.apply_effects(&mut mix_state, &[], 10, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento, 10);
+	assert_eq!(channel.period, 1024);
+	// Now try applying it again, but this time after the starting tick
+	mix_state.ticks_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 10, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento, 10);
+	assert_eq!(channel.period, 984);
+	// Now try applying another, but this time that will take us below the minimum period allowed
+	channel.period = 60;
+	channel.apply_effects(&mut mix_state, &[], 5, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento, 5);
+	assert_eq!(channel.period, 56);
+	// Now try one with linear slides
+	mix_state.header_flags = HeaderFlags::LinearSlides;
+	channel.period = 4000;
+	channel.apply_effects(&mut mix_state, &[], 2, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento, 2);
+	assert_eq!(channel.period, 3972);
+	// Switch over into Impulse Tracker mode and apply a fine portamento slide
+	mix_state.module_type = ModuleType::It;
+	mix_state.header_flags = HeaderFlags::none();
+	mix_state.ticks_count = 0;
+	channel.apply_effects(&mut mix_state, &[], 0xf0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento, 0xf0);
+	assert_eq!(channel.period, 3972);
+	// And another that actually does something
+	channel.apply_effects(&mut mix_state, &[], 0xf1, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento, 0xf1);
+	assert_eq!(channel.period, 3968);
+	// Now with linear slides, re-using the effects parameters from before
+	mix_state.header_flags = HeaderFlags::LinearSlides;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento, 0xf1);
+	assert_eq!(channel.period, 3954);
+	// Now try that again with an extra fine portamento slide
+	mix_state.header_flags = HeaderFlags::none();
+	channel.apply_effects(&mut mix_state, &[], 0xe0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento, 0xe0);
+	assert_eq!(channel.period, 3954);
+	// And another that actually does something
+	channel.apply_effects(&mut mix_state, &[], 0xe1, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento, 0xe1);
+	assert_eq!(channel.period, 3953);
+	// Now with linear slides, re-using the effects parameters from before
+	mix_state.header_flags = HeaderFlags::LinearSlides;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento, 0xe1);
+	assert_eq!(channel.period, 3950);
+}
+
+#[test]
 fn apply_vibrato()
 {
 	// Build our base state
