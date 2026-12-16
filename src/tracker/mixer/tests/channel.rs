@@ -123,14 +123,23 @@ fn apply_portamento_up()
 	channel.apply_effects(&mut mix_state, &[], 5, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 5);
 	assert_eq!(channel.period, 56);
+	// And another in Impulse Tracker mode which should also cause note fade
+	mix_state.module_type = ModuleType::It;
+	assert_eq!(channel.flags, ChannelFlags::none());
+	assert_eq!(channel.fade_out_volume, 64);
+	channel.apply_effects(&mut mix_state, &[], 5, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento, 5);
+	assert_eq!(channel.period, 56);
+	assert_eq!(channel.flags, ChannelFlags::NoteFade);
+	assert_eq!(channel.fade_out_volume, 0);
 	// Now try one with linear slides
 	mix_state.header_flags = HeaderFlags::LinearSlides;
 	channel.period = 4000;
+	channel.flags = ChannelFlags::none();
 	channel.apply_effects(&mut mix_state, &[], 2, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 2);
 	assert_eq!(channel.period, 3972);
 	// Switch over into Impulse Tracker mode and apply a fine portamento slide
-	mix_state.module_type = ModuleType::It;
 	mix_state.header_flags = HeaderFlags::none();
 	mix_state.ticks_count = 0;
 	channel.apply_effects(&mut mix_state, &[], 0xf0, &mut break_row, &mut position_jump);
@@ -159,6 +168,19 @@ fn apply_portamento_up()
 	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xe1);
 	assert_eq!(channel.period, 3950);
+	// Apply a fine portamento that takes us below minimum and validate bounding works
+	mix_state.header_flags = HeaderFlags::none();
+	channel.period = 60;
+	channel.apply_effects(&mut mix_state, &[], 0xf8, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento, 0xf8);
+	assert_eq!(channel.period, 56);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Same again, but for extra fine
+	channel.period = 60;
+	channel.apply_effects(&mut mix_state, &[], 0xe8, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento, 0xe8);
+	assert_eq!(channel.period, 56);
+	assert_eq!(channel.flags, ChannelFlags::none());
 }
 
 #[test]
