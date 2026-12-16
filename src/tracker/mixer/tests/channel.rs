@@ -89,6 +89,22 @@ fn apply_offset()
 }
 
 #[test]
+fn apply_position_jump()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::PositionJump,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Start by trying to apply the effect with the channel not having a valid length
+	channel.apply_effects(&mut mix_state, &[], 0x5a, &mut break_row, &mut position_jump);
+	assert_eq!(position_jump, Some(0x5a));
+}
+
+#[test]
 fn apply_volume()
 {
 	// Build our base state
