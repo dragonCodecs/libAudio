@@ -48,7 +48,7 @@ struct ScanState<'a>
 #[derive(Default)]
 struct PatternState
 {
-	rows: Box<[RowState]>,
+	rows: Option<Box<[RowState]>>,
 }
 
 #[bitmask(u8)]
@@ -167,12 +167,17 @@ impl ScanState<'_>
 				self.next_row = 0;
 			}
 			// Initialising the tracking for the pattern if it's not already been
-			if self.patterns[self.current_pattern as usize].rows.is_empty() {
+			if self.patterns[self.current_pattern as usize].rows.is_none() {
 				self.patterns[self.current_pattern as usize].rows =
-					unsafe { Box::new_zeroed_slice(self.rows_in_pattern as usize).assume_init() };
+					Some(unsafe { Box::new_zeroed_slice(self.rows_in_pattern as usize).assume_init() });
 			}
 			// Mark this row visited
-			self.patterns[self.current_pattern as usize].rows[self.current_row as usize] |= RowState::Visited;
+			unsafe {
+				self.patterns[self.current_pattern as usize]
+					.rows
+					.as_mut()
+					.unwrap_unchecked()[self.current_row as usize] |= RowState::Visited
+			};
 		}
 		// Fix speed stalls
 		if self.speed == 0 {
@@ -197,7 +202,8 @@ impl ScanState<'_>
 		for (idx, channel) in self.channels.iter_mut().enumerate() {
 			// If this channel is processing pattern loop effects, markt he row visited by pattern loop
 			if channel.pattern_loop_count != 0 {
-				self.patterns[self.current_pattern as usize].rows[self.current_row as usize] |= RowState::PatternLooped;
+				self.patterns[self.current_pattern as usize].rows.as_mut().unwrap()[self.current_row as usize] |=
+					RowState::PatternLooped;
 			}
 			// Extract the command and specifically the effect data from the row of the pattern
 			let command = &pattern.commands[idx][self.current_row as usize];
@@ -306,27 +312,27 @@ impl ScanState<'_>
 				jump_order += 1;
 			}
 			// Unpack what row to go to - if there's no valid row, it's the first of the new pattern
-			let mut target_row = break_row.unwrap_or_default() as u16;
+			let mut target_row = break_row.unwrap_or(0) as u16;
 			// If the place to jump to is outside the song, nothing doing
 			if jump_order < self.orders.len() && (self.orders[jump_order] as usize) < self.patterns.len() {
 				let pattern = self.orders[jump_order] as usize;
 				// If this is a pattern that is valid and we've not yet visited, init for it
 				if let Some(pattern_data) = &self.pattern_data[pattern] &&
-					self.patterns[pattern].rows.is_empty()
+					self.patterns[pattern].rows.is_none()
 				{
 					self.patterns[pattern].rows =
-						unsafe { Box::new_zeroed_slice(pattern_data.rows as usize).assume_init() };
+						Some(unsafe { Box::new_zeroed_slice(pattern_data.rows as usize).assume_init() });
 				}
 				// Check to see if we've already visited the jump target
-				if !self.patterns[pattern].rows.is_empty() {
+				if let Some(pattern_rows) = self.patterns[pattern].rows.as_ref() {
 					// Adjust the target row if it's outside the target pattern
-					if target_row as usize >= self.patterns[pattern].rows.len() {
+					if target_row as usize >= pattern_rows.len() {
 						target_row = 0;
 					}
 					// If this is a jump forwards, it's awlays fine - otherwise it has to be checked
 					if jump_order <= self.current_order as usize {
 						// As it has to be checked, see if we've ever jumped to the target row before then
-						let visited = self.patterns[pattern].rows[target_row as usize];
+						let visited = pattern_rows[target_row as usize];
 						// Already played, or already jumped to by a nav command that's not a pattern loop?
 						if visited == RowState::Visited ||
 							visited == (RowState::Visited | RowState::NavJump) ||
@@ -353,8 +359,10 @@ impl ScanState<'_>
 				// Mark the reason we got there as because of this jump
 				if jump_order < self.orders.len() {
 					let pattern = self.orders[jump_order] as usize;
-					if pattern < self.patterns.len() && !self.patterns[pattern].rows.is_empty() {
-						self.patterns[pattern].rows[self.next_row as usize] |= RowState::NavJump;
+					if pattern < self.patterns.len() &&
+						let Some(pattern_rows) = self.patterns[pattern].rows.as_mut()
+					{
+						pattern_rows[self.next_row as usize] |= RowState::NavJump;
 					}
 				}
 			}
