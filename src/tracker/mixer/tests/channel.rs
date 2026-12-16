@@ -127,6 +127,37 @@ fn apply_pattern_break()
 }
 
 #[test]
+fn apply_speed()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::Speed,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	assert_eq!(mix_state.speed, 6);
+	// Start by trying to set the speed to 0
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.speed, 6);
+	// Now adjust it up to 8
+	channel.apply_effects(&mut mix_state, &[], 8, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.speed, 8);
+	// Try and set it to more than the max for a Protracker module
+	channel.apply_effects(&mut mix_state, &[], 128, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.speed, 8);
+	// Now switch to Impulse Tracker mode and try again
+	mix_state.module_type = ModuleType::It;
+	channel.apply_effects(&mut mix_state, &[], 128, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.speed, 128);
+	// Scream Tracker 3 should also apply the same hightened limits
+	mix_state.module_type = ModuleType::S3m;
+	channel.apply_effects(&mut mix_state, &[], 192, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.speed, 192);
+}
+
+#[test]
 fn apply_volume()
 {
 	// Build our base state
