@@ -27,7 +27,7 @@ struct ScanState<'a>
 	samples_produced: u64,
 	// Current play speed tracking
 	speed: u8,
-	tempo: u16,
+	tempo: u8,
 	// Tracking for the mix frequency being used to get accurate samples tracking
 	sample_rate: u32,
 	samples_per_tick: u32,
@@ -80,7 +80,7 @@ impl LoopScanner for ModuleFile<'_>
 			orders: &self.header.orders,
 			samples_produced: 0,
 			speed: self.header.initial_speed,
-			tempo: self.header.initial_tempo as u16,
+			tempo: self.header.initial_tempo,
 			sample_rate: info.sample_rate,
 			samples_per_tick: 0,
 			tick_count: self.header.initial_speed as u32,
@@ -252,15 +252,12 @@ impl ScanState<'_>
 						if param >= 16 {
 							// If it's more than 16, then it's a slide up
 							// Multiply the tempo change by 2 and apply it
-							self.tempo += ((param & 0x0f) << 1) as u16;
 							// Make sure we don't go over 255
-							if self.tempo > 255 {
-								self.tempo = 255;
-							}
+							self.tempo = self.tempo.saturating_add((param & 0x0f) << 1);
 						} else {
 							// Otherwise, it's a slide down
 							// Multiply the tempo change by 2 and apply it
-							self.tempo -= ((param & 0x0f) << 1) as u16;
+							self.tempo -= (param & 0x0f) << 1;
 							// Make sure we don't go under 32
 							if self.tempo < 32 {
 								self.tempo = 32;
@@ -268,7 +265,7 @@ impl ScanState<'_>
 						}
 					} else {
 						// Otherwise it's a raw tempo to take
-						self.tempo = param as u16;
+						self.tempo = param;
 					}
 				},
 				_ => {},
