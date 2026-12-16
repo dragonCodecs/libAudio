@@ -302,7 +302,7 @@ impl ScanState<'_>
 				.map(|position| position as usize)
 				.unwrap_or(self.current_order as usize + 1);
 			// Check to see if this jump position lands us on skip patterns and if so.. skip them..
-			if jump_order < self.orders.len() && (self.orders[jump_order] as usize) > self.patterns.len() {
+			while jump_order < self.orders.len() && (self.orders[jump_order] as usize) > self.patterns.len() {
 				jump_order += 1;
 			}
 			// Unpack what row to go to - if there's no valid row, it's the first of the new pattern
