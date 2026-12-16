@@ -81,8 +81,14 @@ fn apply_offset()
 	channel.apply_effects(&mut mix_state, &[], 0x1c, &mut break_row, &mut position_jump);
 	assert_eq!(channel.position_high, 0x00000ca7);
 	assert_eq!(channel.position_low, 0);
-	// And finally again but this time with the length more than the offset
+	// Try again with the length more but with the current tick not the start tick
 	channel.length = 0xcafef00d;
+	mix_state.ticks_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 0x1c, &mut break_row, &mut position_jump);
+	assert_eq!(channel.position_high, 0x00000ca7);
+	assert_eq!(channel.position_low, 0);
+	// And finally again but this time with the length more than the offset on the start tick
+	mix_state.ticks_count = 0;
 	channel.apply_effects(&mut mix_state, &[], 0x1c, &mut break_row, &mut position_jump);
 	assert_eq!(channel.position_high, 0x00001c00);
 	assert_eq!(channel.position_low, 0);
@@ -133,7 +139,13 @@ fn apply_volume()
 	let mut position_jump = None;
 	assert_eq!(channel.raw_volume, 0);
 	assert_eq!(channel.flags, ChannelFlags::none());
-	// First try and change the volume to something more than the max
+	// First try and change the volume to something more than the max on the wrong tick
+	mix_state.ticks_count = 1;
+	channel.apply_effects(&mut mix_state, &[], u8::MAX, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_volume, 0);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Then again the same, but on the right tick
+	mix_state.ticks_count = 0;
 	channel.apply_effects(&mut mix_state, &[], u8::MAX, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 128);
 	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
@@ -166,7 +178,13 @@ fn apply_channel_volume()
 	channel.apply_effects(&mut mix_state, &[], u8::MAX, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume, 0);
 	assert_eq!(channel.flags, ChannelFlags::none());
-	// Then the max
+	// Then the max on the wrong tick
+	mix_state.ticks_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 64, &mut break_row, &mut position_jump);
+	assert_eq!(channel.channel_volume, 0);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// And again, but on the right tick
+	mix_state.ticks_count = 0;
 	channel.apply_effects(&mut mix_state, &[], 64, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume, 64);
 	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
