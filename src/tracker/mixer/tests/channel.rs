@@ -78,6 +78,12 @@ fn apply_vibrato()
 	assert_eq!(channel.vibrato_depth, 12);
 	assert_eq!(channel.vibrato_speed, 6);
 	assert_eq!(channel.flags, ChannelFlags::Vibrato);
+	// And check to see that trying to re-use the effect settings works
+	channel.flags = ChannelFlags::none();
+	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	assert_eq!(channel.vibrato_depth, 12);
+	assert_eq!(channel.vibrato_speed, 6);
+	assert_eq!(channel.flags, ChannelFlags::Vibrato);
 }
 
 #[test]
@@ -96,6 +102,12 @@ fn apply_tremolo()
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Check to see if applying tremolo works
 	channel.apply_effects(&mut mix_state, &[], 0x63, &mut break_row, &mut position_jump);
+	assert_eq!(channel.tremolo_depth, 3);
+	assert_eq!(channel.tremolo_speed, 6);
+	assert_eq!(channel.flags, ChannelFlags::Tremolo);
+	// And check to see that trying to re-use the effect settings works
+	channel.flags = ChannelFlags::none();
+	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
 	assert_eq!(channel.tremolo_depth, 3);
 	assert_eq!(channel.tremolo_speed, 6);
 	assert_eq!(channel.flags, ChannelFlags::Tremolo);
@@ -323,6 +335,12 @@ fn apply_panbrello()
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Check to see if applying panbrello works
 	channel.apply_effects(&mut mix_state, &[], 0x63, &mut break_row, &mut position_jump);
+	assert_eq!(channel.panbrello_depth, 3);
+	assert_eq!(channel.panbrello_speed, 6);
+	assert_eq!(channel.flags, ChannelFlags::Panbrello);
+	// And check to see that trying to re-use the effect settings works
+	channel.flags = ChannelFlags::none();
+	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
 	assert_eq!(channel.panbrello_depth, 3);
 	assert_eq!(channel.panbrello_speed, 6);
 	assert_eq!(channel.flags, ChannelFlags::Panbrello);
