@@ -105,6 +105,22 @@ fn apply_position_jump()
 }
 
 #[test]
+fn apply_pattern_break()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::PatternBreak,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Start by trying to apply the effect with the channel not having a valid length
+	channel.apply_effects(&mut mix_state, &[], 0x0f, &mut break_row, &mut position_jump);
+	assert_eq!(break_row, Some(0x0f));
+}
+
+#[test]
 fn apply_volume()
 {
 	// Build our base state
