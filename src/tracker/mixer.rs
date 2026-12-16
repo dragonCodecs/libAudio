@@ -4,7 +4,7 @@
 use self::channel::Channel;
 use self::fixed_point::Fixed32d32;
 use super::loop_scanner::LoopScanner;
-use super::{HeaderFlags, MIX_BUFFER_SIZE, MixKind, MixerError, ModuleFile, ModuleType};
+use super::{Effect, EffectMod, EffectS3m, HeaderFlags, MIX_BUFFER_SIZE, MixKind, MixerError, ModuleFile, ModuleType};
 use crate::FileInfo;
 
 pub(super) mod channel;
@@ -40,6 +40,7 @@ struct MixState
 	has_instruments: bool,
 	sample_rate: u32,
 	ticks_count: u32,
+	start_tick: u32,
 	samples_to_mix: usize,
 	min_period: u32,
 	max_period: u32,
@@ -362,7 +363,16 @@ impl ModuleMixer for ModuleFile<'_>
 			}
 			// Update the channels with the instructions for this pattern row
 			for (idx, channel) in self.channels[0..self.header.channels as usize].iter_mut().enumerate() {
-				channel.update_from_command(&pattern.commands[idx][self.current_row as usize], &self.header);
+				let command = &pattern.commands[idx][self.current_row as usize];
+				channel.update_from_command(command, &self.header);
+				// Unpack delay effects to set the start tick properly
+				if command.effect == Effect::ModExtended(EffectMod::DelaySample) ||
+					command.effect == Effect::S3MExtended(EffectS3m::DelaySample)
+				{
+					self.start_tick = (command.param & 0x0f) as u32;
+				} else {
+					self.start_tick = 0;
+				}
 			}
 		}
 		// Fix speed stalls
@@ -393,6 +403,7 @@ impl ModuleMixer for ModuleFile<'_>
 			);
 		}
 		// Transfer back the updated mixer state we care about
+		self.start_tick = mix_state.start_tick;
 		self.pattern_delay = mix_state.pattern_delay;
 		self.speed = mix_state.speed;
 		self.tempo = mix_state.tempo;
@@ -455,6 +466,7 @@ impl MixState
 			has_instruments: false, // XXX: Reserved for when we introduce instruments
 			sample_rate: module.mix_sample_rate,
 			ticks_count: module.tick_count,
+			start_tick: module.start_tick,
 			samples_to_mix: module.samples_to_mix,
 			min_period: module.min_period,
 			max_period: module.max_period,
@@ -469,9 +481,21 @@ impl MixState
 	}
 
 	#[must_use]
-	pub fn ticks(&self) -> u32
+	pub fn is_first_tick(&self) -> bool
 	{
-		self.ticks_count
+		self.ticks_count == 0
+	}
+
+	#[must_use]
+	pub fn is_start_tick(&self) -> bool
+	{
+		self.ticks_count == self.start_tick
+	}
+
+	#[must_use]
+	pub fn is_after_start_tick(&self) -> bool
+	{
+		self.ticks_count > self.start_tick
 	}
 
 	pub fn apply_speed(&mut self, param: u8)

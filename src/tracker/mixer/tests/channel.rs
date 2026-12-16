@@ -13,6 +13,7 @@ fn make_mix_state() -> MixState
 		has_instruments: false,
 		sample_rate: 44100,
 		ticks_count: 0,
+		start_tick: 0,
 		samples_to_mix: 512,
 		min_period: 56,
 		max_period: 7040,

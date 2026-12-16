@@ -57,7 +57,6 @@ pub struct Channel<'a>
 	c4_speed: u32,
 	position_high: u32,
 	position_low: u32,
-	start_tick: u32,
 	increment: I16d16,
 	portamento_target: u32,
 	portamento: u8,
@@ -400,14 +399,6 @@ impl<'a> Channel<'a>
 		{
 			self.row_sample = 0;
 		}
-		// Unpack delay effects to set the start tick properly
-		if self.row_effect == Effect::ModExtended(EffectMod::DelaySample) ||
-			self.row_effect == Effect::S3MExtended(EffectS3m::DelaySample)
-		{
-			self.start_tick = (self.row_param & 0x0f) as u32;
-		} else {
-			self.start_tick = 0;
-		}
 		// Reset all channel effect flags
 		self.flags &= !(ChannelFlags::Tremolo |
 			ChannelFlags::Arpeggio |
@@ -473,7 +464,7 @@ impl<'a> Channel<'a>
 			// If we're applying arpeggiation to this channel
 			if self.flags.contains(ChannelFlags::Arpeggio) {
 				// Figure out where in the arpeggiation cycle we are
-				match mix_state.ticks() % 3 {
+				match mix_state.ticks_count % 3 {
 					// Second step
 					1 => period = self.period_from_note(mix_state, self.note + (self.arpeggio >> 4)),
 					// Third step
@@ -645,13 +636,13 @@ impl<'a> Channel<'a>
 				self.extended_command = param | command.reencode_extended();
 			}
 			// Re-decode the command if on the first tick for the row
-			if mix_state.ticks() == 0 {
+			if mix_state.is_first_tick() {
 				match if let Effect::ModExtended(_) = command {
 					Effect::ModExtended(param.into())
 				} else {
 					Effect::S3MExtended(param.into())
 				} {
-					Effect::ModExtended(EffectMod::DelaySample) => self.start_tick = (param & 0x0f) as u32,
+					Effect::ModExtended(EffectMod::DelaySample) => mix_state.start_tick = (param & 0x0f) as u32,
 					Effect::ModExtended(EffectMod::Loop) | Effect::S3MExtended(EffectS3m::Loop) => {
 						let loop_row = self.pattern_loop(param & 0x0f, mix_state.current_row);
 						if loop_row.is_some() {
@@ -665,7 +656,7 @@ impl<'a> Channel<'a>
 		}
 
 		// If we're on the starting tick for this channel
-		if mix_state.ticks() == self.start_tick {
+		if mix_state.is_start_tick() {
 			// Extract the note and set the new sample to use
 			let mut note = self.row_note;
 			if sample != 0 {
@@ -748,7 +739,7 @@ impl<'a> Channel<'a>
 	{
 		match self.row_effect {
 			// If this is the starting tick for effects processing, and the channel has a valid note defined
-			Effect::Arpeggio if mix_state.ticks() == self.start_tick && self.period != 0 && self.note != 0xff => {
+			Effect::Arpeggio if mix_state.is_start_tick() && self.period != 0 && self.note != 0xff => {
 				// If the effect parameter is 0 and this is not a Scream Tracker 3 module, we're done
 				if param == 0 && mix_state.module_type != ModuleType::S3m {
 					return;
@@ -793,7 +784,7 @@ impl<'a> Channel<'a>
 			},
 			Effect::Tremolo => self.tremolo(param),
 			// If this is the start tick for the effect
-			Effect::Offset if mix_state.ticks() == self.start_tick => {
+			Effect::Offset if mix_state.is_start_tick() => {
 				// Adjust the sample playback position based on the offset value
 				self.position_high = (param as u32) << 8;
 				self.position_low = 0;
@@ -813,27 +804,27 @@ impl<'a> Channel<'a>
 			// Likewise for pattern break
 			Effect::PatternBreak => *break_row = Some(param as u16),
 			// If this is the first tick on the row, apply the speed change
-			Effect::Speed if mix_state.ticks() == 0 => mix_state.apply_speed(param),
+			Effect::Speed if mix_state.is_first_tick() => mix_state.apply_speed(param),
 			Effect::ModExtended(effect) => self.apply_mod_extended(mix_state, sample_data, effect),
 			// If the parameter's not 0 and the tick count's a multiple of the parameter, apply retrigger
-			Effect::Retrigger if param != 0 && mix_state.ticks().is_multiple_of(param as u32) => {
+			Effect::Retrigger if param != 0 && mix_state.ticks_count.is_multiple_of(param as u32) => {
 				self.note_change(mix_state, sample_data, self.new_note, false);
 			},
 			// If this is the first tick on the row, apply the tempo change
-			Effect::Tempo if mix_state.ticks() == 0 => mix_state.apply_tempo(param),
+			Effect::Tempo if mix_state.is_first_tick() => mix_state.apply_tempo(param),
 			// If this is the first tick on the row, apply the volume indicated
-			Effect::Volume if mix_state.ticks() == 0 => {
+			Effect::Volume if mix_state.is_first_tick() => {
 				// Bound the volume change so we don't blow eardrums
 				self.raw_volume = param.clamp(0, 64) << 1;
 				self.flags |= ChannelFlags::FastVolumeRamp;
 			},
 			// If this is the first tick on the row, and the voume is valid, apply it
-			Effect::ChannelVolume if mix_state.ticks() == 0 && param <= 64 => {
+			Effect::ChannelVolume if mix_state.is_first_tick() && param <= 64 => {
 				self.channel_volume = param;
 				self.flags |= ChannelFlags::FastVolumeRamp;
 			},
 			// If this is the start tick for the effect
-			Effect::GlobalVolume if mix_state.ticks() == self.start_tick => {
+			Effect::GlobalVolume if mix_state.is_start_tick() => {
 				// If this is an Impulse Tracker module and the parameter is out of range, do nothing
 				if mix_state.module_type == ModuleType::It && param > 128 {
 					return;
@@ -842,11 +833,11 @@ impl<'a> Channel<'a>
 				mix_state.global_volume = param.clamp(0, 128) as u16;
 			},
 			// If this is the start tick for this effect
-			Effect::Panning if mix_state.ticks() == self.start_tick => self.panning(mix_state, param),
+			Effect::Panning if mix_state.is_start_tick() => self.panning(mix_state, param),
 			Effect::PanningSlide => self.panning_slide(mix_state, param),
 			Effect::FineVibrato => self.vibrato(param, 1),
 			// If this is the first tick on the row, apply tremor
-			Effect::Tremor if mix_state.ticks() == 0 => {
+			Effect::Tremor if mix_state.is_first_tick() => {
 				// If the parameter is valid, store it
 				if param != 0 {
 					self.tremor = param;
@@ -868,7 +859,7 @@ impl<'a> Channel<'a>
 			// Filter commands are currently noop, but this should really be a 7kHz lowpass filter
 			EffectMod::Filter => {},
 			// If this is the start tick for the command, and we have valid params, apply the portamento up
-			EffectMod::FinePortamentoUp if mix_state.ticks() == self.start_tick && self.period != 0 && param != 0 => {
+			EffectMod::FinePortamentoUp if mix_state.is_start_tick() && self.period != 0 && param != 0 => {
 				self.period -= (param as u32) << 2;
 				// Re-bound the note period in the minimum
 				if self.period < 56 {
@@ -876,7 +867,7 @@ impl<'a> Channel<'a>
 				}
 			},
 			// If this is the start tick for the command, and we have valid params, apply the portamento down
-			EffectMod::FinePortamentoUp if mix_state.ticks() == self.start_tick && self.period != 0 && param != 0 => {
+			EffectMod::FinePortamentoUp if mix_state.is_start_tick() && self.period != 0 && param != 0 => {
 				self.period += (param as u32) << 2;
 				// Re-bound the note period in the maximum
 				if self.period > 7040 {
@@ -893,7 +884,7 @@ impl<'a> Channel<'a>
 			},
 			EffectMod::VibratoWaveform => self.vibrato_type = param & 0x07,
 			// If this is the starting tick for the effect, apply a fine tune
-			EffectMod::Finetune if mix_state.ticks() == self.start_tick => {
+			EffectMod::Finetune if mix_state.is_start_tick() => {
 				self.c4_speed = S3M_SPEED_TABLE[param as usize] as u32;
 				self.fine_tune = param;
 				// If the note to be tuned is not silent, calculate its new tuning
@@ -903,11 +894,11 @@ impl<'a> Channel<'a>
 			},
 			EffectMod::TremeloWaveform => self.tremolo_type = param & 0x07,
 			// If the parameter is valid and htis tick is a multiple of it
-			EffectMod::Retrigger if param != 0 && mix_state.ticks().is_multiple_of(param as u32) => {
+			EffectMod::Retrigger if param != 0 && mix_state.ticks_count.is_multiple_of(param as u32) => {
 				self.note_change(mix_state, sample_data, self.new_note, false);
 			},
 			// If the parameter is valid and this is the start tick for the effect, apply a fine volume up adjustment
-			EffectMod::FineVolumeUp if param != 0 && mix_state.ticks() == self.start_tick => {
+			EffectMod::FineVolumeUp if param != 0 && mix_state.is_start_tick() => {
 				// Adjust the parameter so it applies sufficiently
 				let param = param << 1;
 				// If the adjustment would not exceed the max sample volume
@@ -920,7 +911,7 @@ impl<'a> Channel<'a>
 				}
 			},
 			// If the parameter is valid and this is the start tick for the effect, apply a fine volume down adjustment
-			EffectMod::FineVolumeDown if param != 0 && mix_state.ticks() == self.start_tick => {
+			EffectMod::FineVolumeDown if param != 0 && mix_state.is_start_tick() => {
 				// Adjust the parameter so it applies sufficiently
 				let param = param << 1;
 				// If the adjustment would not exceed the min sample volume
@@ -933,7 +924,7 @@ impl<'a> Channel<'a>
 				}
 			},
 			// If this is the tick the effect should be applied on, cut the playing note
-			EffectMod::Cut if mix_state.ticks() == param as u32 => {
+			EffectMod::Cut if mix_state.ticks_count == param as u32 => {
 				self.raw_volume = 0;
 				self.flags |= ChannelFlags::FastVolumeRamp;
 			},
@@ -960,7 +951,7 @@ impl<'a> Channel<'a>
 			}) * depth) >> 8;
 		}
 		// If we're after the start tick for this effect, update the position appropriately
-		if mix_state.ticks() > self.start_tick {
+		if mix_state.is_after_start_tick() {
 			self.tremolo_position = (self.tremolo_position + self.tremolo_speed) & 0x3f;
 		}
 		// Return the tremolo adjustment
@@ -971,7 +962,7 @@ impl<'a> Channel<'a>
 	{
 		let mut adjustment = 0;
 		// if we've run at least one tick, or it's a Scream Tracker 3 module
-		if mix_state.ticks() != 0 || mix_state.module_type == ModuleType::S3m {
+		if !mix_state.is_first_tick() || mix_state.module_type == ModuleType::S3m {
 			// Figure out the start tick for the tremor
 			let on_time = (self.tremor >> 4) + 1;
 			// Figure out where we are in the tremor
@@ -1049,7 +1040,7 @@ impl<'a> Channel<'a>
 				}
 			}
 			// If we're not on the first tick or we're in old effects mode
-			if mix_state.ticks() != 0 || old_effects {
+			if !mix_state.is_first_tick() || old_effects {
 				// Update the vibrato position
 				self.vibrato_position = (self.vibrato_position + self.vibrato_speed) & 0x3f;
 			}
@@ -1286,7 +1277,7 @@ impl<'a> Channel<'a>
 				}
 			}
 		// Otherwise if we're past the first tick this should apply on
-		} else if mix_state.ticks() > self.start_tick {
+		} else if mix_state.is_after_start_tick() {
 			// If the note is silent, do nothing
 			if self.period == 0 {
 				return;
@@ -1318,7 +1309,7 @@ impl<'a> Channel<'a>
 	fn fine_portamento_up(&mut self, mix_state: &MixState, param: u8)
 	{
 		// If this is the start tick of the effect and we've valid parameters to apply it
-		if mix_state.ticks() == self.start_tick && self.period != 0 && param != 0 {
+		if mix_state.is_start_tick() && self.period != 0 && param != 0 {
 			// Determine if this should be done by linear slides rules, or by direct application
 			if mix_state.header_flags.contains(HeaderFlags::LinearSlides) {
 				self.period = linear_slide_down_period(self.period, param);
@@ -1335,7 +1326,7 @@ impl<'a> Channel<'a>
 	fn extra_fine_portamento_up(&mut self, mix_state: &MixState, param: u8)
 	{
 		// If this is the start tick of the effect and we've valid parameters to apply it
-		if mix_state.ticks() == self.start_tick && self.period != 0 && param != 0 {
+		if mix_state.is_start_tick() && self.period != 0 && param != 0 {
 			// Determine if this should be done by linear slides rules, or by direct application
 			if mix_state.header_flags.contains(HeaderFlags::LinearSlides) {
 				self.period = fine_linear_slide_down_period(self.period, param);
@@ -1378,7 +1369,7 @@ impl<'a> Channel<'a>
 				}
 			}
 		// Otherwise if we're past the first tick this should apply on
-		} else if mix_state.ticks() > self.start_tick {
+		} else if mix_state.is_after_start_tick() {
 			// If the note is silent, do nothing
 			if self.period == 0 {
 				return;
@@ -1410,7 +1401,7 @@ impl<'a> Channel<'a>
 	fn fine_portamento_down(&mut self, mix_state: &MixState, param: u8)
 	{
 		// If this is the start tick of the effect and we've valid parameters to apply it
-		if mix_state.ticks() == self.start_tick && self.period != 0 && param != 0 {
+		if mix_state.is_start_tick() && self.period != 0 && param != 0 {
 			// Determine if this should be done by linear slides rules, or by direct application
 			if mix_state.header_flags.contains(HeaderFlags::LinearSlides) {
 				self.period = linear_slide_up_period(self.period, param);
@@ -1427,7 +1418,7 @@ impl<'a> Channel<'a>
 	fn extra_fine_portamento_down(&mut self, mix_state: &MixState, param: u8)
 	{
 		// If this is the start tick of the effect and we've valid parameters to apply it
-		if mix_state.ticks() == self.start_tick && self.period != 0 && param != 0 {
+		if mix_state.is_start_tick() && self.period != 0 && param != 0 {
 			// Determine if this should be done by linear slides rules, or by direct application
 			if mix_state.header_flags.contains(HeaderFlags::LinearSlides) {
 				self.period = fine_linear_slide_up_period(self.period, param);
@@ -1449,7 +1440,7 @@ impl<'a> Channel<'a>
 		}
 		self.flags |= ChannelFlags::Portamento;
 		// If we have valid parameters, and this is not the start tick for the effect
-		if self.period != 0 && self.portamento_target != 0 && mix_state.ticks() != self.start_tick {
+		if self.period != 0 && self.portamento_target != 0 && !mix_state.is_start_tick() {
 			// Determine if this should be a slide up or down
 			if self.period < self.portamento_target {
 				// Note is currently playing higher pitched than we're aiming for, slide down
@@ -1584,9 +1575,7 @@ impl<'a> Channel<'a>
 					self.fine_sample_volume_slide(mix_state, slide_high >> 4, |volume, adjust| volume + adjust as u16);
 					return;
 				// If it was not and this is the start tick without fast slides
-				} else if mix_state.ticks() == self.start_tick &&
-					!mix_state.header_flags.contains(HeaderFlags::FastSlides)
-				{
+				} else if mix_state.is_start_tick() && !mix_state.header_flags.contains(HeaderFlags::FastSlides) {
 					// Make an adjustment so this value applies correctly
 					volume -= 0x1e;
 				}
@@ -1597,16 +1586,14 @@ impl<'a> Channel<'a>
 					self.fine_sample_volume_slide(mix_state, slide_low, |volume, adjust| volume - adjust as u16);
 					return;
 				// If it was not and this is the start tick without fast slides
-				} else if mix_state.ticks() == self.start_tick &&
-					!mix_state.header_flags.contains(HeaderFlags::FastSlides)
-				{
+				} else if mix_state.is_start_tick() && !mix_state.header_flags.contains(HeaderFlags::FastSlides) {
 					// Make an adjustment so this value applies correctly
 					volume += 0x1e;
 				}
 			}
 		}
 		// If we're past the first tick, or we're running fast slides
-		if mix_state.ticks() > self.start_tick || mix_state.header_flags.contains(HeaderFlags::FastSlides) {
+		if mix_state.is_after_start_tick() || mix_state.header_flags.contains(HeaderFlags::FastSlides) {
 			// Check if this is a slide up and apply that
 			if slide_high != 0 && slide_low == 0 {
 				volume += (slide_high >> 3) as u16;
@@ -1633,7 +1620,7 @@ impl<'a> Channel<'a>
 		}
 
 		// If it's the start tick for the effect, apply it
-		if mix_state.ticks() == self.start_tick {
+		if mix_state.is_start_tick() {
 			let volume = op(self.raw_volume as u16, param << 1);
 			// If this is a Protracker module, apply this as a fast volume ramp
 			if mix_state.module_type == ModuleType::Mod {
@@ -1659,7 +1646,7 @@ impl<'a> Channel<'a>
 		let slide_low = param & 0x0f;
 		let slide_high = param & 0xf0;
 		// If this is the start tick of the row
-		if mix_state.ticks() == 0 {
+		if mix_state.is_first_tick() {
 			// Apply a slide up or down appropriately
 			if slide_high == 0xf0 && slide_low != 0 {
 				volume -= slide_low;
@@ -1695,14 +1682,14 @@ impl<'a> Channel<'a>
 		let slide_high = param & 0xf0;
 		// Apply the slide in a mode that depens on ticks and the parameter halfs
 		if slide_high == 0xf0 && slide_low != 0 {
-			if mix_state.ticks() == 0 {
+			if mix_state.is_first_tick() {
 				volume -= slide_low as u16;
 			}
 		} else if slide_low == 0x0f && slide_high != 0 {
-			if mix_state.ticks() == 0 {
+			if mix_state.is_first_tick() {
 				volume += (slide_high >> 4) as u16;
 			}
-		} else if mix_state.ticks() != 0 {
+		} else if !mix_state.is_first_tick() {
 			if slide_low != 0 {
 				volume -= slide_low as u16;
 			} else {
@@ -1731,7 +1718,7 @@ impl<'a> Channel<'a>
 		let slide_low = param & 0x0f;
 		let slide_high = param & 0xf0;
 		// If this is the start tick of the row
-		if mix_state.ticks() == 0 {
+		if mix_state.is_first_tick() {
 			// Apply a slide up or down appropriately
 			if slide_low == 0x0f && slide_high != 0 {
 				panning += (slide_high as u16) >> 2;
@@ -2142,7 +2129,6 @@ impl Default for Channel<'_>
 			c4_speed: 0,
 			position_high: 0,
 			position_low: 0,
-			start_tick: 0,
 			increment: I16d16::default(),
 			portamento_target: 0,
 			portamento: 0,
