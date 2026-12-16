@@ -26,7 +26,7 @@ struct ScanState<'a>
 	// Track how many samples have been produced to this point in the tune - used to calcualte song length
 	samples_produced: u64,
 	// Current play speed tracking
-	speed: u16,
+	speed: u8,
 	tempo: u16,
 	// Tracking for the mix frequency being used to get accurate samples tracking
 	sample_rate: u32,
@@ -79,7 +79,7 @@ impl LoopScanner for ModuleFile<'_>
 			pattern_data: &mut self.patterns,
 			orders: &self.header.orders,
 			samples_produced: 0,
-			speed: self.header.initial_speed as u16,
+			speed: self.header.initial_speed,
 			tempo: self.header.initial_tempo as u16,
 			sample_rate: info.sample_rate,
 			samples_per_tick: 0,
@@ -213,8 +213,8 @@ impl ScanState<'_>
 						{
 							// Try to handle the pattern loop
 							let loop_row = channel.pattern_loop(param, self.current_row);
-							if let Some(loop_row) = loop_row {
-								pattern_loop_row = Some(loop_row);
+							if loop_row.is_some() {
+								pattern_loop_row = loop_row;
 							}
 						}
 						// Handle pattern delay commands
@@ -235,13 +235,13 @@ impl ScanState<'_>
 					if self.tick_count == 0 {
 						// Figure out what the module-specific max is
 						let max_speed = if matches!(self.module_type, ModuleType::It | ModuleType::S3m) {
-							256
+							255
 						} else {
-							128
+							127
 						};
 						// If it's a reasonable speed setting, then make use of it
-						if param != 0 && (param as u16) < max_speed {
-							self.speed = param as u16;
+						if param != 0 && param <= max_speed {
+							self.speed = param;
 						}
 					}
 				},
