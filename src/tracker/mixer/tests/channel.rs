@@ -60,6 +60,38 @@ fn muldiv_helper()
 }
 
 #[test]
+fn apply_arpeggio()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::Arpeggio,
+		period: 1024,
+		note: 60,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	assert_eq!(channel.arpeggio, 0);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Check that applying an arpeggio with a 0 parameter, on a Protracker module, doens't work
+	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	assert_eq!(channel.arpeggio, 0);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Now switch to Scream Tracker 3 mode and retry with the parameter preset
+	mix_state.module_type = ModuleType::S3m;
+	channel.arpeggio = 0x35;
+	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	assert_eq!(channel.arpeggio, 0x35);
+	assert_eq!(channel.flags, ChannelFlags::Arpeggio);
+	// Now try actually setting the arpeggio normally
+	channel.flags = ChannelFlags::none();
+	channel.apply_effects(&mut mix_state, &[], 0x16, &mut break_row, &mut position_jump);
+	assert_eq!(channel.arpeggio, 0x16);
+	assert_eq!(channel.flags, ChannelFlags::Arpeggio);
+}
+
+#[test]
 fn apply_vibrato()
 {
 	// Build our base state
