@@ -2219,7 +2219,7 @@ fn muldiv_u32(a: u32, b: u32, c: u32) -> u32
 	// Widen a and b and multiply
 	let d = a as u64 * b as u64;
 	// If the result of division would be 0, saturate instead
-	if c as u64 >= d {
+	if c as u64 > d {
 		u32::MAX
 	} else {
 		// Otherwise do the division, narrowing the result
