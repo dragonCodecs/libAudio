@@ -224,7 +224,6 @@ impl ModuleLoader for Protracker<'_>
 
 		Ok(Header {
 			name: name.to_owned(),
-			remark: "".to_owned(),
 			sample_count: samples,
 			channels,
 			orders,

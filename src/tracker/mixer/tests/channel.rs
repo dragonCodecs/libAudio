@@ -1,7 +1,30 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
-use super::{I16d16, muldiv_u32};
+use super::{Channel, I16d16, muldiv_u32};
+use crate::tracker::Effect;
+use crate::tracker::mixer::{HeaderFlags, MixKind, MixState, ModuleType};
+
+fn make_mix_state() -> MixState
+{
+	MixState {
+		module_type: ModuleType::Mod,
+		header_flags: HeaderFlags::none(),
+		has_instruments: false,
+		sample_rate: 44100,
+		ticks_count: 0,
+		samples_to_mix: 512,
+		min_period: 56,
+		max_period: 7040,
+		mix_channels: MixKind::Stereo,
+		current_row: 0,
+		speed: 6,
+		tempo: 125,
+		global_volume: 64,
+		global_volume_slide: 0,
+		pattern_delay: 0,
+	}
+}
 
 #[test]
 fn increment_helper()
@@ -34,4 +57,33 @@ fn muldiv_helper()
 	assert_eq!(muldiv_u32(25, 15, 5), 75);
 	// (10 * 10) / 1000 should give a saturated answer
 	assert_eq!(muldiv_u32(10, 10, 1000), u32::MAX);
+}
+
+#[test]
+fn apply_offset()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::Offset,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	assert_eq!(channel.position_high, 0);
+	assert_eq!(channel.position_low, 0);
+	// Start by trying to apply the effect with the channel not having a valid length
+	channel.apply_effects(&mut mix_state, &[], 0x1c, &mut break_row, &mut position_jump);
+	assert_eq!(channel.position_high, 0);
+	assert_eq!(channel.position_low, 0);
+	// Now try with the length set to something less than the offset
+	channel.length = 0x00000ca7;
+	channel.apply_effects(&mut mix_state, &[], 0x1c, &mut break_row, &mut position_jump);
+	assert_eq!(channel.position_high, 0x00000ca7);
+	assert_eq!(channel.position_low, 0);
+	// And finally again but this time with the length more than the offset
+	channel.length = 0xcafef00d;
+	channel.apply_effects(&mut mix_state, &[], 0x1c, &mut break_row, &mut position_jump);
+	assert_eq!(channel.position_high, 0x00001c00);
+	assert_eq!(channel.position_low, 0);
 }
