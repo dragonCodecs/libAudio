@@ -185,7 +185,7 @@ fn apply_tempo()
 	channel.apply_effects(&mut mix_state, &[], 32, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.tempo, 32);
 	// Try and reduce it by 2 (should ping back to 32)
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], 2, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.tempo, 32);
 	// Now directly set it to the max
 	channel.apply_effects(&mut mix_state, &[], 255, &mut break_row, &mut position_jump);
