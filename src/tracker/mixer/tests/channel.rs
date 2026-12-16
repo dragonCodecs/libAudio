@@ -115,3 +115,33 @@ fn apply_volume()
 	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 0);
 }
+
+#[test]
+fn apply_channel_volume()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::ChannelVolume,
+		channel_volume: 0,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	assert_eq!(channel.channel_volume, 0);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// First try and change the volume to something more than the max
+	channel.apply_effects(&mut mix_state, &[], u8::MAX, &mut break_row, &mut position_jump);
+	assert_eq!(channel.channel_volume, 0);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Then the max
+	channel.apply_effects(&mut mix_state, &[], 64, &mut break_row, &mut position_jump);
+	assert_eq!(channel.channel_volume, 64);
+	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
+	// Now to something a bit more reasonable
+	channel.apply_effects(&mut mix_state, &[], 32, &mut break_row, &mut position_jump);
+	assert_eq!(channel.channel_volume, 32);
+	// And finally back to 0
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.channel_volume, 0);
+}
