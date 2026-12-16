@@ -285,3 +285,24 @@ fn apply_channel_volume()
 	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume, 0);
 }
+
+#[test]
+fn apply_panbrello()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::Panbrello,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	assert_eq!(channel.panbrello_depth, 0);
+	assert_eq!(channel.panbrello_speed, 0);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Check to see if applying panbrello works
+	channel.apply_effects(&mut mix_state, &[], 0x63, &mut break_row, &mut position_jump);
+	assert_eq!(channel.panbrello_depth, 3);
+	assert_eq!(channel.panbrello_speed, 6);
+	assert_eq!(channel.flags, ChannelFlags::Panbrello);
+}
