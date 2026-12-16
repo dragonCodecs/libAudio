@@ -454,7 +454,7 @@ impl<'a> Channel<'a>
 			);
 			// Having applied all volume effects, store the result back to the channel
 			self.volume = volume.clip(0, 128) as u8;
-			// Now aply the min and max period parameters
+			// Now apply the min and max period parameters
 			let mut period = self.period.clip(mix_state.min_period, mix_state.max_period);
 			self.period = period;
 			// If the channel is in a portamento and glissando slide, apply that
@@ -464,7 +464,7 @@ impl<'a> Channel<'a>
 			// If we're applying arpeggiation to this channel
 			if self.flags.contains(ChannelFlags::Arpeggio) {
 				// Figure out where in the arpeggiation cycle we are
-				match mix_state.ticks_count % 3 {
+				match mix_state.tick_count % 3 {
 					// Second step
 					1 => period = self.period_from_note(mix_state, self.note + (self.arpeggio >> 4)),
 					// Third step
@@ -807,7 +807,7 @@ impl<'a> Channel<'a>
 			Effect::Speed if mix_state.is_first_tick() => mix_state.apply_speed(param),
 			Effect::ModExtended(effect) => self.apply_mod_extended(mix_state, sample_data, effect),
 			// If the parameter's not 0 and the tick count's a multiple of the parameter, apply retrigger
-			Effect::Retrigger if param != 0 && mix_state.ticks_count.is_multiple_of(param as u32) => {
+			Effect::Retrigger if param != 0 && mix_state.tick_count.is_multiple_of(param as u32) => {
 				self.note_change(mix_state, sample_data, self.new_note, false);
 			},
 			// If this is the first tick on the row, apply the tempo change
@@ -894,7 +894,7 @@ impl<'a> Channel<'a>
 			},
 			EffectMod::TremeloWaveform => self.tremolo_type = param & 0x07,
 			// If the parameter is valid and htis tick is a multiple of it
-			EffectMod::Retrigger if param != 0 && mix_state.ticks_count.is_multiple_of(param as u32) => {
+			EffectMod::Retrigger if param != 0 && mix_state.tick_count.is_multiple_of(param as u32) => {
 				self.note_change(mix_state, sample_data, self.new_note, false);
 			},
 			// If the parameter is valid and this is the start tick for the effect, apply a fine volume up adjustment
@@ -924,7 +924,7 @@ impl<'a> Channel<'a>
 				}
 			},
 			// If this is the tick the effect should be applied on, cut the playing note
-			EffectMod::Cut if mix_state.ticks_count == param as u32 => {
+			EffectMod::Cut if mix_state.tick_count == param as u32 => {
 				self.raw_volume = 0;
 				self.flags |= ChannelFlags::FastVolumeRamp;
 			},

@@ -39,7 +39,7 @@ struct MixState
 	header_flags: HeaderFlags,
 	has_instruments: bool,
 	sample_rate: u32,
-	ticks_count: u32,
+	tick_count: u32,
 	start_tick: u32,
 	samples_to_mix: usize,
 	min_period: u32,
@@ -465,7 +465,7 @@ impl MixState
 			header_flags: module.header.flags,
 			has_instruments: false, // XXX: Reserved for when we introduce instruments
 			sample_rate: module.mix_sample_rate,
-			ticks_count: module.tick_count,
+			tick_count: module.tick_count,
 			start_tick: module.start_tick,
 			samples_to_mix: module.samples_to_mix,
 			min_period: module.min_period,
@@ -483,19 +483,19 @@ impl MixState
 	#[must_use]
 	pub fn is_first_tick(&self) -> bool
 	{
-		self.ticks_count == 0
+		self.tick_count == 0
 	}
 
 	#[must_use]
 	pub fn is_start_tick(&self) -> bool
 	{
-		self.ticks_count == self.start_tick
+		self.tick_count == self.start_tick
 	}
 
 	#[must_use]
 	pub fn is_after_start_tick(&self) -> bool
 	{
-		self.ticks_count > self.start_tick
+		self.tick_count > self.start_tick
 	}
 
 	pub fn apply_speed(&mut self, param: u8)

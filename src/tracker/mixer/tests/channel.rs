@@ -12,7 +12,7 @@ fn make_mix_state() -> MixState
 		header_flags: HeaderFlags::none(),
 		has_instruments: false,
 		sample_rate: 44100,
-		ticks_count: 0,
+		tick_count: 0,
 		start_tick: 0,
 		samples_to_mix: 512,
 		min_period: 56,
@@ -114,7 +114,7 @@ fn apply_portamento_up()
 	assert_eq!(channel.portamento, 10);
 	assert_eq!(channel.period, 1024);
 	// Now try applying it again, but this time after the starting tick
-	mix_state.ticks_count = 1;
+	mix_state.tick_count = 1;
 	channel.apply_effects(&mut mix_state, &[], 10, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 10);
 	assert_eq!(channel.period, 984);
@@ -141,7 +141,7 @@ fn apply_portamento_up()
 	assert_eq!(channel.period, 3972);
 	// Switch over into Impulse Tracker mode and apply a fine portamento slide
 	mix_state.header_flags = HeaderFlags::none();
-	mix_state.ticks_count = 0;
+	mix_state.tick_count = 0;
 	channel.apply_effects(&mut mix_state, &[], 0xf0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xf0);
 	assert_eq!(channel.period, 3972);
@@ -205,7 +205,7 @@ fn apply_portamento_down()
 	assert_eq!(channel.portamento, 10);
 	assert_eq!(channel.period, 1024);
 	// Now try applying it again, but this time after the starting tick
-	mix_state.ticks_count = 1;
+	mix_state.tick_count = 1;
 	channel.apply_effects(&mut mix_state, &[], 10, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 10);
 	assert_eq!(channel.period, 1064);
@@ -232,7 +232,7 @@ fn apply_portamento_down()
 	assert_eq!(channel.period, 4029);
 	// Switch over into Impulse Tracker mode and apply a fine portamento slide
 	mix_state.header_flags = HeaderFlags::none();
-	mix_state.ticks_count = 0;
+	mix_state.tick_count = 0;
 	channel.apply_effects(&mut mix_state, &[], 0xf0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xf0);
 	assert_eq!(channel.period, 4029);
@@ -352,12 +352,12 @@ fn apply_offset()
 	assert_eq!(channel.position_low, 0);
 	// Try again with the length more but with the current tick not the start tick
 	channel.length = 0xcafef00d;
-	mix_state.ticks_count = 1;
+	mix_state.tick_count = 1;
 	channel.apply_effects(&mut mix_state, &[], 0x1c, &mut break_row, &mut position_jump);
 	assert_eq!(channel.position_high, 0x00000ca7);
 	assert_eq!(channel.position_low, 0);
 	// And finally again but this time with the length more than the offset on the start tick
-	mix_state.ticks_count = 0;
+	mix_state.tick_count = 0;
 	channel.apply_effects(&mut mix_state, &[], 0x1c, &mut break_row, &mut position_jump);
 	assert_eq!(channel.position_high, 0x00001c00);
 	assert_eq!(channel.position_low, 0);
@@ -478,12 +478,12 @@ fn apply_volume()
 	assert_eq!(channel.raw_volume, 0);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// First try and change the volume to something more than the max on the wrong tick
-	mix_state.ticks_count = 1;
+	mix_state.tick_count = 1;
 	channel.apply_effects(&mut mix_state, &[], u8::MAX, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 0);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Then again the same, but on the right tick
-	mix_state.ticks_count = 0;
+	mix_state.tick_count = 0;
 	channel.apply_effects(&mut mix_state, &[], u8::MAX, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 128);
 	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
@@ -517,12 +517,12 @@ fn apply_channel_volume()
 	assert_eq!(channel.channel_volume, 0);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Then the max on the wrong tick
-	mix_state.ticks_count = 1;
+	mix_state.tick_count = 1;
 	channel.apply_effects(&mut mix_state, &[], 64, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume, 0);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// And again, but on the right tick
-	mix_state.ticks_count = 0;
+	mix_state.tick_count = 0;
 	channel.apply_effects(&mut mix_state, &[], 64, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume, 64);
 	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
