@@ -1146,6 +1146,33 @@ fn apply_panning_slide()
 }
 
 #[test]
+fn apply_fine_vibrato()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::FineVibrato,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	assert_eq!(channel.vibrato_depth, 0);
+	assert_eq!(channel.vibrato_speed, 0);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Check to see if applying fine vibrato works
+	channel.apply_effects(&mut mix_state, &[], 0x63, &mut break_row, &mut position_jump);
+	assert_eq!(channel.vibrato_depth, 3);
+	assert_eq!(channel.vibrato_speed, 6);
+	assert_eq!(channel.flags, ChannelFlags::Vibrato);
+	// And check to see that trying to re-use the effect settings works
+	channel.flags = ChannelFlags::none();
+	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	assert_eq!(channel.vibrato_depth, 3);
+	assert_eq!(channel.vibrato_speed, 6);
+	assert_eq!(channel.flags, ChannelFlags::Vibrato);
+}
+
+#[test]
 fn apply_tremor()
 {
 	// Build our base state
