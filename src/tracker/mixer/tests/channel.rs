@@ -275,6 +275,62 @@ fn apply_portamento_down()
 }
 
 #[test]
+fn apply_tone_portamento()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::TonePortamento,
+		period: 4000,
+		portamento_target: 5000,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// With the channel set to portamento down, run one on the start tick and check flags are right
+	assert_eq!(channel.flags, ChannelFlags::none());
+	channel.apply_effects(&mut mix_state, &[], 10, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento_slide, 10);
+	assert_eq!(channel.period, 4000);
+	assert_eq!(channel.flags, ChannelFlags::Portamento);
+	// Now try again with the parameter set to 0 and check we re-use the last one's parameter,
+	// but actually do it as we run on a later tick
+	mix_state.tick_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento_slide, 10);
+	assert_eq!(channel.period, 4040);
+	// Try one more but this time with fine slides enabled
+	mix_state.header_flags = HeaderFlags::LinearSlides;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento_slide, 10);
+	assert_eq!(channel.period, 4189);
+	// Re-disable fine slides and set the target for a little less than the distance traversed
+	mix_state.header_flags = HeaderFlags::none();
+	channel.portamento_target = 4200;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento_slide, 10);
+	assert_eq!(channel.period, 4200);
+	// Now setup for portamento up, using exactly the same slide parameters as before
+	mix_state.header_flags = HeaderFlags::none();
+	channel.period = 4000;
+	channel.portamento_target = 3000;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento_slide, 10);
+	assert_eq!(channel.period, 3960);
+	// Try one more but this time with fine slides enabled
+	mix_state.header_flags = HeaderFlags::LinearSlides;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento_slide, 10);
+	assert_eq!(channel.period, 3820);
+	// Re-disable fine slides and set the target for a little less than the distance traversed
+	mix_state.header_flags = HeaderFlags::none();
+	channel.portamento_target = 3800;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.portamento_slide, 10);
+	assert_eq!(channel.period, 3800);
+}
+
+#[test]
 fn apply_vibrato()
 {
 	// Build our base state
