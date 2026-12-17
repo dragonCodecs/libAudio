@@ -1645,19 +1645,24 @@ impl<'a> Channel<'a>
 		// Extract the low and high nibbles of the slide parameter
 		let slide_low = param & 0x0f;
 		let slide_high = param & 0xf0;
-		// If this is the start tick of the row
-		if mix_state.is_first_tick() {
-			// Apply a slide up or down appropriately
-			if slide_high == 0xf0 && slide_low != 0 {
-				volume -= slide_low;
-			} else if slide_low == 0x0f && slide_high != 0 {
+		// Apply a slide up or down appropriately
+		if slide_low == 0x0f && slide_high != 0 {
+			// If this is the start tick of the row
+			if mix_state.is_first_tick() {
 				volume += slide_high >> 4;
 			}
-		// Otherwise apply the slide more generally, dependant on which half was 0 or not
-		} else if slide_low != 0 {
-			volume -= slide_low;
-		} else {
-			volume += slide_high >> 4;
+		} else if slide_high == 0xf0 && slide_low != 0 {
+			// If this is the start tick of the row
+			if mix_state.is_first_tick() {
+				volume -= slide_low;
+			}
+		// Otherwise apply the slide more generally after the first tick, dependant on which half was 0 or not
+		} else if !mix_state.is_first_tick() {
+			if slide_low != 0 {
+				volume -= slide_low;
+			} else {
+				volume += slide_high >> 4;
+			}
 		}
 
 		// If the volume has change as a result, clip and apply it back to the channel
