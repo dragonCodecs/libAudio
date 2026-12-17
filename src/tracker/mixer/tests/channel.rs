@@ -471,6 +471,36 @@ fn apply_sample_volume_slide()
 	assert_eq!(channel.sample_volume_slide, 0xf1);
 	assert_eq!(channel.fine_sample_volume_slide, 0x01);
 	assert_eq!(channel.raw_volume, 64);
+	// Try to apply a 0 amount fine slide down without fast slides
+	mix_state.tick_count = 0;
+	channel.apply_effects(&mut mix_state, &[], 0x0f, &mut break_row, &mut position_jump);
+	assert_eq!(channel.sample_volume_slide, 0x0f);
+	assert_eq!(channel.raw_volume, 34);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Then re-apply it via a 0 parameter on the second tick and validate it steps by 30
+	mix_state.tick_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	assert_eq!(channel.sample_volume_slide, 0x0f);
+	assert_eq!(channel.raw_volume, 4);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Try to apply a 0 amount fine slide up without fast slides
+	mix_state.tick_count = 0;
+	channel.apply_effects(&mut mix_state, &[], 0xf0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.sample_volume_slide, 0xf0);
+	assert_eq!(channel.raw_volume, 34);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Then re-apply it via a 0 parameter on the second tick and validate it steps by 30
+	mix_state.tick_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	assert_eq!(channel.sample_volume_slide, 0xf0);
+	assert_eq!(channel.raw_volume, 64);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Finally, switch back to Protracker mode and validate applying a neither-up-nor-down slide does nothing
+	mix_state.module_type = ModuleType::Mod;
+	channel.apply_effects(&mut mix_state, &[], 0x11, &mut break_row, &mut position_jump);
+	assert_eq!(channel.sample_volume_slide, 0x11);
+	assert_eq!(channel.raw_volume, 64);
+	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
 }
 
 #[test]
