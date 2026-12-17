@@ -653,3 +653,9 @@ impl Clip for usize
 		}
 	}
 }
+
+#[cfg(test)]
+mod tests
+{
+	include!("tests/mixer.rs");
+}
