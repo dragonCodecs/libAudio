@@ -504,6 +504,62 @@ fn apply_sample_volume_slide()
 }
 
 #[test]
+fn apply_channel_volume_slide()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::ChannelVolumeSlide,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Start by trying to apply a slide down on the first tick
+	channel.apply_effects(&mut mix_state, &[], 0xf1, &mut break_row, &mut position_jump);
+	assert_eq!(channel.channel_volume_slide, 0xf1);
+	assert_eq!(channel.channel_volume, 63);
+	// Then on the second tick using parameter recall, validating it does nothing
+	mix_state.tick_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	assert_eq!(channel.channel_volume_slide, 0xf1);
+	assert_eq!(channel.channel_volume, 63);
+	// Then back up, same setup
+	mix_state.tick_count = 0;
+	channel.apply_effects(&mut mix_state, &[], 0x1f, &mut break_row, &mut position_jump);
+	assert_eq!(channel.channel_volume_slide, 0x1f);
+	assert_eq!(channel.channel_volume, 64);
+	// And second tick using parameter recall, validating it does nothing
+	mix_state.tick_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	assert_eq!(channel.channel_volume_slide, 0x1f);
+	assert_eq!(channel.channel_volume, 64);
+	// Check normal slides work - does nothing on first tick, works after
+	mix_state.tick_count = 0;
+	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	assert_eq!(channel.channel_volume_slide, 0x01);
+	assert_eq!(channel.channel_volume, 64);
+	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	assert_eq!(channel.channel_volume_slide, 0x10);
+	assert_eq!(channel.channel_volume, 64);
+	mix_state.tick_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	assert_eq!(channel.channel_volume_slide, 0x01);
+	assert_eq!(channel.channel_volume, 63);
+	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	assert_eq!(channel.channel_volume_slide, 0x10);
+	assert_eq!(channel.channel_volume, 64);
+	// Test what happens if we try to go over the max channel volume
+	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	assert_eq!(channel.channel_volume_slide, 0x10);
+	assert_eq!(channel.channel_volume, 64);
+	// And below the minimum
+	channel.channel_volume = 0;
+	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	assert_eq!(channel.channel_volume_slide, 0x01);
+	assert_eq!(channel.channel_volume, 0);
+}
+
+#[test]
 fn apply_position_jump()
 {
 	// Build our base state

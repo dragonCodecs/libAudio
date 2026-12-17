@@ -1649,20 +1649,20 @@ impl<'a> Channel<'a>
 		if slide_low == 0x0f && slide_high != 0 {
 			// If this is the start tick of the row
 			if mix_state.is_first_tick() {
-				volume += slide_high >> 4;
+				volume = volume.wrapping_add(slide_high >> 4);
 			}
 		} else if slide_high == 0xf0 && slide_low != 0 {
 			// If this is the start tick of the row
 			if mix_state.is_first_tick() {
-				volume -= slide_low;
+				volume = volume.wrapping_sub(slide_low);
 			}
 		// Otherwise apply the slide more generally after the first tick, dependant on which half was 0 or not
 		} else if !mix_state.is_first_tick() {
-			if slide_low != 0 {
-				volume -= slide_low;
+			volume = if slide_low != 0 {
+				volume.wrapping_sub(slide_low)
 			} else {
-				volume += slide_high >> 4;
-			}
+				volume.wrapping_add(slide_high >> 4)
+			};
 		}
 
 		// If the volume has change as a result, clip and apply it back to the channel
