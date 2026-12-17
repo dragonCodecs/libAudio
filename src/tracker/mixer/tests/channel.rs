@@ -389,6 +389,37 @@ fn apply_tone_portamento_volume_up()
 }
 
 #[test]
+fn apply_tone_portamento_volume_down()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::TonePortamentoVolumeDown,
+		raw_volume: 64,
+		period: 4000,
+		portamento_target: 5000,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Try running a slide w/ volume up on the starting tick and make sure it does nothing than save parameters
+	channel.apply_effects(&mut mix_state, &[], 0x11, &mut break_row, &mut position_jump);
+	assert_eq!(channel.sample_volume_slide, 0x01);
+	assert_eq!(channel.portamento_slide, 0x01);
+	assert_eq!(channel.raw_volume, 64);
+	assert_eq!(channel.period, 4000);
+	assert_eq!(channel.flags, ChannelFlags::Portamento);
+	// Now re-run the command with a 0 parameter to make sure it does recall and applies everything properly
+	mix_state.tick_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.sample_volume_slide, 0x01);
+	assert_eq!(channel.portamento_slide, 0x01);
+	assert_eq!(channel.raw_volume, 62);
+	assert_eq!(channel.period, 4004);
+	assert_eq!(channel.flags, ChannelFlags::Portamento | ChannelFlags::FastVolumeRamp);
+}
+
+#[test]
 fn apply_tremolo()
 {
 	// Build our base state
