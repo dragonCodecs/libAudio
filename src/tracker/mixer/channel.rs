@@ -825,12 +825,14 @@ impl<'a> Channel<'a>
 			},
 			// If this is the start tick for the effect
 			Effect::GlobalVolume if mix_state.is_start_tick() => {
-				// If this is an Impulse Tracker module and the parameter is out of range, do nothing
-				if mix_state.module_type == ModuleType::It && param > 128 {
-					return;
-				}
+				// If this is not an Impulse Tracker module, double the parameter
+				let volume = if mix_state.module_type == ModuleType::It {
+					param
+				} else {
+					param << 1
+				};
 				// Apply a bound on the parameter and set the global volume
-				mix_state.global_volume = param.clamp(0, 128) as u16;
+				mix_state.global_volume = volume.clamp(0, 128) as u16;
 			},
 			// If this is the start tick for this effect
 			Effect::Panning if mix_state.is_start_tick() => self.panning(mix_state, param),

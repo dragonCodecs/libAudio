@@ -792,22 +792,24 @@ fn apply_global_volume()
 {
 	// Build our base state
 	let mut mix_state = make_mix_state();
-	mix_state.module_type = ModuleType::It;
 	let mut channel = Channel {
 		row_effect: Effect::GlobalVolume,
 		..Channel::default()
 	};
 	let mut break_row = None;
 	let mut position_jump = None;
-	// We're in Impulse Tracker mode, verify this change for more than allowed is ignored
-	channel.apply_effects(&mut mix_state, &[], 192, &mut break_row, &mut position_jump);
+	// Start by validating that non Impulse Tracker mode requests get doubled
+	channel.apply_effects(&mut mix_state, &[], 32, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.global_volume, 64);
-	// Try again with a valid change
+	// Now go into Impulse Tracker mode and verify they *aren't* doubled
+	mix_state.module_type = ModuleType::It;
 	channel.apply_effects(&mut mix_state, &[], 32, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.global_volume, 32);
-	// Swap out of Impulse Tracker mode and try again, this time with more than the max that should be taken
-	mix_state.module_type = ModuleType::Mod;
+	// Now check that asking for more than the max, in either mode, clamps properly
 	channel.apply_effects(&mut mix_state, &[], 192, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.global_volume, 128);
+	mix_state.module_type = ModuleType::Mod;
+	channel.apply_effects(&mut mix_state, &[], 96, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.global_volume, 128);
 }
 
