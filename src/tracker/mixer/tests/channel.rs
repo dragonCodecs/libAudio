@@ -420,6 +420,38 @@ fn apply_tone_portamento_volume_down()
 }
 
 #[test]
+fn apply_vibrato_volume()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::VibratoVolume,
+		raw_volume: 64,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Check that applying vibrato volume on a tick after the start tick only marks for vibrato for a 0 parameter
+	mix_state.tick_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_volume, 64);
+	assert_eq!(channel.flags, ChannelFlags::Vibrato);
+	// And that it does nothing more on the starting tick with a valid parameter
+	mix_state.tick_count = 0;
+	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_volume, 64);
+	assert_eq!(channel.flags, ChannelFlags::Vibrato);
+	// But that it applies properly otherwise
+	mix_state.tick_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_volume, 62);
+	assert_eq!(channel.flags, ChannelFlags::Vibrato | ChannelFlags::FastVolumeRamp);
+	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_volume, 64);
+	assert_eq!(channel.flags, ChannelFlags::Vibrato | ChannelFlags::FastVolumeRamp);
+}
+
+#[test]
 fn apply_tremolo()
 {
 	// Build our base state
