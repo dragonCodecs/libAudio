@@ -1729,19 +1729,35 @@ impl<'a> Channel<'a>
 		// Extract the low and high nibbles of the slide parameter
 		let slide_low = param & 0x0f;
 		let slide_high = param & 0xf0;
-		// If this is the start tick of the row
-		if mix_state.is_first_tick() {
-			// Apply a slide up or down appropriately
+		// If this is a Scream Tracker or Impulse Tracker module
+		if matches!(mix_state.module_type, ModuleType::S3m | ModuleType::Stm | ModuleType::It) {
+			// Check if this is a first tick slide right
 			if slide_low == 0x0f && slide_high != 0 {
-				panning += (slide_high as u16) >> 2;
+				// If this is the first tick of the row
+				if mix_state.is_first_tick() {
+					panning = panning.wrapping_add((slide_high as u16) >> 2);
+				}
+			// Check if this is a first tick slide left
 			} else if slide_high == 0xf0 && slide_low != 0 {
-				panning -= (slide_low as u16) << 2;
+				// If this is the first tick of the row
+				if mix_state.is_first_tick() {
+					panning = panning.wrapping_sub((slide_low as u16) << 2);
+				}
+			// Otherwise apply the slide more generally after the first tick, dependant on which half was 0 or not
+			} else if !mix_state.is_first_tick() {
+				panning = if slide_low != 0 {
+					panning.wrapping_sub((slide_low as u16) << 2)
+				} else {
+					panning.wrapping_add((slide_high as u16) >> 2)
+				};
 			}
-		// Otherwise apply the slide more generally, dependant on which half was 0 or not
-		} else if slide_low != 0 {
-			panning -= (slide_low as u16) << 2;
-		} else {
-			panning += (slide_high as u16) >> 2;
+		// Otherwise for everything else, apply the slide only after the first tick
+		} else if !mix_state.is_first_tick() {
+			panning = if slide_low != 0 {
+				panning.wrapping_sub((slide_low as u16) << 2)
+			} else {
+				panning.wrapping_add((slide_high as u16) >> 2)
+			};
 		}
 
 		// If the panning has change as a result, clip and apply it back to the channel
