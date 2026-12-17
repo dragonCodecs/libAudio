@@ -179,10 +179,6 @@ impl ScanState<'_>
 					.unwrap_unchecked()[self.current_row as usize] |= RowState::Visited
 			};
 		}
-		// Fix speed stalls
-		if self.speed == 0 {
-			self.speed = 1;
-		}
 		true
 	}
 
