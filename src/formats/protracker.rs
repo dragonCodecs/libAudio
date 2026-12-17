@@ -269,7 +269,7 @@ impl ModuleLoader for Protracker<'_>
 			name: name.to_owned(),
 			length: length as u32 * 2,
 			fine_tune: fine_tune[0] & 0x0f,
-			volume: u8::min(volume[0], 64),
+			volume: volume[0].clamp(0, 64) << 1,
 			instrument_volume: 64,
 			loop_start: loop_start as u32 * 2,
 			loop_end: loop_end as u32 * 2,
