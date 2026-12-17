@@ -115,10 +115,10 @@ fn loop_scanner()
 				},
 				default_command(), // Speed changes
 				default_command(), // Speed changes
-				// Jump to row 2
+				// Jump to row 3
 				Command {
 					effect: Effect::PatternBreak,
-					param: 2,
+					param: 3,
 					..default_command()
 				},
 				default_command(),
@@ -222,7 +222,7 @@ fn loop_scanner()
 	file.loop_scan_patterns(&mut info);
 	// 882 samples per tick, 6 ticks per row = 5292 samples per row
 	// There are then 50 effective rows giving 264600 samples, or 6s of audio
-	assert_eq!(info.total_time, 8);
+	assert_eq!(info.total_time, 9);
 	// Now pick out and validate the loop-causing commands that got disabled by the scanner
 	assert_eq!(file.patterns[1].as_ref().unwrap().commands[0][4], Command {
 		effect: Effect::DisabledPatternBreak,
