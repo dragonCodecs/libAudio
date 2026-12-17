@@ -69,10 +69,10 @@ impl ModuleMixer for ModuleFile<'_>
 		self.speed = self.header.initial_speed;
 		self.tempo = self.header.initial_tempo;
 		self.tick_count = self.speed as u32;
-		if self.module_type != ModuleType::It {
-			self.global_volume = (self.header.global_volume as u16) << 1;
-		} else {
+		if self.module_type == ModuleType::It {
 			self.global_volume = self.header.global_volume as u16;
+		} else {
+			self.global_volume = (self.header.global_volume as u16) << 1;
 		}
 		self.samples_per_tick = (self.mix_sample_rate * 640) / ((self.tempo as u32) << 8);
 		// If we have the possibility of NNAs, allocate a full set of channels.

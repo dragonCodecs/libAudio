@@ -133,7 +133,7 @@ impl ModuleLoader for Protracker<'_>
 			// Track which is the highest value seen
 			.reduce(u8::max).unwrap_or_default() as u16 +
 			1;
-		// Load in the patterns and fill them ount into a new Box
+		// Load in the patterns and fill them out into a new Box
 		let mut patterns = Box::new_uninit_slice(header.pattern_count as usize);
 		for pattern in patterns.iter_mut() {
 			*pattern = MaybeUninit::new(Self::load_pattern(file, header.channels)?);
