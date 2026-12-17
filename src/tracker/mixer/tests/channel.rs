@@ -804,6 +804,31 @@ fn apply_modex_vibrato_waveform()
 }
 
 #[test]
+fn apply_modex_tremolo_waveform()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::ModExtended(EffectMod::TremeloWaveform),
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Try setting the waveform to something higher than the max, checking it's set modulo
+	channel.row_param = 15;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.tremolo_type, 7);
+	// Try setting a normal wavform value
+	channel.row_param = 4;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.tremolo_type, 4);
+	// And that setting 0 works
+	channel.row_param = 0;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.tremolo_type, 0);
+}
+
+#[test]
 fn apply_tempo()
 {
 	// Build our base state
