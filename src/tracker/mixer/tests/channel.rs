@@ -591,6 +591,36 @@ fn apply_channel_volume()
 }
 
 #[test]
+fn apply_global_volume()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	mix_state.module_type = ModuleType::It;
+	let mut channel = Channel {
+		row_effect: Effect::GlobalVolume,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// We're in Impulse Tracker mode, verify this change for more than allowed is ignored
+	channel.apply_effects(&mut mix_state, &[], 192, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.global_volume, 64);
+	// Try again with a valid change
+	channel.apply_effects(&mut mix_state, &[], 32, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.global_volume, 32);
+	// Swap out of Impulse Tracker mode and try again, this time with more than the max that should be taken
+	mix_state.module_type = ModuleType::Mod;
+	channel.apply_effects(&mut mix_state, &[], 192, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.global_volume, 128);
+}
+
+#[test]
+fn apply_panning()
+{
+	//
+}
+
+#[test]
 fn apply_panbrello()
 {
 	// Build our base state
