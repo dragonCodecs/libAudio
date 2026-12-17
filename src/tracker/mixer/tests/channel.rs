@@ -847,6 +847,78 @@ fn apply_panning()
 }
 
 #[test]
+fn apply_panning_slide()
+{
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::PanningSlide,
+		raw_panning: 128,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Try to slide panning a little left first on the first tick - this should do nothing
+	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	assert_eq!(channel.panning_slide, 0x01);
+	assert_eq!(channel.raw_panning, 128);
+	// Then back right on the first tick
+	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	assert_eq!(channel.panning_slide, 0x10);
+	assert_eq!(channel.raw_panning, 128);
+	// Now switch to the second tick and try all that again
+	mix_state.tick_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	assert_eq!(channel.panning_slide, 0x01);
+	assert_eq!(channel.raw_panning, 124);
+	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	assert_eq!(channel.panning_slide, 0x10);
+	assert_eq!(channel.raw_panning, 128);
+	// Now switch into Impulse tracker mode and do a repeat as non-first-tick slides should behave identically
+	mix_state.module_type = ModuleType::It;
+	mix_state.tick_count = 0;
+	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	assert_eq!(channel.panning_slide, 0x01);
+	assert_eq!(channel.raw_panning, 128);
+	mix_state.tick_count = 1;
+	// Check too that parameter recall works properly
+	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	assert_eq!(channel.panning_slide, 0x01);
+	assert_eq!(channel.raw_panning, 124);
+	mix_state.tick_count = 0;
+	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	assert_eq!(channel.panning_slide, 0x10);
+	assert_eq!(channel.raw_panning, 124);
+	mix_state.tick_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	assert_eq!(channel.panning_slide, 0x10);
+	assert_eq!(channel.raw_panning, 128);
+	// Now check first tick slides do nothing after the first tick
+	channel.apply_effects(&mut mix_state, &[], 0x1f, &mut break_row, &mut position_jump);
+	assert_eq!(channel.panning_slide, 0x1f);
+	assert_eq!(channel.raw_panning, 128);
+	channel.apply_effects(&mut mix_state, &[], 0xf1, &mut break_row, &mut position_jump);
+	assert_eq!(channel.panning_slide, 0xf1);
+	assert_eq!(channel.raw_panning, 128);
+	// And work on the first tick
+	mix_state.tick_count = 0;
+	channel.apply_effects(&mut mix_state, &[], 0x1f, &mut break_row, &mut position_jump);
+	assert_eq!(channel.panning_slide, 0x1f);
+	assert_eq!(channel.raw_panning, 132);
+	channel.apply_effects(&mut mix_state, &[], 0xf1, &mut break_row, &mut position_jump);
+	assert_eq!(channel.panning_slide, 0xf1);
+	assert_eq!(channel.raw_panning, 128);
+	// Finally, check that bounding works properly
+	channel.raw_panning = 256;
+	channel.apply_effects(&mut mix_state, &[], 0x1f, &mut break_row, &mut position_jump);
+	assert_eq!(channel.panning_slide, 0x1f);
+	assert_eq!(channel.raw_panning, 256);
+	channel.raw_panning = 0;
+	channel.apply_effects(&mut mix_state, &[], 0xf1, &mut break_row, &mut position_jump);
+	assert_eq!(channel.panning_slide, 0xf1);
+	assert_eq!(channel.raw_panning, 0);
+}
+
+#[test]
 fn apply_panbrello()
 {
 	// Build our base state
