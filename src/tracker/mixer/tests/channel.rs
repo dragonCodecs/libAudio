@@ -858,6 +858,31 @@ fn apply_modex_tremolo_waveform()
 }
 
 #[test]
+fn apply_modex_fine_volume_up()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::ModExtended(EffectMod::FineVolumeUp),
+		raw_volume: 116,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Check that applying no change results in.. no change..
+	channel.row_param = 0;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_volume, 116);
+	// Test that applying a fine volume tweak works below the max volume
+	channel.row_param = 4;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_volume, 124);
+	// And that it properly saturates at max volume
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_volume, 128);
+}
+
+#[test]
 fn apply_modex_cut()
 {
 	// Build our base state

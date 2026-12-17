@@ -902,11 +902,11 @@ impl<'a> Channel<'a>
 			// If the parameter is valid and this is the start tick for the effect, apply a fine volume up adjustment
 			EffectMod::FineVolumeUp if param != 0 && mix_state.is_start_tick() => {
 				// Adjust the parameter so it applies sufficiently
-				let param = param << 1;
+				let volume = param << 1;
 				// If the adjustment would not exceed the max sample volume
-				if 128 - param > self.raw_volume {
+				if 128 - volume > self.raw_volume {
 					// Apply it to the channel
-					self.raw_volume += param;
+					self.raw_volume += volume;
 				} else {
 					// Otherwise apply the max
 					self.raw_volume = 128;
