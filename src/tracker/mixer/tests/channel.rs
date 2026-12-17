@@ -858,6 +858,35 @@ fn apply_modex_tremolo_waveform()
 }
 
 #[test]
+fn apply_modex_cut()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::ModExtended(EffectMod::Cut),
+		raw_volume: 64,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Set the cut to apply on tick 2, and verify it doesn't apply before then
+	channel.row_param = 2;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_volume, 64);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Now set the tick to past it and verify it doesn't apply after
+	mix_state.tick_count = 4;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_volume, 64);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Now verify it applies on the correct tick
+	mix_state.tick_count = 2;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_volume, 0);
+	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
+}
+
+#[test]
 fn apply_modex_invert_loop()
 {
 	// Build our base state
