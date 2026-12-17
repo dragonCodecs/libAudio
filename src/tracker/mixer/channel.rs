@@ -1686,21 +1686,25 @@ impl<'a> Channel<'a>
 		// Extract the low and high nibbles of the slide parameter
 		let slide_low = param & 0x0f;
 		let slide_high = param & 0xf0;
-		// Apply the slide in a mode that depens on ticks and the parameter halfs
-		if slide_high == 0xf0 && slide_low != 0 {
+		// Check if this is a first tick slide up
+		if slide_low == 0x0f && slide_high != 0 {
+			// If this is the first tick of the row
 			if mix_state.is_first_tick() {
-				volume -= slide_low as u16;
+				volume = volume.wrapping_add((slide_high as u16) >> 4);
 			}
-		} else if slide_low == 0x0f && slide_high != 0 {
+		// Check if this is a first tick slide down
+		} else if slide_high == 0xf0 && slide_low != 0 {
+			// If this is the first tick of the row
 			if mix_state.is_first_tick() {
-				volume += (slide_high >> 4) as u16;
+				volume = volume.wrapping_sub(slide_low as u16);
 			}
+		// Otherwise apply the slide more generally after the first tick, dependant on which half was 0 or not
 		} else if !mix_state.is_first_tick() {
-			if slide_low != 0 {
-				volume -= slide_low as u16;
+			volume = if slide_low != 0 {
+				volume.wrapping_sub(slide_low as u16)
 			} else {
-				volume += (slide_high >> 4) as u16;
-			}
+				volume.wrapping_add((slide_high as u16) >> 4)
+			};
 		}
 
 		// If the volume has change as a result, clip and apply it back to the global volume
