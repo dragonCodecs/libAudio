@@ -68,7 +68,7 @@ fn loop_scanner()
 				},
 				// Now jump to the second pattern
 				Command {
-					effect: Effect::PatternBreak,
+					effect: Effect::PositionJump,
 					param: 1,
 					..default_command()
 				},
@@ -77,7 +77,12 @@ fn loop_scanner()
 				default_command(),
 				default_command(),
 				default_command(),
-				default_command(),
+				// Jump to row 0 in the next pattern
+				Command {
+					effect: Effect::PatternBreak,
+					param: 0,
+					..default_command()
+				},
 			]),
 			Box::new([
 				// Pattern loop starts, do 4 rows of 100bpm
@@ -95,7 +100,13 @@ fn loop_scanner()
 					param: 125,
 					..default_command()
 				},
-				default_command(), // Pattern loop ends
+				// Pattern loop ends, apply a pattern delay to tweak where we land back to by 1 row
+				Command {
+					// NB: just as with the loop above, this is done for coverage only
+					effect: Effect::S3MExtended(EffectS3m::DelayPattern),
+					param: 3,
+					..default_command()
+				},
 				// Now apply a speed change
 				Command {
 					effect: Effect::Speed,
@@ -106,7 +117,7 @@ fn loop_scanner()
 				default_command(), // Speed changes
 				// Jump to row 2
 				Command {
-					effect: Effect::PositionJump,
+					effect: Effect::PatternBreak,
 					param: 2,
 					..default_command()
 				},
@@ -125,19 +136,25 @@ fn loop_scanner()
 			Box::new([
 				default_command(),
 				default_command(),
-				// Jump to row 3
+				// Jump to row 4
 				Command {
-					effect: Effect::PositionJump,
+					effect: Effect::PatternBreak,
 					param: 4,
 					..default_command()
 				},
 				// Now jump back to the first pattern
 				Command {
-					effect: Effect::PatternBreak,
+					effect: Effect::PositionJump,
 					param: 0,
 					..default_command()
 				},
-				default_command(),
+				// Try and jump back to row 2 - this would cause an infinite loop,
+				// which should then get broken by the scanner by disabling the jump
+				Command {
+					effect: Effect::PositionJump,
+					param: 2,
+					..default_command()
+				},
 				default_command(),
 				default_command(),
 				default_command(),
@@ -152,20 +169,19 @@ fn loop_scanner()
 			Box::new([
 				default_command(),
 				default_command(),
-				// Apply a pattern delay so the jump is actually to row 4
-				Command {
-					// NB: just as with the loop above, this is done for coverage only
-					effect: Effect::S3MExtended(EffectS3m::DelayPattern),
-					param: 3,
-					..default_command()
-				},
+				default_command(),
 				// Jump to row 10
 				Command {
-					effect: Effect::PositionJump,
+					effect: Effect::PatternBreak,
 					param: 10,
 					..default_command()
 				},
-				default_command(),
+				// Jump to this pattern
+				Command {
+					effect: Effect::PositionJump,
+					param: 1,
+					..default_command()
+				},
 				default_command(),
 				default_command(),
 				default_command(),
