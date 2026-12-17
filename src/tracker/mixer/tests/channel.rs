@@ -858,6 +858,26 @@ fn apply_modex_tremolo_waveform()
 }
 
 #[test]
+fn apply_modex_invert_loop()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::ModExtended(EffectMod::InvertLoop),
+		increment: 65536.into(),
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Try to invert the loop once, make sure it's now negative
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.increment.as_i32(), -65536);
+	// And again and make sure it's now positive
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.increment.as_i32(), 65536);
+}
+
+#[test]
 fn apply_tempo()
 {
 	// Build our base state
