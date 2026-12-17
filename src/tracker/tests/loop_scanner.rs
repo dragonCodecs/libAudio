@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
-use std::array;
-
 use super::LoopScanner;
 use crate::FileInfo;
-use crate::tracker::{Command, Effect, EffectMod, Header, ModuleFile, ModuleType, Pattern};
+use crate::tracker::{Command, Effect, EffectMod, EffectS3m, Header, ModuleFile, ModuleType, Pattern};
 
 const fn default_command() -> Command
 {
@@ -50,7 +48,8 @@ fn loop_scanner()
 				},
 				// Now apply a pattern delay
 				Command {
-					effect: Effect::ModExtended(EffectMod::DelayPattern),
+					// NB this would never happen in a real song, but we need to test both
+					effect: Effect::S3MExtended(EffectS3m::DelayPattern),
 					param: 1,
 					..default_command()
 				},
@@ -67,7 +66,12 @@ fn loop_scanner()
 					param: 6,
 					..default_command()
 				},
-				default_command(),
+				// Now jump to the second pattern
+				Command {
+					effect: Effect::PatternBreak,
+					param: 1,
+					..default_command()
+				},
 				default_command(),
 				default_command(),
 				default_command(),
@@ -76,11 +80,21 @@ fn loop_scanner()
 				default_command(),
 			]),
 			Box::new([
-				default_command(), // Pattern loop starts
+				// Pattern loop starts, do 4 rows of 100bpm
+				Command {
+					effect: Effect::Tempo,
+					param: 100,
+					..default_command()
+				},
 				default_command(),
 				default_command(),
 				default_command(),
-				default_command(),
+				// Back to 125
+				Command {
+					effect: Effect::Tempo,
+					param: 125,
+					..default_command()
+				},
 				default_command(), // Pattern loop ends
 				// Now apply a speed change
 				Command {
@@ -88,9 +102,14 @@ fn loop_scanner()
 					param: 5,
 					..default_command()
 				},
-				default_command(),
-				default_command(),
-				default_command(),
+				default_command(), // Speed changes
+				default_command(), // Speed changes
+				// Jump to row 2
+				Command {
+					effect: Effect::PositionJump,
+					param: 2,
+					..default_command()
+				},
 				default_command(),
 				default_command(),
 				default_command(),
@@ -103,8 +122,56 @@ fn loop_scanner()
 	};
 	let pattern1 = Pattern {
 		commands: Box::new([
-			Box::new(array::from_fn::<Command, 16, fn(usize) -> Command>(|_| default_command())),
-			Box::new(array::from_fn::<Command, 16, fn(usize) -> Command>(|_| default_command())),
+			Box::new([
+				default_command(),
+				default_command(),
+				// Jump to row 4
+				Command {
+					effect: Effect::PositionJump,
+					param: 4,
+					..default_command()
+				},
+				// Now jump back to the first pattern
+				Command {
+					effect: Effect::PatternBreak,
+					param: 0,
+					..default_command()
+				},
+				default_command(),
+				default_command(),
+				default_command(),
+				default_command(),
+				default_command(),
+				default_command(),
+				default_command(),
+				default_command(),
+				default_command(),
+				default_command(),
+				default_command(),
+			]),
+			Box::new([
+				default_command(),
+				default_command(),
+				default_command(),
+				// Jump to row 10
+				Command {
+					effect: Effect::PositionJump,
+					param: 10,
+					..default_command()
+				},
+				default_command(),
+				default_command(),
+				default_command(),
+				default_command(),
+				default_command(),
+				default_command(),
+				default_command(),
+				default_command(),
+				default_command(),
+				default_command(),
+				default_command(),
+				default_command(),
+			]),
 		]),
 		rows: 16,
 	};
@@ -127,5 +194,6 @@ fn loop_scanner()
 	file.loop_scan_patterns(&mut info);
 	// 882 samples per tick, 6 ticks per row = 5292 samples per row
 	// There are then 50 effective rows giving 264600 samples, or 6s of audio
-	assert_eq!(info.total_time, 7);
+	assert_eq!(info.total_time, 5);
+	// Now pick out and validate the loop-causing commands that got disabled by the scanner
 }
