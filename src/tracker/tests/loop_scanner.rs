@@ -69,7 +69,7 @@ fn loop_scanner()
 				// Now jump to the second pattern
 				Command {
 					effect: Effect::PositionJump,
-					param: 1,
+					param: 2,
 					..default_command()
 				},
 				default_command(),
@@ -151,10 +151,11 @@ fn loop_scanner()
 				// Try and jump back to row 2 - this would cause an infinite loop,
 				// which should then get broken by the scanner by disabling the jump
 				Command {
-					effect: Effect::PositionJump,
+					effect: Effect::PatternBreak,
 					param: 2,
 					..default_command()
 				},
+				default_command(),
 				default_command(),
 				default_command(),
 				default_command(),
@@ -169,7 +170,12 @@ fn loop_scanner()
 			Box::new([
 				default_command(),
 				default_command(),
-				default_command(),
+				// Jump to this pattern
+				Command {
+					effect: Effect::PositionJump,
+					param: 2,
+					..default_command()
+				},
 				// Jump to row 10
 				Command {
 					effect: Effect::PatternBreak,
@@ -179,7 +185,7 @@ fn loop_scanner()
 				// Jump to this pattern
 				Command {
 					effect: Effect::PositionJump,
-					param: 1,
+					param: 2,
 					..default_command()
 				},
 				default_command(),
@@ -216,6 +222,16 @@ fn loop_scanner()
 	file.loop_scan_patterns(&mut info);
 	// 882 samples per tick, 6 ticks per row = 5292 samples per row
 	// There are then 50 effective rows giving 264600 samples, or 6s of audio
-	assert_eq!(info.total_time, 6);
+	assert_eq!(info.total_time, 8);
 	// Now pick out and validate the loop-causing commands that got disabled by the scanner
+	assert_eq!(file.patterns[1].as_ref().unwrap().commands[0][4], Command {
+		effect: Effect::DisabledPatternBreak,
+		param: 2,
+		..default_command()
+	});
+	assert_eq!(file.patterns[1].as_ref().unwrap().commands[1][4], Command {
+		effect: Effect::DisabledPositionJump,
+		param: 2,
+		..default_command()
+	});
 }

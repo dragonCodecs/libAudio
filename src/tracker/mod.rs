@@ -243,6 +243,7 @@ pub struct Pattern
 	pub rows: u16,
 }
 
+#[cfg_attr(test, derive(Debug, PartialEq, Eq))]
 pub struct Command
 {
 	sample: u8,
@@ -256,6 +257,7 @@ pub struct Command
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(Debug))]
 pub enum Effect
 {
 	None,
@@ -304,6 +306,7 @@ pub enum Effect
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(Debug))]
 #[repr(u8)]
 pub enum EffectMod
 {
@@ -326,6 +329,7 @@ pub enum EffectMod
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(Debug))]
 #[repr(u8)]
 pub enum EffectS3m
 {
