@@ -750,6 +750,35 @@ fn apply_modex_fine_portamento_down()
 }
 
 #[test]
+fn apply_modex_glissando()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::ModExtended(EffectMod::Glissando),
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Enable the glissando effect
+	channel.row_param = 1;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.flags, ChannelFlags::Glissando);
+	// Provide something that's not 0 or 1 and check it's a no-op
+	channel.row_param = 2;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.flags, ChannelFlags::Glissando);
+	// Disable the glissando effect
+	channel.row_param = 0;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Provide something that's not 0 or 1 and check it's a no-op
+	channel.row_param = 2;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.flags, ChannelFlags::none());
+}
+
+#[test]
 fn apply_tempo()
 {
 	// Build our base state
