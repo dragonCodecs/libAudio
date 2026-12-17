@@ -1645,14 +1645,15 @@ impl<'a> Channel<'a>
 		// Extract the low and high nibbles of the slide parameter
 		let slide_low = param & 0x0f;
 		let slide_high = param & 0xf0;
-		// Apply a slide up or down appropriately
+		// Check if this is a first tick slide up
 		if slide_low == 0x0f && slide_high != 0 {
-			// If this is the start tick of the row
+			// If this is the first tick of the row
 			if mix_state.is_first_tick() {
 				volume = volume.wrapping_add(slide_high >> 4);
 			}
+		// Check if this is a first tick slide down
 		} else if slide_high == 0xf0 && slide_low != 0 {
-			// If this is the start tick of the row
+			// If this is the first tick of the row
 			if mix_state.is_first_tick() {
 				volume = volume.wrapping_sub(slide_low);
 			}
