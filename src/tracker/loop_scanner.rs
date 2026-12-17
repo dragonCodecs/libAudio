@@ -413,3 +413,9 @@ impl ChannelState
 		}
 	}
 }
+
+#[cfg(test)]
+mod tests
+{
+	include!("tests/loop_scanner.rs");
+}
