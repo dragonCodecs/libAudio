@@ -157,10 +157,30 @@ fn loop_scanner()
 				},
 				default_command(),
 				default_command(),
-				default_command(),
-				default_command(),
-				default_command(),
-				default_command(),
+				// Set the tempo to 40bmp
+				Command {
+					effect: Effect::Tempo,
+					param: 40,
+					..default_command()
+				},
+				// Now try and knock it down past 32
+				Command {
+					effect: Effect::Tempo,
+					param: 0x03,
+					..default_command()
+				},
+				// And back up
+				Command {
+					effect: Effect::Tempo,
+					param: 0x13,
+					..default_command()
+				},
+				// Restore it to 125
+				Command {
+					effect: Effect::Tempo,
+					param: 125,
+					..default_command()
+				},
 				default_command(),
 				default_command(),
 				default_command(),
