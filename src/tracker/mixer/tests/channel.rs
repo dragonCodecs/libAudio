@@ -617,7 +617,34 @@ fn apply_global_volume()
 #[test]
 fn apply_panning()
 {
-	//
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::Panning,
+		raw_panning: 128,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Try to pan to about mid-way left first in Impulse Tracker mode
+	mix_state.module_type = ModuleType::It;
+	channel.apply_effects(&mut mix_state, &[], 64, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_panning, 64);
+	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
+	// Try again to mid-way right but on the second tick of the row
+	mix_state.tick_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 192, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_panning, 64);
+	// Now switch to Scream Tracker 3 mode and try again going to mid-way right
+	mix_state.module_type = ModuleType::S3m;
+	mix_state.tick_count = 0;
+	channel.apply_effects(&mut mix_state, &[], 96, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_panning, 192);
+	// Finally check that > 128 is ignored except for the special marker for surround sound
+	channel.apply_effects(&mut mix_state, &[], 160, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_panning, 192);
+	channel.apply_effects(&mut mix_state, &[], 164, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_panning, 128);
+	assert_eq!(channel.flags, ChannelFlags::Surround | ChannelFlags::FastVolumeRamp);
 }
 
 #[test]
