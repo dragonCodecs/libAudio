@@ -833,7 +833,7 @@ impl<'a> Channel<'a>
 				mix_state.global_volume = param.clamp(0, 128) as u16;
 			},
 			// If this is the start tick for this effect
-			Effect::Panning if mix_state.is_first_tick() => self.panning(mix_state, param),
+			Effect::Panning if mix_state.is_start_tick() => self.panning(mix_state, param),
 			Effect::PanningSlide => self.panning_slide(mix_state, param),
 			Effect::FineVibrato => self.vibrato(param, 1),
 			// If this is the first tick on the row, apply tremor

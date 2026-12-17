@@ -420,6 +420,60 @@ fn apply_offset()
 }
 
 #[test]
+fn apply_sample_volume_slide()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::VolumeSlide,
+		raw_volume: 64,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Apply a volume slide down and validate it gets ignored because we're on the start tick
+	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	assert_eq!(channel.sample_volume_slide, 0x01);
+	assert_eq!(channel.raw_volume, 64);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Try again on the second tick of the row
+	mix_state.tick_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	assert_eq!(channel.sample_volume_slide, 0x01);
+	assert_eq!(channel.raw_volume, 62);
+	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
+	// Now do a slide up for the same
+	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	assert_eq!(channel.sample_volume_slide, 0x10);
+	assert_eq!(channel.raw_volume, 64);
+	// Next, switch into Impulse Tracker mode and apply a fine slide up
+	mix_state.module_type = ModuleType::It;
+	mix_state.tick_count = 0;
+	channel.flags = ChannelFlags::none();
+	channel.apply_effects(&mut mix_state, &[], 0x1f, &mut break_row, &mut position_jump);
+	assert_eq!(channel.sample_volume_slide, 0x1f);
+	assert_eq!(channel.fine_sample_volume_slide, 0x01);
+	assert_eq!(channel.raw_volume, 66);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Then back down
+	channel.apply_effects(&mut mix_state, &[], 0xf1, &mut break_row, &mut position_jump);
+	assert_eq!(channel.sample_volume_slide, 0xf1);
+	assert_eq!(channel.fine_sample_volume_slide, 0x01);
+	assert_eq!(channel.raw_volume, 64);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Check those both get ignored after the start tick
+	mix_state.tick_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 0x1f, &mut break_row, &mut position_jump);
+	assert_eq!(channel.sample_volume_slide, 0x1f);
+	assert_eq!(channel.fine_sample_volume_slide, 0x01);
+	assert_eq!(channel.raw_volume, 64);
+	channel.apply_effects(&mut mix_state, &[], 0xf1, &mut break_row, &mut position_jump);
+	assert_eq!(channel.sample_volume_slide, 0xf1);
+	assert_eq!(channel.fine_sample_volume_slide, 0x01);
+	assert_eq!(channel.raw_volume, 64);
+}
+
+#[test]
 fn apply_position_jump()
 {
 	// Build our base state
