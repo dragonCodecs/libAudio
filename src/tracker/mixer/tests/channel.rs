@@ -1146,6 +1146,34 @@ fn apply_panning_slide()
 }
 
 #[test]
+fn apply_tremor()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::Tremor,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Check that setting a tremor after the first tick fails
+	mix_state.tick_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 1, &mut break_row, &mut position_jump);
+	assert_eq!(channel.tremor, 0);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// But that setting one on the first tick does
+	mix_state.tick_count = 0;
+	channel.apply_effects(&mut mix_state, &[], 4, &mut break_row, &mut position_jump);
+	assert_eq!(channel.tremor, 4);
+	assert_eq!(channel.flags, ChannelFlags::Tremor);
+	// Check that a tremor with no parameter uses what's already there and sets the flag
+	channel.flags = ChannelFlags::none();
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.tremor, 4);
+	assert_eq!(channel.flags, ChannelFlags::Tremor);
+}
+
+#[test]
 fn apply_panbrello()
 {
 	// Build our base state
