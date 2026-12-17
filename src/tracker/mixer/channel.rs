@@ -869,7 +869,7 @@ impl<'a> Channel<'a>
 				}
 			},
 			// If this is the start tick for the command, and we have valid params, apply the portamento down
-			EffectMod::FinePortamentoUp if mix_state.is_start_tick() && self.period != 0 && param != 0 => {
+			EffectMod::FinePortamentoDown if mix_state.is_start_tick() && self.period != 0 && param != 0 => {
 				self.period += (param as u32) << 2;
 				// Re-bound the note period in the maximum
 				if self.period > 7040 {

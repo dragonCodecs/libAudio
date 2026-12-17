@@ -715,6 +715,41 @@ fn apply_modex_fine_portamento_up()
 }
 
 #[test]
+fn apply_modex_fine_portamento_down()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::ModExtended(EffectMod::FinePortamentoDown),
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Start by checking that a portamento up on a 0 period note is ignored
+	channel.row_param = 1;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.period, 0);
+	// Then check that a portamento up of 0 is ignored
+	channel.period = 4000;
+	channel.row_param = 0;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.period, 4000);
+	// Next check that a non-zero portamento works but only on the first tick
+	channel.row_param = 1;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.period, 4004);
+	mix_state.tick_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.period, 4004);
+	// And that trying to go below the minimum period clamps
+	mix_state.tick_count = 0;
+	channel.period = 7036;
+	channel.row_param = 15;
+	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.period, 7040);
+}
+
+#[test]
 fn apply_tempo()
 {
 	// Build our base state
