@@ -915,11 +915,11 @@ impl<'a> Channel<'a>
 			// If the parameter is valid and this is the start tick for the effect, apply a fine volume down adjustment
 			EffectMod::FineVolumeDown if param != 0 && mix_state.is_start_tick() => {
 				// Adjust the parameter so it applies sufficiently
-				let param = param << 1;
+				let volume = param << 1;
 				// If the adjustment would not exceed the min sample volume
-				if self.raw_volume > param {
+				if self.raw_volume > volume {
 					// Apply it to the channel
-					self.raw_volume -= param;
+					self.raw_volume -= volume;
 				} else {
 					// Otherwise apply the min
 					self.raw_volume = 0;
