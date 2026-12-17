@@ -42,14 +42,14 @@ fn loop_scanner()
 				default_command(),
 				default_command(),
 				Command {
-					effect: Effect::ModExtended(EffectMod::Loop),
+					// NB: this would never happen in a real song, but we need to test both
+					effect: Effect::S3MExtended(EffectS3m::Loop),
 					param: 4,
 					..default_command()
 				},
 				// Now apply a pattern delay
 				Command {
-					// NB this would never happen in a real song, but we need to test both
-					effect: Effect::S3MExtended(EffectS3m::DelayPattern),
+					effect: Effect::ModExtended(EffectMod::DelayPattern),
 					param: 1,
 					..default_command()
 				},
@@ -125,7 +125,7 @@ fn loop_scanner()
 			Box::new([
 				default_command(),
 				default_command(),
-				// Jump to row 4
+				// Jump to row 3
 				Command {
 					effect: Effect::PositionJump,
 					param: 4,
@@ -152,7 +152,13 @@ fn loop_scanner()
 			Box::new([
 				default_command(),
 				default_command(),
-				default_command(),
+				// Apply a pattern delay so the jump is actually to row 4
+				Command {
+					// NB: just as with the loop above, this is done for coverage only
+					effect: Effect::S3MExtended(EffectS3m::DelayPattern),
+					param: 3,
+					..default_command()
+				},
 				// Jump to row 10
 				Command {
 					effect: Effect::PositionJump,
@@ -194,6 +200,6 @@ fn loop_scanner()
 	file.loop_scan_patterns(&mut info);
 	// 882 samples per tick, 6 ticks per row = 5292 samples per row
 	// There are then 50 effective rows giving 264600 samples, or 6s of audio
-	assert_eq!(info.total_time, 5);
+	assert_eq!(info.total_time, 6);
 	// Now pick out and validate the loop-causing commands that got disabled by the scanner
 }
