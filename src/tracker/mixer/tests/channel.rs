@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
 use std::rc::Rc;
+use std::slice;
 
 use super::{Channel, ChannelFlags, I16d16, muldiv_u32};
 use crate::tracker::mixer::{HeaderFlags, MixKind, MixState, ModuleType};
@@ -1554,7 +1555,6 @@ fn apply_panbrello()
 	assert_eq!(channel.flags, ChannelFlags::Panbrello);
 }
 
-#[allow(clippy::cloned_ref_to_slice_refs)]
 #[test]
 fn sample_change_no_note()
 {
@@ -1582,7 +1582,7 @@ fn sample_change_no_note()
 	channel.new_sample = 0;
 	channel.process_effects(
 		&mut mix_state,
-		&[sample.clone()],
+		slice::from_ref(&sample),
 		&[Some(sample_data.clone())],
 		&mut position_jump,
 		&mut break_row,
@@ -1595,7 +1595,7 @@ fn sample_change_no_note()
 	assert_eq!(channel.raw_volume, 0);
 	channel.process_effects(
 		&mut mix_state,
-		&[sample.clone()],
+		slice::from_ref(&sample),
 		&[Some(sample_data.clone())],
 		&mut position_jump,
 		&mut break_row,
@@ -1615,7 +1615,7 @@ fn sample_change_no_note()
 	mix_state.module_type = ModuleType::It;
 	channel.process_effects(
 		&mut mix_state,
-		&[sample.clone()],
+		slice::from_ref(&sample),
 		&[Some(sample_data.clone())],
 		&mut position_jump,
 		&mut break_row,
