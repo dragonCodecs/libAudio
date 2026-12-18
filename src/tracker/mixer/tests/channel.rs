@@ -1569,10 +1569,13 @@ fn sample_change_no_note()
 	let sample: Rc<dyn Sample + '_> = Rc::new(SampleNative {
 		data_index: 0,
 		length: 5,
+		fine_tune: 3,
 		volume: 32,
+		loop_start: 2,
+		c4_speed: 8363,
 		..SampleNative::default()
 	});
-	let sample_data = Rc::new([0, 64, 128, 192, 255]);
+	let sample_data: Rc<[u8]> = Rc::new([0, 64, 128, 192, 255]);
 	// Start by checking that a new sample is not proessed in on a tick other than the start tick
 	mix_state.tick_count = 1;
 	channel.row_sample = 1;
@@ -1601,6 +1604,10 @@ fn sample_change_no_note()
 	assert_eq!(channel.new_sample, 1);
 	assert_eq!(channel.raw_volume, 32);
 	assert_eq!(channel.length, 0);
+	assert_eq!(channel.loop_start, 0);
+	assert_eq!(channel.loop_end, 0);
+	assert_eq!(channel.c4_speed, 0);
+	assert_eq!(channel.fine_tune, 0);
 	assert_eq!(channel.new_sample_data, None);
 	assert_eq!(channel.sample, None);
 	assert!(!channel.is_active());
@@ -1617,7 +1624,11 @@ fn sample_change_no_note()
 	assert_eq!(channel.new_sample, 0);
 	assert_eq!(channel.raw_volume, 32);
 	assert_eq!(channel.length, 5);
-	// assert_eq!(channel.new_sample_data.unwrap(), sample_data);
-	assert_eq!(channel.sample.as_ref().unwrap(), &sample);
+	assert_eq!(channel.loop_start, 0);
+	assert_eq!(channel.loop_end, 5);
+	assert_eq!(channel.c4_speed, 8363);
+	assert_eq!(channel.fine_tune, 3);
+	assert_eq!(channel.new_sample_data, Some(sample_data));
+	assert_eq!(channel.sample, Some(sample));
 	// assert!(channel.is_active());
 }
