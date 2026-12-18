@@ -1576,7 +1576,7 @@ fn sample_change_no_note()
 		..SampleNative::default()
 	});
 	let sample_data: Rc<[u8]> = Rc::new([0, 64, 128, 192, 255]);
-	// Start by checking that a new sample is not proessed in on a tick other than the start tick
+	// Start by checking that a new sample is not processed in on a tick other than the start tick
 	mix_state.tick_count = 1;
 	channel.row_sample = 1;
 	channel.new_sample = 0;
@@ -1631,4 +1631,56 @@ fn sample_change_no_note()
 	assert_eq!(channel.new_sample_data, Some(sample_data));
 	assert_eq!(channel.sample, Some(sample));
 	// assert!(channel.is_active());
+}
+
+#[test]
+fn note_change()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		..Channel::default()
+	};
+	let mut position_jump = None;
+	let mut break_row = None;
+	let mut pattern_loop_row = None;
+	let sample: Rc<dyn Sample + '_> = Rc::new(SampleNative {
+		data_index: 0,
+		length: 5,
+		fine_tune: 3,
+		volume: 32,
+		loop_start: 2,
+		c4_speed: 8363,
+		..SampleNative::default()
+	});
+	let sample_data: Rc<[u8]> = Rc::new([0, 64, 128, 192, 255]);
+	// Start by checking that a new note is not processed in on a tick other than the start tick
+	mix_state.tick_count = 1;
+	channel.row_note = 60;
+	channel.new_note = 0;
+	channel.process_effects(
+		&mut mix_state,
+		slice::from_ref(&sample),
+		&[Some(sample_data.clone())],
+		&mut position_jump,
+		&mut break_row,
+		&mut pattern_loop_row,
+	);
+	assert_eq!(channel.row_note, 60);
+	assert_eq!(channel.new_note, 0);
+	assert_eq!(channel.note, 0);
+	// Now check that it's accepted on the start tick, but only to update the sample number and volume
+	mix_state.tick_count = 0;
+	channel.process_effects(
+		&mut mix_state,
+		slice::from_ref(&sample),
+		&[Some(sample_data.clone())],
+		&mut position_jump,
+		&mut break_row,
+		&mut pattern_loop_row,
+	);
+	assert_eq!(channel.row_note, 60);
+	assert_eq!(channel.new_note, 60);
+	// Without a valid sample it should propagate no further
+	assert_eq!(channel.note, 0);
 }
