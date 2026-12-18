@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
+use std::rc::Rc;
+
 use super::{Channel, ChannelFlags, I16d16, muldiv_u32};
 use crate::tracker::mixer::{HeaderFlags, MixKind, MixState, ModuleType};
-use crate::tracker::{Effect, EffectMod};
+use crate::tracker::{Effect, EffectMod, SampleNative};
 
 fn make_mix_state() -> MixState
 {
@@ -1538,4 +1540,54 @@ fn apply_panbrello()
 	assert_eq!(channel.panbrello_depth, 3);
 	assert_eq!(channel.panbrello_speed, 6);
 	assert_eq!(channel.flags, ChannelFlags::Panbrello);
+}
+
+#[allow(clippy::cloned_ref_to_slice_refs)]
+#[test]
+fn sample_change()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		..Channel::default()
+	};
+	let mut position_jump = None;
+	let mut break_row = None;
+	let mut pattern_loop_row = None;
+	let sample = Rc::new(SampleNative {
+		data_index: 0,
+		volume: 32,
+		..SampleNative::default()
+	});
+	let sample_data = Rc::new([0, 64, 128, 192, 255]);
+	// Start by checking that a new sample is not proessed in on a tick other than the start tick
+	mix_state.tick_count = 1;
+	channel.row_sample = 1;
+	channel.new_sample = 0;
+	channel.process_effects(
+		&mut mix_state,
+		&[sample.clone()],
+		&[Some(sample_data.clone())],
+		&mut position_jump,
+		&mut break_row,
+		&mut pattern_loop_row,
+	);
+	assert_eq!(channel.row_sample, 1);
+	assert_eq!(channel.new_sample, 0);
+	// Now check that it's accepted on the start tick, but only to update the sample number and volume
+	mix_state.tick_count = 0;
+	assert_eq!(channel.raw_volume, 0);
+	channel.process_effects(
+		&mut mix_state,
+		&[sample.clone()],
+		&[Some(sample_data.clone())],
+		&mut position_jump,
+		&mut break_row,
+		&mut pattern_loop_row,
+	);
+	assert_eq!(channel.new_sample, 1);
+	assert_eq!(channel.raw_volume, 32);
+	assert_eq!(channel.length, 0);
+	assert_eq!(channel.new_sample_data, None);
+	assert_eq!(channel.sample, None);
 }

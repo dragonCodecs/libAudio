@@ -618,7 +618,6 @@ impl<'a> Channel<'a>
 	)
 	{
 		// Extract the main channel parameters we need
-		let mut sample = self.row_sample;
 		let mut do_portamento = matches!(self.row_effect, Effect::TonePortamento | Effect::TonePortamentoVolume);
 		// || self.row_volume_effect == VolumeEffect::Portamento
 
@@ -663,6 +662,7 @@ impl<'a> Channel<'a>
 		if mix_state.is_start_tick() {
 			// Extract the note and set the new sample to use
 			let mut note = self.row_note;
+			let mut sample = self.row_sample;
 			if sample != 0 {
 				self.new_sample = sample;
 			}
@@ -694,7 +694,7 @@ impl<'a> Channel<'a>
 				sample = 0;
 			}
 			// If the note is an actual real note, then set that on the channel
-			if note > 0 && note < 128 {
+			if (1..=128).contains(&note) {
 				self.new_note = note;
 				// If we're not handling portamento, check if this should trigger a new note action
 				if !do_portamento {

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
+#[cfg(test)]
+use std::fmt::Debug;
 use std::fmt::Display;
 use std::fs::File;
 use std::rc::Rc;
@@ -201,6 +203,31 @@ impl<'a> PartialEq for dyn Sample + 'a
 }
 
 impl Eq for dyn Sample {}
+
+#[cfg(test)]
+impl<'a> Debug for dyn Sample + 'a
+{
+	fn fmt(&self, fmt: &mut fmt::Formatter<'_>) -> fmt::Result
+	{
+		fmt.debug_struct("Sample")
+			.field("data_index", &self.data_index())
+			.field("length", &self.length())
+			.field("loop_begin", &self.loop_begin())
+			.field("loop_end", &self.loop_end())
+			.field("sustain_loop_begin", &self.sustain_loop_begin())
+			.field("sustain_loop_end", &self.sustain_loop_end())
+			.field("fine_tune", &self.fine_tune())
+			.field("c4_speed", &self.c4_speed())
+			.field("volume", &self.volume())
+			.field("sample_volume", &self.sample_volume())
+			.field("vibrato_speed", &self.vibrato_speed())
+			.field("vibrato_depth", &self.vibrato_depth())
+			.field("vibrato_type", &self.vibrato_type())
+			.field("vibrato_rate", &self.vibrato_rate())
+			.field("panning", &self.panning())
+			.finish()
+	}
+}
 
 pub struct SampleNative
 {
