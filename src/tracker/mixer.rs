@@ -420,8 +420,8 @@ impl ModuleMixer for ModuleFile<'_>
 		position_jump: Option<u8>,
 	) -> bool
 	{
-		// If this is not the first tick
-		if self.tick_count != 0 {
+		// If this is the first tick
+		if self.tick_count == 0 {
 			// If we have a pattern loop to apply
 			if let Some(loop_row) = pattern_loop_row {
 				self.next_order = self.current_order;
