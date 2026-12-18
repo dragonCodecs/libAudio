@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use super::{Channel, ChannelFlags, I16d16, muldiv_u32};
 use crate::tracker::mixer::{HeaderFlags, MixKind, MixState, ModuleType};
-use crate::tracker::{Effect, EffectMod, SampleNative};
+use crate::tracker::{Effect, EffectMod, Sample, SampleNative};
 
 fn make_mix_state() -> MixState
 {
@@ -1556,7 +1556,7 @@ fn apply_panbrello()
 
 #[allow(clippy::cloned_ref_to_slice_refs)]
 #[test]
-fn sample_change()
+fn sample_change_no_note()
 {
 	// Build our base state
 	let mut mix_state = make_mix_state();
@@ -1566,8 +1566,9 @@ fn sample_change()
 	let mut position_jump = None;
 	let mut break_row = None;
 	let mut pattern_loop_row = None;
-	let sample = Rc::new(SampleNative {
+	let sample: Rc<dyn Sample + '_> = Rc::new(SampleNative {
 		data_index: 0,
+		length: 5,
 		volume: 32,
 		..SampleNative::default()
 	});
@@ -1602,4 +1603,21 @@ fn sample_change()
 	assert_eq!(channel.length, 0);
 	assert_eq!(channel.new_sample_data, None);
 	assert_eq!(channel.sample, None);
+	assert!(!channel.is_active());
+	// Try again, but this time in Impulse Tracker mode so the sample becomes fully applied.
+	mix_state.module_type = ModuleType::It;
+	channel.process_effects(
+		&mut mix_state,
+		&[sample.clone()],
+		&[Some(sample_data.clone())],
+		&mut position_jump,
+		&mut break_row,
+		&mut pattern_loop_row,
+	);
+	assert_eq!(channel.new_sample, 0);
+	assert_eq!(channel.raw_volume, 32);
+	assert_eq!(channel.length, 5);
+	// assert_eq!(channel.new_sample_data.unwrap(), sample_data);
+	assert_eq!(channel.sample.as_ref().unwrap(), &sample);
+	// assert!(channel.is_active());
 }
