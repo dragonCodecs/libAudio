@@ -158,6 +158,18 @@ fn apply_modex_loop()
 		assert_eq!(channel.pattern_loop_count, 3 - count);
 		assert_eq!(pattern_loop_row, Some(2));
 	}
+	// Apply the loop once more and check we can cancel it with the reset function
+	channel.process_effects(
+		&mut mix_state,
+		&[],
+		&[],
+		&mut position_jump,
+		&mut break_row,
+		&mut pattern_loop_row,
+	);
+	assert_eq!(channel.pattern_loop_count, 3);
+	channel.reset_pattern_loop();
+	assert_eq!(channel.pattern_loop_count, 0);
 }
 
 #[test]
