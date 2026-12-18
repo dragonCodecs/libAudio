@@ -620,7 +620,7 @@ impl<'a> Channel<'a>
 		// Extract the main channel parameters we need
 		let mut sample = self.row_sample;
 		let command = self.row_effect;
-		let mut param = self.row_param;
+		let param = self.row_param;
 		let mut do_portamento = matches!(command, Effect::TonePortamento | Effect::TonePortamentoVolume);
 		// || self.row_volume_effect == VolumeEffect::Portamento
 
@@ -629,27 +629,30 @@ impl<'a> Channel<'a>
 		// Process extended effects next
 		if matches!(command, Effect::ModExtended(_) | Effect::S3MExtended(_)) {
 			// Determine whether to store or load the parameter value
-			if param == 0 && (mix_state.module_type == ModuleType::S3m || mix_state.module_type == ModuleType::It) {
+			let command = if param == 0 && matches!(mix_state.module_type, ModuleType::S3m | ModuleType::It) {
 				// If the parameter is 0, then for Scream Tracker 3 and Impulse Tracker files, load from channel data
-				param = self.extended_command;
+				if let Effect::ModExtended(_) = command {
+					Effect::ModExtended(self.extended_command.into())
+				} else {
+					Effect::S3MExtended(self.extended_command.into())
+				}
 			} else {
+				// Re-encode and store the extended command but make use of it still
 				self.extended_command = param | command.reencode_extended();
-			}
+				command
+			};
+			let param = self.extended_command & 0x0f;
 			// Re-decode the command if on the first tick for the row
 			if mix_state.is_first_tick() {
-				match if let Effect::ModExtended(_) = command {
-					Effect::ModExtended(param.into())
-				} else {
-					Effect::S3MExtended(param.into())
-				} {
-					Effect::ModExtended(EffectMod::DelaySample) => mix_state.start_tick = (param & 0x0f) as u32,
+				match command {
+					Effect::ModExtended(EffectMod::DelaySample) => mix_state.start_tick = param as u32,
 					Effect::ModExtended(EffectMod::Loop) | Effect::S3MExtended(EffectS3m::Loop) => {
-						let loop_row = self.pattern_loop(param & 0x0f, mix_state.current_row);
+						let loop_row = self.pattern_loop(param, mix_state.current_row);
 						if loop_row.is_some() {
 							*pattern_loop_row = loop_row;
 						}
 					},
-					Effect::ModExtended(EffectMod::DelayPattern) => mix_state.pattern_delay = param & 0x0f,
+					Effect::ModExtended(EffectMod::DelayPattern) => mix_state.pattern_delay = param,
 					_ => {},
 				};
 			}
