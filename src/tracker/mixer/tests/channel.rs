@@ -61,6 +61,45 @@ fn muldiv_helper()
 }
 
 #[test]
+fn apply_modex_delay_sample()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::ModExtended(EffectMod::DelaySample),
+		..Channel::default()
+	};
+	let mut position_jump = None;
+	let mut break_row = None;
+	let mut pattern_break_row = None;
+	assert_eq!(mix_state.start_tick, 0);
+	// Start with a 3 tick delay
+	channel.row_param = 3;
+	channel.process_effects(
+		&mut mix_state,
+		&[],
+		&[],
+		&mut position_jump,
+		&mut break_row,
+		&mut pattern_break_row,
+	);
+	assert_eq!(channel.extended_command, 0xd3);
+	assert_eq!(mix_state.start_tick, 3);
+	// Then a 0 tick delay
+	channel.row_param = 0;
+	channel.process_effects(
+		&mut mix_state,
+		&[],
+		&[],
+		&mut position_jump,
+		&mut break_row,
+		&mut pattern_break_row,
+	);
+	assert_eq!(channel.extended_command, 0xd0);
+	assert_eq!(mix_state.start_tick, 0);
+}
+
+#[test]
 fn apply_arpeggio()
 {
 	// Build our base state
