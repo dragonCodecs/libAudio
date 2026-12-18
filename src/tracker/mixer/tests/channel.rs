@@ -100,6 +100,45 @@ fn apply_modex_delay_sample()
 }
 
 #[test]
+fn apply_modex_delay_pattern()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::ModExtended(EffectMod::DelayPattern),
+		..Channel::default()
+	};
+	let mut position_jump = None;
+	let mut break_row = None;
+	let mut pattern_break_row = None;
+	assert_eq!(mix_state.pattern_delay, 0);
+	// Start with a 3 row delay
+	channel.row_param = 3;
+	channel.process_effects(
+		&mut mix_state,
+		&[],
+		&[],
+		&mut position_jump,
+		&mut break_row,
+		&mut pattern_break_row,
+	);
+	assert_eq!(channel.extended_command, 0xe3);
+	assert_eq!(mix_state.pattern_delay, 3);
+	// Then a 0 row delay
+	channel.row_param = 0;
+	channel.process_effects(
+		&mut mix_state,
+		&[],
+		&[],
+		&mut position_jump,
+		&mut break_row,
+		&mut pattern_break_row,
+	);
+	assert_eq!(channel.extended_command, 0xe0);
+	assert_eq!(mix_state.pattern_delay, 0);
+}
+
+#[test]
 fn apply_arpeggio()
 {
 	// Build our base state
