@@ -71,7 +71,7 @@ fn apply_modex_delay_sample()
 	};
 	let mut position_jump = None;
 	let mut break_row = None;
-	let mut pattern_break_row = None;
+	let mut pattern_loop_row = None;
 	assert_eq!(mix_state.start_tick, 0);
 	// Start with a 3 tick delay
 	channel.row_param = 3;
@@ -81,7 +81,7 @@ fn apply_modex_delay_sample()
 		&[],
 		&mut position_jump,
 		&mut break_row,
-		&mut pattern_break_row,
+		&mut pattern_loop_row,
 	);
 	assert_eq!(channel.extended_command, 0xd3);
 	assert_eq!(mix_state.start_tick, 3);
@@ -93,10 +93,69 @@ fn apply_modex_delay_sample()
 		&[],
 		&mut position_jump,
 		&mut break_row,
-		&mut pattern_break_row,
+		&mut pattern_loop_row,
 	);
 	assert_eq!(channel.extended_command, 0xd0);
 	assert_eq!(mix_state.start_tick, 0);
+}
+
+#[test]
+fn apply_modex_loop()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::ModExtended(EffectMod::Loop),
+		..Channel::default()
+	};
+	let mut position_jump = None;
+	let mut break_row = None;
+	let mut pattern_loop_row = None;
+	// Start by marking this row as the first row in the effect, and validate it's stored properly
+	mix_state.current_row = 2;
+	channel.row_param = 0;
+	channel.process_effects(
+		&mut mix_state,
+		&[],
+		&[],
+		&mut position_jump,
+		&mut break_row,
+		&mut pattern_loop_row,
+	);
+	assert_eq!(channel.extended_command, 0x60);
+	assert_eq!(channel.pattern_loop_start, 2);
+	assert_eq!(channel.pattern_loop_count, 0);
+	assert_eq!(pattern_loop_row, None);
+	// Now change to a row a couple down and configure it to loop 4 times
+	mix_state.current_row = 4;
+	channel.row_param = 3;
+	channel.process_effects(
+		&mut mix_state,
+		&[],
+		&[],
+		&mut position_jump,
+		&mut break_row,
+		&mut pattern_loop_row,
+	);
+	assert_eq!(channel.extended_command, 0x63);
+	assert_eq!(channel.pattern_loop_start, 2);
+	assert_eq!(channel.pattern_loop_count, 3);
+	assert_eq!(pattern_loop_row, Some(2));
+	// Now run the effect enough times for it to complete
+	for count in 1..=3 {
+		channel.process_effects(
+			&mut mix_state,
+			&[],
+			&[],
+			&mut position_jump,
+			&mut break_row,
+			&mut pattern_loop_row,
+		);
+		assert_eq!(channel.extended_command, 0x63);
+		assert_eq!(channel.pattern_loop_start, 2);
+		assert_eq!(channel.pattern_loop_count, 3 - count);
+		assert_eq!(pattern_loop_row, Some(2));
+	}
 }
 
 #[test]
@@ -110,7 +169,7 @@ fn apply_modex_delay_pattern()
 	};
 	let mut position_jump = None;
 	let mut break_row = None;
-	let mut pattern_break_row = None;
+	let mut pattern_loop_row = None;
 	assert_eq!(mix_state.pattern_delay, 0);
 	// Start with a 3 row delay
 	channel.row_param = 3;
@@ -120,7 +179,7 @@ fn apply_modex_delay_pattern()
 		&[],
 		&mut position_jump,
 		&mut break_row,
-		&mut pattern_break_row,
+		&mut pattern_loop_row,
 	);
 	assert_eq!(channel.extended_command, 0xe3);
 	assert_eq!(mix_state.pattern_delay, 3);
@@ -132,7 +191,7 @@ fn apply_modex_delay_pattern()
 		&[],
 		&mut position_jump,
 		&mut break_row,
-		&mut pattern_break_row,
+		&mut pattern_loop_row,
 	);
 	assert_eq!(channel.extended_command, 0xe0);
 	assert_eq!(mix_state.pattern_delay, 0);

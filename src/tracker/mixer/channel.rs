@@ -627,6 +627,9 @@ impl<'a> Channel<'a>
 		// Process extended effects next
 		if matches!(self.row_effect, Effect::ModExtended(_) | Effect::S3MExtended(_)) {
 			// Determine whether to store or load the parameter value
+			// XXX: Because of how we load pattern data in, we actually need a special None
+			// variant for the two extended effects enums which are translated to when
+			// the command is otherwise Filter with a 0 parameter. This is presently wrong.
 			if self.row_param == 0 && matches!(mix_state.module_type, ModuleType::S3m | ModuleType::It) {
 				// If the parameter is 0, then for Scream Tracker 3 and Impulse Tracker files, load from channel data
 				self.row_effect = if let Effect::ModExtended(_) = self.row_effect {
