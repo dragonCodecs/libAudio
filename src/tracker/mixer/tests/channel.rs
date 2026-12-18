@@ -358,6 +358,38 @@ fn apply_vibrato()
 }
 
 #[test]
+fn apply_tone_portamento_volume()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::TonePortamentoVolume,
+		raw_volume: 64,
+		period: 4000,
+		portamento_target: 3000,
+		portamento_slide: 0x01,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Run a pure tone portamento first
+	mix_state.tick_count = 1;
+	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	assert_eq!(channel.sample_volume_slide, 0x00);
+	assert_eq!(channel.portamento_slide, 0x01);
+	assert_eq!(channel.raw_volume, 64);
+	assert_eq!(channel.period, 3996);
+	assert_eq!(channel.flags, ChannelFlags::Portamento);
+	// Now do a volume slide one
+	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	assert_eq!(channel.sample_volume_slide, 0x01);
+	assert_eq!(channel.portamento_slide, 0x01);
+	assert_eq!(channel.raw_volume, 62);
+	assert_eq!(channel.period, 3992);
+	assert_eq!(channel.flags, ChannelFlags::Portamento | ChannelFlags::FastVolumeRamp);
+}
+
+#[test]
 fn apply_tone_portamento_volume_up()
 {
 	// Build our base state
