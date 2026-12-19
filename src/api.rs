@@ -206,6 +206,76 @@ pub unsafe fn mod_fill_buffer(protracker: *mut Protracker<'_>, buffer_ptr: *mut 
 	}
 }
 
+// Allocate a new [`ScreamTracker`] module loader and "leak" that pointer into C++ land
+/// # Safety
+/// As long as the file_name pointer given represents a valid OS-native file name, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn stm_open_read<'a>(file_name: *const c_char) -> *mut ScreamTracker<'a>
+{
+	let file_name = unsafe { CStr::from_ptr(file_name) };
+	let file_name = unsafe { OsStr::from_encoded_bytes_unchecked(file_name.to_bytes()) };
+	match ScreamTracker::open_read(file_name) {
+		Ok(protracker) => {
+			let protracker = Box::new(protracker);
+			Box::into_raw(protracker)
+		},
+		Err(error) => {
+			console::error!("Failed to load SNDH file");
+			console::error!("{error}");
+			null_mut()
+		},
+	}
+}
+
+/// Consume the pointer for a [`ScreamTracker`] allocated with `stm_open_read` and deallocate it cleanly
+/// # Safety
+/// As long as the pointer given is from `stm_open_read`, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn stm_drop(stm: *mut ScreamTracker<'_>)
+{
+	let stm = unsafe { Box::from_raw(stm) };
+	drop(stm);
+}
+
+/// Using the pointer from `stm_open_read`, extract the associated file info
+/// # Safety
+/// As long as the pointer given is from `stm_open_read`, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn stm_file_info(stm: *mut ScreamTracker<'_>) -> *const FileInfo
+{
+	let stm = unsafe { NonNull::new_unchecked(stm).as_ref() };
+	stm.file_info()
+}
+
+/// Using the pointer from `stm_open_read`, extract the associated playback buffer slice
+/// # Safety
+/// As long as the pointer given is from `stm_open_read`, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn stm_playback_buffer(stm: *mut ScreamTracker<'_>) -> Slice<u8>
+{
+	let stm = unsafe { NonNull::new_unchecked(stm).as_ref() };
+	Slice::from_slice(stm.playback_buffer())
+}
+
+/// Using the pointer from `stm_open_read`, fill the provided buffer with data for playback
+/// # Safety
+/// As long as the pointer given is from `stm_open_read`, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn stm_fill_buffer(stm: *mut ScreamTracker<'_>, buffer_ptr: *mut c_void, length: usize) -> i64
+{
+	let stm = unsafe { NonNull::new_unchecked(stm).as_mut() };
+	match stm.fill_buffer(unsafe { slice::from_raw_parts_mut(buffer_ptr as *mut u8, length) }) {
+		Ok(filled) => filled as i64,
+		Err(error) => match error {
+			tracker::MixerError::EndOfFile => -1,
+			_ => {
+				console::error!("{error}");
+				-3
+			},
+		},
+	}
+}
+
 // Allocate a new [`Sndh`] loader and "leak" that pointer into C++ land
 /// # Safety
 /// As long as the file_name pointer given represents a valid OS-native file name, this is safe

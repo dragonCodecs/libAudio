@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // SPDX-FileCopyrightText: 2010-2026 Rachel Mant <git@dragonmux.network>
-#include <string_view>
-
 #include "libAudio.h"
 #include "genericModule/genericModule.h"
 #include "console.hxx"
