@@ -268,9 +268,33 @@ impl ModuleLoader for ScreamTracker<'_>
 		}))
 	}
 
-	fn load_sample_data(_file: &mut File, _samples: &[Rc<dyn Sample>]) -> Result<Box<[SampleAllocation]>, LoaderError>
+	fn load_sample_data(file: &mut File, samples: &[Rc<dyn Sample>]) -> Result<Box<[SampleAllocation]>, LoaderError>
 	{
-		Err(LoaderError::InvalidFile)
+		// Allocate storage for the sample data
+		let mut sample_data = Box::new_uninit_slice(samples.len());
+		for (sample, sample_data) in samples.iter().zip(sample_data.iter_mut()) {
+			let length = sample.length();
+			// If there is a sample in this slot, allocate it and read its data from the file
+			if length != 0 {
+				let mut sample = Rc::new_zeroed_slice(length);
+				let pcm_data = unsafe { Rc::make_mut(&mut sample).assume_init_mut() };
+				file.read_exact(pcm_data)?;
+				// If the length is not a clean multiple of 16, adjust for the next sample's start
+				let remainder = length % 16;
+				if remainder != 0 {
+					file.seek(SeekFrom::Current(remainder as i64))?;
+				}
+				*sample_data = MaybeUninit::new(Some(sample));
+			} else {
+				// Otherwise fill the slot with a lack of sample
+				*sample_data = MaybeUninit::new(None);
+			}
+		}
+
+		Ok(unsafe { sample_data.assume_init() }
+			.into_iter()
+			.map(|sample| sample.map(|sample| unsafe { sample.assume_init() }))
+			.collect())
 	}
 }
 
