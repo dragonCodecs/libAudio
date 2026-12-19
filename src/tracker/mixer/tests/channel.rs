@@ -1718,3 +1718,47 @@ fn key_off()
 	assert_eq!(channel.raw_volume, 0);
 	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
 }
+
+#[test]
+fn note_cut()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		// Set up state for as though we're currently playing a note
+		raw_volume: 128,
+		new_note: 60,
+		new_sample: 2,
+		length: 5,
+		fade_out_volume: 64,
+		..Channel::default()
+	};
+	let mut position_jump = None;
+	let mut break_row = None;
+	let mut pattern_loop_row = None;
+	let (sample, sample_data) = make_sample();
+	assert_eq!(channel.raw_volume, 128);
+	assert_eq!(channel.fade_out_volume, 64);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Run the note cut and check we end up with the note cut and no longer playing
+	channel.row_note = 0xfe;
+	channel.row_sample = 1;
+	channel.process_effects(
+		&mut mix_state,
+		slice::from_ref(&sample),
+		&[Some(sample_data.clone())],
+		&mut position_jump,
+		&mut break_row,
+		&mut pattern_loop_row,
+	);
+	assert_eq!(channel.row_note, 0xfe);
+	assert_eq!(channel.row_sample, 1);
+	assert_eq!(channel.new_note, 60);
+	assert_eq!(channel.new_sample, 1);
+	assert_eq!(channel.raw_volume, 0);
+	assert_eq!(channel.fade_out_volume, 0);
+	assert_eq!(
+		channel.flags,
+		ChannelFlags::NoteOff | ChannelFlags::NoteFade | ChannelFlags::FastVolumeRamp
+	);
+}
