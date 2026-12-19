@@ -556,3 +556,9 @@ impl Display for Error
 		}
 	}
 }
+
+#[cfg(test)]
+mod tests
+{
+	include!("tests/s3m.rs");
+}

@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
+
+use std::fs::File;
+use std::io::Write;
+use std::{fs, io};
+
+use rand::Rng;
+use rand::rand_core::UnwrapErr;
+use rand::rngs::SysRng;
+
+use super::{Error, ScreamTracker3};
+use crate::tracker::LoaderError;
+
+#[test]
+fn read_s3m()
+{
+	// Create and open a test file to feed into the decoder
+	let rand_suffix = UnwrapErr(SysRng).next_u64();
+	let file_name = format!("read_scream_tracker_3_{rand_suffix:016x}.s3m");
+	let mut file = File::create_new(&file_name).unwrap();
+	assert!(file.write_all(include_bytes!("s3m/war.s3m")).is_ok());
+	// Now we're done, close the file
+	drop(file);
+	// Set up to read the file with the decoder
+	let file = ScreamTracker3::open_read(&file_name);
+	// Clean up and unpack the result
+	assert!(fs::remove_file(&file_name).is_ok());
+	let file = file.unwrap();
+	// Test the playback buffer is valid
+	assert_eq!(file.playback_buffer().len(), 8192);
+	// Extract the FileInfo that was created and validate it
+	let info = file.file_info();
+	assert_eq!(info.sample_rate, 44100);
+	assert_eq!(info.bits_per_sample, 16);
+	assert_eq!(info.channels, 2);
+	assert_eq!(info.title, "War in the Middle Earth");
+}
+
+#[test]
+fn error_display()
+{
+	let error = Error::from(io::Error::new(io::ErrorKind::UnexpectedEof, "EOF"));
+	assert_eq!(error.to_string(), "I/O error: EOF");
+	let error = Error::from(LoaderError::from(io::Error::new(io::ErrorKind::UnexpectedEof, "EOF")));
+	assert_eq!(error.to_string(), "Module loading error - I/O error: EOF");
+	assert_eq!(Error::InvalidS3M.to_string(), "Invalid S3M file");
+}
