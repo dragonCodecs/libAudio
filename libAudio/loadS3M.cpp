@@ -6,10 +6,9 @@
 
 using substrate::make_unique_nothrow;
 
-namespace libAudio::s3m
+extern "C"
 {
-	constexpr static char s3mMagic1{'\x1A'};
-	constexpr static std::array<char, 4> s3mMagic2{{'S', 'C', 'R', 'M'}};
+	bool is_s3m(int32_t fd);
 }
 
 modS3M_t::modS3M_t(fd_t &&fd) noexcept : moduleFile_t{audioType_t::moduleS3M, std::move(fd)} { }
@@ -38,23 +37,7 @@ modS3M_t *modS3M_t::openR(const char *const fileName) noexcept
 
 void *s3mOpenR(const char *fileName) { return modS3M_t::openR(fileName); }
 bool isS3M(const char *fileName) { return modS3M_t::isS3M(fileName); }
-
-bool modS3M_t::isS3M(const int32_t fd) noexcept
-{
-	constexpr static size_t seekOffset1 = 28;
-	constexpr static size_t seekOffset2 = seekOffset1 + 16;
-	char s3mMagic1;
-	std::array<char, 4> s3mMagic2;
-	return
-		fd != -1 &&
-		lseek(fd, seekOffset1, SEEK_SET) == seekOffset1 &&
-		read(fd, &s3mMagic1, 1U) == 1 &&
-		lseek(fd, seekOffset2, SEEK_SET) == seekOffset2 &&
-		static_cast<size_t>(read(fd, s3mMagic2.data(), s3mMagic2.size())) == s3mMagic2.size() &&
-		lseek(fd, 0, SEEK_SET) == 0 &&
-		s3mMagic1 == libAudio::s3m::s3mMagic1 &&
-		s3mMagic2 == libAudio::s3m::s3mMagic2;
-}
+bool modS3M_t::isS3M(const int32_t fd) noexcept { return is_s3m(fd); }
 
 bool modS3M_t::isS3M(const char *const fileName) noexcept
 {

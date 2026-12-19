@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
 pub(crate) mod protracker;
+pub(crate) mod s3m;
 pub(crate) mod sndh;
 pub(crate) mod stm;
 pub(crate) mod wav;
