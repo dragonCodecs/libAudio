@@ -157,6 +157,8 @@ pub enum HeaderFlags
 pub trait Sample
 {
 	#[must_use]
+	fn sample_type(&self) -> SampleType;
+	#[must_use]
 	fn data_index(&self) -> usize;
 	#[must_use]
 	fn length(&self) -> usize;
@@ -188,6 +190,9 @@ pub trait Sample
 	fn panning(&self) -> u16;
 
 	#[must_use]
+	fn data_offset(&self) -> u32;
+
+	#[must_use]
 	fn is_16_bit(&self) -> bool;
 	#[must_use]
 	fn is_stereo(&self) -> bool;
@@ -201,41 +206,12 @@ pub trait Sample
 	fn is_panned(&self) -> bool;
 }
 
-impl<'a> PartialEq for dyn Sample + 'a
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum SampleType
 {
-	fn eq(&self, other: &Self) -> bool
-	{
-		let this = self as *const Self;
-		let other = other as *const Self;
-		std::ptr::addr_eq(this, other)
-	}
-}
-
-impl Eq for dyn Sample {}
-
-#[cfg(test)]
-impl<'a> Debug for dyn Sample + 'a
-{
-	fn fmt(&self, fmt: &mut fmt::Formatter<'_>) -> fmt::Result
-	{
-		fmt.debug_struct("Sample")
-			.field("data_index", &self.data_index())
-			.field("length", &self.length())
-			.field("loop_begin", &self.loop_begin())
-			.field("loop_end", &self.loop_end())
-			.field("sustain_loop_begin", &self.sustain_loop_begin())
-			.field("sustain_loop_end", &self.sustain_loop_end())
-			.field("fine_tune", &self.fine_tune())
-			.field("c4_speed", &self.c4_speed())
-			.field("volume", &self.volume())
-			.field("sample_volume", &self.sample_volume())
-			.field("vibrato_speed", &self.vibrato_speed())
-			.field("vibrato_depth", &self.vibrato_depth())
-			.field("vibrato_type", &self.vibrato_type())
-			.field("vibrato_rate", &self.vibrato_rate())
-			.field("panning", &self.panning())
-			.finish()
-	}
+	Native,
+	#[allow(unused)]
+	Adlib(u8),
 }
 
 pub struct SampleNative
@@ -575,8 +551,50 @@ impl Default for Header
 	}
 }
 
+impl<'a> PartialEq for dyn Sample + 'a
+{
+	fn eq(&self, other: &Self) -> bool
+	{
+		let this = self as *const Self;
+		let other = other as *const Self;
+		std::ptr::addr_eq(this, other)
+	}
+}
+
+impl Eq for dyn Sample {}
+
+#[cfg(test)]
+impl<'a> Debug for dyn Sample + 'a
+{
+	fn fmt(&self, fmt: &mut fmt::Formatter<'_>) -> fmt::Result
+	{
+		fmt.debug_struct("Sample")
+			.field("data_index", &self.data_index())
+			.field("length", &self.length())
+			.field("loop_begin", &self.loop_begin())
+			.field("loop_end", &self.loop_end())
+			.field("sustain_loop_begin", &self.sustain_loop_begin())
+			.field("sustain_loop_end", &self.sustain_loop_end())
+			.field("fine_tune", &self.fine_tune())
+			.field("c4_speed", &self.c4_speed())
+			.field("volume", &self.volume())
+			.field("sample_volume", &self.sample_volume())
+			.field("vibrato_speed", &self.vibrato_speed())
+			.field("vibrato_depth", &self.vibrato_depth())
+			.field("vibrato_type", &self.vibrato_type())
+			.field("vibrato_rate", &self.vibrato_rate())
+			.field("panning", &self.panning())
+			.finish()
+	}
+}
+
 impl Sample for SampleNative
 {
+	fn sample_type(&self) -> SampleType
+	{
+		SampleType::Native
+	}
+
 	fn data_index(&self) -> usize
 	{
 		self.data_index
@@ -650,6 +668,11 @@ impl Sample for SampleNative
 	fn panning(&self) -> u16
 	{
 		((self.default_panning & 0x7f) as u16) << 2
+	}
+
+	fn data_offset(&self) -> u32
+	{
+		self.sample_offset
 	}
 
 	fn is_16_bit(&self) -> bool

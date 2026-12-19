@@ -11,8 +11,8 @@ use std::rc::Rc;
 use crate::FileInfo;
 use crate::tracker::dos_charset::DOS_CHARSET;
 use crate::tracker::{
-	Command, DecoderContext, Header, HeaderFlags, LoaderError, MixerError, ModuleFile, ModuleLoader, Pattern, Sample,
-	SampleAllocation, SampleFlags, SampleNative,
+	Command, DecoderContext, Header, HeaderFlags, LoaderError, MixerError, ModuleFile, ModuleLoader, ModuleType,
+	Pattern, Sample, SampleAllocation, SampleFlags, SampleNative, SampleType,
 };
 
 pub struct ScreamTracker3<'a>
@@ -219,8 +219,18 @@ impl ModuleLoader for ScreamTracker3<'_>
 			*pattern = MaybeUninit::new(Self::load_pattern(file, header.channels)?);
 		}
 		let patterns = unsafe { patterns.assume_init() };
+		// Finally load in the sample data for the samples, and set up the resulting ModuleFile
+		let sample_data = Self::load_sample_data(file, samples.as_ref())?;
 
-		Err(LoaderError::InvalidFile)
+		Ok(ModuleFile::new(
+			ModuleType::S3m,
+			header,
+			samples,
+			patterns,
+			sample_data,
+			64,
+			32767,
+		))
 	}
 
 	fn load_header(file: &mut File) -> Result<Header, LoaderError>
@@ -473,7 +483,49 @@ impl ModuleLoader for ScreamTracker3<'_>
 
 	fn load_sample_data(file: &mut File, samples: &[Rc<dyn Sample>]) -> Result<Box<[SampleAllocation]>, LoaderError>
 	{
-		Err(LoaderError::InvalidFile)
+		// Allocate storage for the sample data
+		let mut sample_data = Box::new_uninit_slice(samples.len());
+		for (sample, sample_data) in samples.iter().zip(sample_data.iter_mut()) {
+			// Compute the total sample length (16-bit samples have twice as much data as indicated by this)
+			let length = sample.length() << sample.is_16_bit() as usize;
+			// If the length is valid and this is a native sample
+			if length != 0 && sample.sample_type() == SampleType::Native {
+				// The offset is stored in the file divided by 16, so we have to undo that before using it
+				let offset = sample.data_offset() << 4;
+				file.seek(SeekFrom::Start(offset as u64))?;
+				// Allocate data for this sample and read it in
+				let mut sample = Rc::new_zeroed_slice(length);
+				let pcm_data = unsafe { Rc::make_mut(&mut sample).assume_init_mut() };
+				file.read_exact(pcm_data)?;
+				// XXX: Need to do some conversions if header.format_verison == 2
+				/*
+				if (p_Header->FormatVersion == 2)
+				{
+					if (p_Samples[i]->Get16Bit())
+					{
+						auto *pcm = reinterpret_cast<uint16_t *>(p_PCM[i]);
+						for (uint32_t j = 0; j < (length >> 1); j++)
+							pcm[j] ^= 0x8000U;
+					}
+					else
+					{
+						auto *pcm = reinterpret_cast<uint8_t *>(p_PCM[i]);
+						for (uint32_t j = 0; j < length; j++)
+							pcm[j] ^= 0x80U;
+					}
+				}
+				*/
+				*sample_data = MaybeUninit::new(Some(sample));
+			} else {
+				// Otherwise fill the slot with a lack of sample
+				*sample_data = MaybeUninit::new(None);
+			}
+		}
+
+		Ok(unsafe { sample_data.assume_init() }
+			.into_iter()
+			.map(|sample| sample.map(|sample| unsafe { sample.assume_init() }))
+			.collect())
 	}
 }
 
