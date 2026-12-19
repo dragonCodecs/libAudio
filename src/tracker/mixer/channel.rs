@@ -620,8 +620,8 @@ impl<'a> Channel<'a>
 	)
 	{
 		// Extract the main channel parameters we need
-		let mut do_portamento = matches!(self.row_effect, Effect::TonePortamento | Effect::TonePortamentoVolume);
-		// || self.row_volume_effect == VolumeEffect::Portamento
+		let mut do_portamento = matches!(self.row_effect, Effect::TonePortamento | Effect::TonePortamentoVolume) ||
+			self.row_volume_effect == VolumeEffect::Portamento;
 
 		// Clear the fast volume ramp flag
 		self.flags &= !ChannelFlags::FastVolumeRamp;
@@ -727,7 +727,15 @@ impl<'a> Channel<'a>
 				self.note_change(mix_state, sample_data, note, do_portamento);
 			}
 			// Handle volume change volume effects
+			if self.row_volume_effect == VolumeEffect::Volume {
+				self.raw_volume = self.row_volume_param << 1;
+				self.flags |= ChannelFlags::FastVolumeRamp;
+			}
 			// Handle panning change volume effects
+			else if self.row_volume_effect == VolumeEffect::Panning {
+				self.raw_panning = (self.row_volume_param as u16) << 2;
+				self.flags |= ChannelFlags::FastVolumeRamp;
+			}
 		}
 		self.apply_effects(mix_state, sample_data, self.row_param, break_row, position_jump)
 	}
