@@ -788,15 +788,7 @@ impl<'a> Channel<'a>
 			},
 			Effect::Tremolo => self.tremolo(param),
 			// If this is the start tick for the effect
-			Effect::Offset if mix_state.is_start_tick() => {
-				// Adjust the sample playback position based on the offset value
-				self.position_high = (param as u32) << 8;
-				self.position_low = 0;
-				// And re-bound the playback position in the sample's actual length
-				if self.position_high > self.length {
-					self.position_high = self.length;
-				}
-			},
+			Effect::Offset if mix_state.is_start_tick() => self.sample_start_offset(param),
 			// If the param's not zero or this is a not a Protracker module, apply the slide
 			Effect::VolumeSlide if param != 0 || mix_state.module_type != ModuleType::Mod => {
 				self.sample_volume_slide(mix_state, param)
@@ -1767,6 +1759,17 @@ impl<'a> Channel<'a>
 		// If the panning has change as a result, clip and apply it back to the channel
 		if panning != self.raw_panning {
 			self.raw_panning = panning.clip(0, 256);
+		}
+	}
+
+	fn sample_start_offset(&mut self, param: u8)
+	{
+		// Adjust the sample playback position based on the offset value
+		self.position_high = (param as u32) << 8;
+		self.position_low = 0;
+		// And re-bound the playback position in the sample's actual length
+		if self.position_high > self.length {
+			self.position_high = self.length;
 		}
 	}
 
