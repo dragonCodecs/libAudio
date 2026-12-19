@@ -344,13 +344,24 @@ public:
 	int64_t fillBuffer(void *buffer, uint32_t length) final;
 };
 
-struct modS3M_t final : public moduleFile_t
+struct ScreamTracker3;
+
+struct modS3M_t final : public audioFile_t
 {
+private:
+	ScreamTracker3 *self{nullptr};
+
+	void ensurePlayable() noexcept override;
+
 public:
-	modS3M_t(fd_t &&fd) noexcept;
+	modS3M_t() noexcept;
+	~modS3M_t() noexcept final;
 	static modS3M_t *openR(const char *fileName) noexcept;
 	static bool isS3M(const char *fileName) noexcept;
 	static bool isS3M(int32_t fd) noexcept;
+	bool valid() const noexcept { return self != nullptr; }
+
+	int64_t fillBuffer(void *buffer, uint32_t length) final;
 };
 
 struct ScreamTracker;

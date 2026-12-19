@@ -45,10 +45,8 @@ void modMOD_t::ensurePlayable() noexcept
 }
 
 void *modOpenR(const char *fileName) { return modMOD_t::openR(fileName); }
-
 int64_t modMOD_t::fillBuffer(void *const buffer, const uint32_t length)
 	{ return mod_fill_buffer(self, buffer, length); }
-
 bool isMOD(const char *fileName) { return modMOD_t::isMOD(fileName); }
 bool modMOD_t::isMOD(const int32_t fd) noexcept { return is_mod(fd); }
 /*

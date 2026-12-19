@@ -4,6 +4,7 @@
 #include "libAudio.h"
 #include "libAudio.hxx"
 #include "rustAPI.hxx"
+
 using substrate::make_unique_nothrow;
 
 extern "C"
@@ -44,10 +45,8 @@ void modSTM_t::ensurePlayable() noexcept
 }
 
 void *stmOpenR(const char *fileName) { return modSTM_t::openR(fileName); }
-
 int64_t modSTM_t::fillBuffer(void *const buffer, const uint32_t length)
 	{ return stm_fill_buffer(self, buffer, length); }
-
 bool isSTM(const char *fileName) { return modSTM_t::isSTM(fileName); }
 bool modSTM_t::isSTM(const int32_t fd) noexcept { return is_stm(fd); }
 
