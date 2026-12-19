@@ -6,21 +6,6 @@
 
 using substrate::make_unique_nothrow;
 
-constexpr std::array<char, 4> s3mSampleMagic{{'S', 'C', 'R', 'S'}};
-
-ModuleSample *ModuleSample::LoadSample(const modS3M_t &file, const uint32_t i)
-{
-	const auto &fd{file.fd()};
-	uint8_t type{};
-
-	if (!fd.read(type))
-		throw ModuleLoaderError{E_BAD_S3M};
-	if (type > 1)
-		return new ModuleSampleAdlib(file, i, type);
-	else
-		return new ModuleSampleNative(file, i, type);
-}
-
 #ifdef ENABLE_AON
 ModuleSample *ModuleSample::LoadSample(const modAON_t &file, const uint32_t i, char *Name, const uint32_t *const pcmLengths)
 	{ return new ModuleSampleNative(file, i, Name, pcmLengths); }
@@ -37,51 +22,6 @@ bool readLE24b(const fd_t &fd, uint32_t &dest) noexcept
 	dest = (uint32_t(data[2]) << 16U) | (uint32_t(data[1]) << 8U) | data[0];
 	dest >>= 8U; // Format says all 24 bits are used, but S3M format spec is a liar and only [8:23] are used
 	return true;
-}
-
-ModuleSampleNative::ModuleSampleNative(const modS3M_t &file, const uint32_t i, const uint8_t type) :
-	ModuleSample(i, type), Name{make_unique_nothrow<char []>(29)}, FineTune{}, InstrVol{64U},
-	FileName{make_unique_nothrow<char []>(13)}, SampleFlags{}, DefaultPan{}, VibratoSpeed{},
-	VibratoDepth{}, VibratoType{}, VibratoRate{}, SusLoopBegin{}, SusLoopEnd{}
-{
-	const auto &fd{file.fd()};
-	std::array<uint8_t, 12> dontCare{};
-	std::array<char, 4> magic{};
-
-	if (!Name || !FileName ||
-		!fd.read(FileName, 12) ||
-		!readLE24b(fd, SamplePos) ||
-		!fd.readLE(Length) ||
-		!fd.readLE(LoopStart) ||
-		!fd.readLE(LoopEnd) ||
-		!fd.read(Volume) ||
-		!fd.read<1>(dontCare) ||
-		!fd.read(Packing) ||
-		!fd.read(Flags) ||
-		!fd.read(C4Speed) ||
-		!fd.read(dontCare) ||
-		!fd.read(Name, 28) ||
-		!fd.read(magic))
-		throw ModuleLoaderError{E_BAD_S3M};
-
-	if (_type == 1 && magic != s3mSampleMagic)
-		throw ModuleLoaderError{E_BAD_S3M};
-
-	if (FileName[11] != 0)
-		FileName[12] = 0;
-	if (Packing == 1)
-		printf("%d => ADPCM sample\n", i);
-	if (Flags & 2U)
-		printf("%d => Stereo\n", i);
-	if (Name[27] != 0)
-		Name[28] = 0;
-	// If looping not enabled, zero the Loop fields
-	if (!(Flags & 1U))
-		LoopStart = LoopEnd = 0;
-
-	SampleFlags |= (Flags & 1U) ? SAMPLE_FLAGS_LOOP : 0;
-	SampleFlags |= (Flags & 2U) ? SAMPLE_FLAGS_STEREO : 0;
-	SampleFlags |= (Flags & 4U) ? SAMPLE_FLAGS_16BIT : 0;
 }
 
 #ifdef ENABLE_AON

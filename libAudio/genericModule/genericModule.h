@@ -146,7 +146,6 @@ private:
 	ModuleHeader() noexcept;
 
 public:
-	ModuleHeader(const modS3M_t &file);
 #ifdef ENABLE_AON
 	ModuleHeader(const modAON_t &file);
 #endif
@@ -170,7 +169,6 @@ protected:
 	void resetID(const uint32_t id) noexcept { _id = id; }
 
 public:
-	static ModuleSample *LoadSample(const modS3M_t &file, uint32_t i);
 #ifdef ENABLE_AON
 	static ModuleSample *LoadSample(const modAON_t &file, uint32_t i,
 		char *Name, const uint32_t *const pcmLengths);
@@ -230,7 +228,6 @@ private:
 	friend struct ModuleFile;
 
 public:
-	ModuleSampleNative(const modS3M_t &file, uint32_t i, uint8_t Type);
 #ifdef ENABLE_AON
 	ModuleSampleNative(const modAON_t &file, uint32_t i, char *Name, const uint32_t *pcmLengths);
 #endif
@@ -476,8 +473,6 @@ private:
 public:
 	void setSample(const uint8_t _sample) noexcept { Sample = _sample; }
 	void setVolume(uint8_t volume) noexcept;
-	void setS3MNote(uint8_t note, uint8_t sample);
-	void setS3MVolume(uint8_t volume);
 	void setS3MEffect(uint8_t effect, uint8_t param);
 	void setSTMEffect(uint8_t effect, uint8_t param);
 	void setAONNote(const uint8_t note) noexcept { Note = note; }
@@ -505,7 +500,6 @@ private:
 	pattern_t(uint32_t _channels, uint16_t rows, uint32_t type);
 
 public:
-	pattern_t(const modS3M_t &file, uint32_t channels);
 #ifdef ENABLE_AON
 	pattern_t(const modAON_t &file, uint32_t channels);
 #endif
@@ -676,7 +670,6 @@ private:
 	inline void MonoFromStereo(uint32_t count);
 
 private:
-	void s3mLoadPCM(const fd_t &fd);
 	void aonLoadPCM(const fd_t &fd);
 	void itLoadPCM(const fd_t &fd);
 	friend struct channel_t;
@@ -689,7 +682,6 @@ private:
 	template<typename T> void itLoadPCMSample(const fd_t &fd, uint32_t i);
 
 public:
-	ModuleFile(const modS3M_t &file);
 #ifdef ENABLE_AON
 	ModuleFile(const modAON_t &file);
 #endif

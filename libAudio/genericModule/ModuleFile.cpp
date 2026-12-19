@@ -21,49 +21,6 @@ void moduleFile_t::ensurePlayable() noexcept
 
 constexpr ModuleFile::ModuleFile(const uint8_t moduleType) noexcept : ModuleType{moduleType} { }
 
-ModuleFile::ModuleFile(const modS3M_t &file) : ModuleFile{MODULE_S3M}
-{
-	const fd_t &fd = file.fd();
-
-	p_Header = new ModuleHeader(file);
-	p_Samples = new ModuleSample *[p_Header->nSamples];
-	memset(p_Samples, 0, sizeof(ModuleSample *) * p_Header->nSamples);
-	uint16_t *const SamplePtrs = p_Header->SamplePtrs.get<uint16_t>();
-	for (uint16_t i = 0; i < p_Header->nSamples; ++i)
-	{
-		const uint32_t offset = uint32_t{SamplePtrs[i]} << 4U;
-		if (fd.seek(offset, SEEK_SET) != offset)
-			throw ModuleLoaderError{E_BAD_S3M};
-		p_Samples[i] = ModuleSample::LoadSample(file, i);
-	}
-
-	// Count the number of channels present
-	p_Header->nChannels = 32;
-	for (uint8_t i = 0; i < 32; ++i)
-	{
-		if (p_Header->ChannelSettings[i] & 0x80)
-		{
-			p_Header->nChannels = i;
-			break;
-		}
-	}
-
-	p_Patterns = new pattern_t *[p_Header->nPatterns];
-	memset(p_Patterns, 0, sizeof(pattern_t *) * p_Header->nPatterns);
-	uint16_t *const PatternPtrs = p_Header->PatternPtrs.get<uint16_t>();
-	for (uint16_t i = 0; i < p_Header->nPatterns; ++i)
-	{
-		const uint32_t offset = uint32_t{PatternPtrs[i]} << 4;
-		if (fd.seek(offset, SEEK_SET) != offset)
-			throw ModuleLoaderError{E_BAD_S3M};
-		p_Patterns[i] = new pattern_t(file, p_Header->nChannels);
-	}
-
-	s3mLoadPCM(fd);
-	MinPeriod = 64;
-	MaxPeriod = 32767;
-}
-
 // http://www.tigernt.com/onlineDoc/68000.pdf
 // http://eab.abime.net/showthread.php?t=21516
 // ftp://ftp.modland.com/pub/documents/format_documentation/Art%20Of%20Noise%20(.aon).txt
@@ -277,42 +234,6 @@ uint8_t ModuleFile::channels() const noexcept
 	if (!p_Header)
 		return 0;
 	return (p_Header->MasterVolume & 0x80) ? 2 : 1;
-}
-
-void ModuleFile::s3mLoadPCM(const fd_t &fd)
-{
-	p_PCM = new uint8_t *[p_Header->nSamples];
-	memset(p_PCM, 0, sizeof(uint8_t *) * p_Header->nSamples);
-	for (uint32_t i = 0; i < p_Header->nSamples; ++i)
-	{
-		const uint32_t length = p_Samples[i]->GetLength() << (p_Samples[i]->Get16Bit() ? 1 : 0);
-		if (length != 0 && p_Samples[i]->GetType() == 1)
-		{
-			const auto *sample = dynamic_cast<ModuleSampleNative *>(p_Samples[i]);
-			const uint32_t offset = uint32_t{sample->SamplePos} << 4U;
-			p_PCM[i] = new uint8_t[length];
-			if (fd.seek(offset, SEEK_SET) != offset ||
-				!fd.read(p_PCM[i], length))
-				throw ModuleLoaderError{E_BAD_S3M};
-			if (p_Header->FormatVersion == 2)
-			{
-				if (p_Samples[i]->Get16Bit())
-				{
-					auto *pcm = reinterpret_cast<uint16_t *>(p_PCM[i]);
-					for (uint32_t j = 0; j < (length >> 1); j++)
-						pcm[j] ^= 0x8000U;
-				}
-				else
-				{
-					auto *pcm = reinterpret_cast<uint8_t *>(p_PCM[i]);
-					for (uint32_t j = 0; j < length; j++)
-						pcm[j] ^= 0x80U;
-				}
-			}
-		}
-		else
-			p_PCM[i] = nullptr;
-	}
 }
 
 void ModuleFile::aonLoadPCM(const fd_t &fd)

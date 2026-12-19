@@ -14,77 +14,6 @@ pattern_t::pattern_t(const uint32_t _channels, const uint16_t rows, const uint32
 		throw ModuleLoaderError{type};
 }
 
-// NOLINTNEXTLINE(cppcoreguidelines-macro-usage)
-#define checkLength(cnt, length) \
-	if ((cnt) + 1 >= (length)) \
-		break
-
-pattern_t::pattern_t(const modS3M_t &file, const uint32_t channels) : pattern_t{channels, 64, E_BAD_S3M}
-{
-	uint32_t length{};
-	const fd_t &fd = file.fd();
-
-	for (uint32_t i = 0; i < channels; ++i)
-	{
-		_commands[i] = make_unique_nothrow<command_t []>(_rows);
-		if (!_commands[i])
-			throw ModuleLoaderError{E_BAD_S3M};
-	}
-	if (!fd.read(&length, sizeof(uint16_t)))
-		throw ModuleLoaderError{E_BAD_S3M};
-
-	for (uint32_t j = 0, row = 0; row < _rows && j < length;)
-	{
-		uint8_t byte{};
-		checkLength(j, length);
-		if (!fd.read(byte))
-			throw ModuleLoaderError{E_BAD_S3M};
-		else if (byte == 0)
-		{
-			++row;
-			continue;
-		}
-
-		const uint8_t channel = byte & 0x1FU;
-		if (byte & 0x20U)
-		{
-			uint8_t note{};
-			uint8_t sample{};
-			if (!fd.read(note) ||
-				!fd.read(sample))
-				throw ModuleLoaderError{E_BAD_S3M};
-			else if (channel < channels)
-				_commands[channel][row].setS3MNote(note, sample);
-			j += 2;
-			checkLength(j, length);
-		}
-		if (byte & 0x40U)
-		{
-			uint8_t volume{};
-			if (!fd.read(volume))
-				throw ModuleLoaderError{E_BAD_S3M};
-			else if (channel < channels)
-				_commands[channel][row].setS3MVolume(volume);
-			++j;
-			checkLength(j, length);
-		}
-		if (byte & 0x80U)
-		{
-			uint8_t effect{};
-			uint8_t param{};
-			if (!fd.read(effect) ||
-				!fd.read(param))
-				throw ModuleLoaderError{E_BAD_S3M};
-			if (channel < channels)
-				_commands[channel][row].setS3MEffect(effect, param);
-			j += 2;
-			checkLength(j, length);
-		}
-	}
-}
-
-#undef checkLength
-
 #ifdef ENABLE_AON
 pattern_t::pattern_t(const modAON_t &file, const uint32_t channels) : pattern_t{channels, 64, E_BAD_AON}
 {
@@ -221,31 +150,6 @@ void command_t::setVolume(const uint8_t volume) noexcept
 {
 	VolEffect = VOLCMD_VOLUME;
 	VolParam = volume;
-}
-
-void command_t::setS3MNote(const uint8_t note, const uint8_t sample)
-{
-	Sample = sample;
-	if (note < 0xF0U)
-		Note = (note & 0x0FU) + (12U * (note >> 4U)) + 13U;
-	else if (note == 0xFF)
-		Note = 0;
-	else
-		Note = note;
-}
-
-void command_t::setS3MVolume(const uint8_t volume)
-{
-	if (volume >= 128 && volume <= 192)
-	{
-		VolEffect = VOLCMD_PANNING;
-		VolParam = volume - 128;
-	}
-	else
-	{
-		VolEffect = VOLCMD_VOLUME;
-		VolParam = (volume > 64 ? 64 : volume);
-	}
 }
 
 void command_t::setITRepVal(const uint8_t channelMask, const command_t &lastCmd) noexcept
