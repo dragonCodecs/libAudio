@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // SPDX-FileCopyrightText: 2010-2026 Rachel Mant <git@dragonmux.network>
+#include <substrate/utility>
 #include "libAudio.h"
-#include "genericModule/genericModule.h"
-#include "console.hxx"
+#include "libAudio.hxx"
 #include "rustAPI.hxx"
 
-using namespace std::literals::string_view_literals;
 using substrate::make_unique_nothrow;
 
 extern "C"
