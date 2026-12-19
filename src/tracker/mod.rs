@@ -111,7 +111,9 @@ pub struct Header
 	pub orders: Box<[u8]>,
 	pub panning: Box<[u16]>,
 	pub flags: HeaderFlags,
+	#[allow(unused)]
 	pub creation_verison: u16,
+	#[allow(unused)]
 	pub format_version: u16,
 
 	// MOD/AON
@@ -119,6 +121,7 @@ pub struct Header
 	pub restart_pos: u8,
 
 	// S3M
+	#[allow(unused)]
 	pub file_type: u8,
 	pub global_volume: u8,
 	pub initial_speed: u8,
@@ -725,7 +728,12 @@ impl Command
 		// Convert the note to our internal representation
 		let note = Self::translate_stm_note(note);
 		// Extract the volume portion of the first parameter byte, and the rest of it from the second
-		let volume = (params[0] & 0x07) + (params[1] >> 1);
+		let volume = (params[0] & 0x07) + ((params[1] >> 1) & 0x07);
+		let (volume_effect, volume_param) = if volume <= 64 {
+			(VolumeEffect::Volume, volume)
+		} else {
+			(VolumeEffect::None, 0)
+		};
 		// Extract the sample to use
 		let sample = params[0] >> 3;
 		// Then extract the effect nibble and convert that with its parameter
@@ -734,8 +742,8 @@ impl Command
 		Self {
 			sample,
 			note,
-			volume_effect: VolumeEffect::Volume,
-			volume_param: volume,
+			volume_effect,
+			volume_param,
 			effect,
 			param,
 			arpeggio_index: 0,
