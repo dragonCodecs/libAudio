@@ -38,6 +38,7 @@ pub struct Channel<'a>
 	pub channel_volume: u8,
 	channel_volume_slide: u8,
 	sample_volume: u8,
+	sample_offset: u8,
 	auto_vibrato_depth: u16,
 	auto_vibrato_position: u8,
 	sample: Option<Rc<dyn Sample + 'a>>,
@@ -1762,8 +1763,15 @@ impl<'a> Channel<'a>
 		}
 	}
 
-	fn sample_start_offset(&mut self, param: u8)
+	fn sample_start_offset(&mut self, mut param: u8)
 	{
+		// Reconstitute the parameter value if needed, store it otherwise
+		if param == 0 {
+			param = self.sample_offset;
+		} else {
+			self.sample_offset = param;
+		}
+
 		// Adjust the sample playback position based on the offset value
 		self.position_high = (param as u32) << 8;
 		self.position_low = 0;
@@ -1867,8 +1875,8 @@ impl<'a> Channel<'a>
 					self.loop_start = 0;
 					self.loop_end = self.length;
 				}
-				// Reset the playback position counters
-				self.position_high = 0;
+				// Reset the playback position counters using an existing start offset
+				self.position_high = (self.sample_offset as u32) << 8;
 				self.position_low = 0;
 				// Reset vibrato and tremolo position information
 				if self.vibrato_type < 4 {
@@ -2052,6 +2060,8 @@ impl<'a> Channel<'a>
 		}
 		self.c4_speed = sample.c4_speed();
 		self.fine_tune = sample.fine_tune();
+		// Reset the playback start position
+		self.sample_offset = 0;
 		self.new_sample_data = sample_data[sample.data_index()].clone();
 		self.sample = Some(sample);
 		// Bound the loops and lengths properly
@@ -2146,6 +2156,7 @@ impl Default for Channel<'_>
 			channel_volume: 64,
 			channel_volume_slide: 0,
 			sample_volume: 0,
+			sample_offset: 0,
 			auto_vibrato_depth: 0,
 			auto_vibrato_position: 0,
 			sample: None,
