@@ -11,7 +11,7 @@ use std::rc::Rc;
 use crate::FileInfo;
 use crate::tracker::dos_charset::DOS_CHARSET;
 use crate::tracker::{
-	DecoderContext, Header, HeaderFlags, LoaderError, MixerError, ModuleFile, ModuleLoader, Pattern, Sample,
+	Command, DecoderContext, Header, HeaderFlags, LoaderError, MixerError, ModuleFile, ModuleLoader, Pattern, Sample,
 	SampleAllocation, SampleFlags, SampleNative,
 };
 
@@ -175,9 +175,9 @@ impl ScreamTracker3<'_>
 	}
 
 	fn load_adlib_sample<'a>(
-		file: &mut File,
-		data_index: usize,
-		sample_type: u8,
+		_file: &mut File,
+		_data_index: usize,
+		_sample_type: u8,
 	) -> Result<Rc<dyn Sample + 'a>, LoaderError>
 	{
 		Err(LoaderError::InvalidFile)
@@ -189,7 +189,7 @@ impl ModuleLoader for ScreamTracker3<'_>
 	fn load_file<'a>(file: &mut File) -> Result<ModuleFile<'a>, LoaderError>
 	{
 		// Load the file's header
-		let header = Self::load_header(file)?;
+		let mut header = Self::load_header(file)?;
 		// Load the samples in using the offsets from the header and fill them out into a new Box
 		let sample_offsets = header.sample_offsets.as_ref().unwrap();
 		let mut samples = Box::new_uninit_slice(header.sample_count as usize);
@@ -200,6 +200,25 @@ impl ModuleLoader for ScreamTracker3<'_>
 			*sample = MaybeUninit::new(Self::load_sample(file, index)?);
 		}
 		let samples = unsafe { samples.assume_init() };
+		// Calculate the number of channels present, defauting to 32 if all are present
+		header.channels = 32;
+		for (idx, channel_setting) in header.channel_settings.iter().enumerate() {
+			// If this channel is disabled, note the index and terminate the search
+			if (channel_setting & (1 << 7)) != 0 {
+				header.channels = idx as u8;
+				break;
+			}
+		}
+		// Load the patterns in using the offsets from the header and fill them out into a new Box
+		let pattern_offsets = header.pattern_offsets.as_ref().unwrap();
+		let mut patterns = Box::new_uninit_slice(header.pattern_count as usize);
+		for (index, pattern) in patterns.iter_mut().enumerate() {
+			// The offsets are stored in the file divided by 16, so we have to undo that before using them
+			let offset = (pattern_offsets[index] as u32) << 4;
+			file.seek(SeekFrom::Start(offset as u64))?;
+			*pattern = MaybeUninit::new(Self::load_pattern(file, header.channels)?);
+		}
+		let patterns = unsafe { patterns.assume_init() };
 
 		Err(LoaderError::InvalidFile)
 	}
@@ -367,7 +386,89 @@ impl ModuleLoader for ScreamTracker3<'_>
 
 	fn load_pattern(file: &mut File, channels: u8) -> Result<Option<Pattern>, LoaderError>
 	{
-		Err(LoaderError::InvalidFile)
+		// Allocate all the storage needed for this pattern, and mark the outer box as initialised
+		let mut commands = Box::new_uninit_slice(channels as usize);
+		for channel in commands.iter_mut() {
+			*channel = MaybeUninit::new(Box::new_uninit_slice(64));
+		}
+		let mut commands = unsafe { commands.assume_init() };
+
+		// Read out the length of the packed pattern data
+		let mut length = [0; 2];
+		file.read_exact(&mut length)?;
+		let length = u16::from_le_bytes(length) as u32;
+
+		// Now start working through the packed data, making sure not to read more than `length` bytes
+		let check_length = |offset: u32| {
+			if offset > length {
+				Err(LoaderError::InvalidFile)
+			} else {
+				Ok(())
+			}
+		};
+		let mut offset = 0;
+		let mut row = 0;
+		while row < 64 && offset < length {
+			// Read the control byte ("what")
+			let mut control_byte = [0];
+			file.read_exact(&mut control_byte)?;
+			let control_byte = control_byte[0];
+			offset += 1;
+			check_length(offset)?;
+			// If the command byte is 0, this row has concluded, so continue to the next
+			if control_byte == 0 {
+				row += 1;
+				continue;
+			}
+
+			// Extract out which channel this command is for
+			let channel = control_byte & 0x1f;
+			// If there is a note and sample, read and unpack them - otherwise synthesise dummy values
+			let (note, sample) = if (control_byte & (1 << 5)) != 0 {
+				let mut note_sample = [0; 2];
+				file.read_exact(&mut note_sample)?;
+				offset += 2;
+				check_length(offset)?;
+				(note_sample[0], note_sample[1])
+			} else {
+				(0xff, 0)
+			};
+			// If there is a volume, read and unpack it
+			let volume = if (control_byte & (1 << 6)) != 0 {
+				let mut volume = [0];
+				file.read_exact(&mut volume)?;
+				offset += 1;
+				check_length(offset)?;
+				Some(volume[0])
+			} else {
+				None
+			};
+			// If there is an effect and parameter, read and unpack them - otherwise again synthesise dummy values
+			let (effect, param) = if (control_byte & (1 << 7)) != 0 {
+				let mut effect_param = [0; 2];
+				file.read_exact(&mut effect_param)?;
+				offset += 2;
+				check_length(offset)?;
+				(effect_param[0], effect_param[1])
+			} else {
+				(0, 0)
+			};
+			// If the channel is a valid channel, store the results of that
+			if channel < channels {
+				commands[channel as usize][row] =
+					MaybeUninit::new(Command::from_s3m(note, sample, volume, effect, param));
+			}
+		}
+
+		let commands = commands
+			.into_iter()
+			.map(|channel| unsafe { channel.assume_init() })
+			.collect();
+
+		Ok(Some(Pattern {
+			commands,
+			rows: 64,
+		}))
 	}
 
 	fn load_sample_data(file: &mut File, samples: &[Rc<dyn Sample>]) -> Result<Box<[SampleAllocation]>, LoaderError>

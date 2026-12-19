@@ -132,7 +132,6 @@ pub struct Header
 	pub initial_tempo: u8,
 	#[allow(unused)]
 	pub master_volume: u8,
-	#[allow(unused)]
 	pub channel_settings: [u8; 32],
 
 	// IT
@@ -300,11 +299,16 @@ pub enum VolumeEffect
 	None,
 	Volume,
 	Panning,
+	#[allow(unused)]
 	FineVolumeUp,
+	#[allow(unused)]
 	FineVolumeDown,
+	#[allow(unused)]
 	PortamentoUp,
+	#[allow(unused)]
 	PortamentoDown,
 	Portamento,
+	#[allow(unused)]
 	Vibrato,
 }
 
@@ -328,26 +332,17 @@ pub enum Effect
 	Speed,
 	ModExtended(EffectMod),
 	S3MExtended(EffectS3m),
-	#[allow(unused)]
 	Retrigger,
 	Tempo,
 	Volume,
 	Panning,
-	#[allow(unused)]
 	FineVibrato,
-	#[allow(unused)]
 	ChannelVolume,
-	#[allow(unused)]
 	ChannelVolumeSlide,
-	#[allow(unused)]
 	Tremor,
-	#[allow(unused)]
 	PanningSlide,
-	#[allow(unused)]
 	GlobalVolume,
-	#[allow(unused)]
 	GlobalVolumeSlide,
-	#[allow(unused)]
 	Panbrello,
 	#[allow(unused)]
 	TonePortamentoVolumeUp,
@@ -756,6 +751,34 @@ impl Command
 		}
 	}
 
+	pub fn from_s3m(note: u8, sample: u8, volume: Option<u8>, effect: u8, param: u8) -> Self
+	{
+		// Decode the S3M style note into our internal representation
+		let note = Self::translate_s3m_note(note);
+		// If the volume was provided, then decode into a valid volume or panning command
+		let (volume_effect, volume_param) = if let Some(volume) = volume {
+			if (128..=192).contains(&volume) {
+				(VolumeEffect::Panning, volume - 128)
+			} else {
+				(VolumeEffect::Volume, volume.clamp(0, 64))
+			}
+		} else {
+			(VolumeEffect::None, 0)
+		};
+		// Finally, decode and convert the effect data and parameter
+		let (effect, param) = Self::translate_s3m_effect(effect, param);
+
+		Self {
+			sample,
+			note,
+			volume_effect,
+			volume_param,
+			effect,
+			param,
+			arpeggio_index: 0,
+		}
+	}
+
 	fn mod_period_to_note_index(period: u16) -> u8
 	{
 		// Simple case - if there is no note duration, return the nothing "note"
@@ -824,6 +847,23 @@ impl Command
 		}
 	}
 
+	fn translate_s3m_note(note: u8) -> u8
+	{
+		// If this is a normal note
+		if note < 0xf0 {
+			// Extract the octave and pitch it's to play at and reconstruct in our internal representation
+			let octave = note >> 4;
+			let pitch = note & 0x0f;
+			pitch + (12 * octave) + 13
+		// If it's an empty note, map to our no-op note
+		} else if note == 0xff {
+			0
+		// Otherwise it'll be a special such as Key Off, keep as-is
+		} else {
+			note
+		}
+	}
+
 	fn translate_mod_effect(command: u8, param: u8) -> (Effect, u8)
 	{
 		match command {
@@ -887,6 +927,29 @@ impl Command
 			10 => (Effect::Arpeggio, param),
 			11 => (Effect::VibratoVolume, param),
 			12 => (Effect::TonePortamentoVolume, param),
+			_ => (Effect::None, 0),
+		}
+	}
+
+	fn translate_s3m_effect(command: u8, param: u8) -> (Effect, u8)
+	{
+		match command {
+			// If it's part of the base original STM command set, dispatch to the STM effect translator
+			2..=12 => Self::translate_stm_effect(command, param),
+			1 => (Effect::Speed, param),
+			13 => (Effect::ChannelVolume, param),
+			14 => (Effect::ChannelVolumeSlide, param),
+			15 => (Effect::Offset, param),
+			16 => (Effect::PanningSlide, param),
+			17 => (Effect::Retrigger, param),
+			18 => (Effect::Tremolo, param),
+			19 => (Effect::S3MExtended(param.into()), param & 0x0f),
+			20 => (Effect::Tempo, param),
+			21 => (Effect::FineVibrato, param),
+			22 => (Effect::GlobalVolume, param),
+			23 => (Effect::GlobalVolumeSlide, param),
+			24 => (Effect::Panning, param),
+			25 => (Effect::Panbrello, param),
 			_ => (Effect::None, 0),
 		}
 	}
