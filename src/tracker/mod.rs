@@ -111,12 +111,15 @@ pub struct Header
 	pub orders: Box<[u8]>,
 	pub panning: Box<[u16]>,
 	pub flags: HeaderFlags,
+	pub creation_verison: u16,
+	pub format_version: u16,
 
 	// MOD/AON
 	#[allow(unused)]
 	pub restart_pos: u8,
 
 	// S3M
+	pub file_type: u8,
 	pub global_volume: u8,
 	pub initial_speed: u8,
 	pub initial_tempo: u8,
@@ -383,6 +386,7 @@ pub enum LoaderError
 {
 	Io(io::Error),
 	Str(Utf8Error),
+	InvalidFile,
 }
 
 pub enum MixerError
@@ -532,9 +536,12 @@ impl Default for Header
 			orders: Box::default(),
 			panning: Box::default(),
 			flags: HeaderFlags::none(),
+			creation_verison: 0,
+			format_version: 0,
 
 			restart_pos: 255,
 
+			file_type: 0,
 			global_volume: 64,
 			initial_speed: 6,
 			initial_tempo: 125,
@@ -896,6 +903,7 @@ impl Display for LoaderError
 		match self {
 			Self::Io(error) => write!(fmt, "I/O error: {error}"),
 			Self::Str(error) => write!(fmt, "String conversion error: {error}"),
+			LoaderError::InvalidFile => write!(fmt, "Invalid module file"),
 		}
 	}
 }

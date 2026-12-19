@@ -105,7 +105,7 @@ impl ModuleLoader for Protracker<'_>
 {
 	fn load_file<'a>(file: &mut File) -> Result<ModuleFile<'a>, LoaderError>
 	{
-		// Load the file's header and reset to just before the smaple headers
+		// Load the file's header and reset to just before the sample headers
 		let mut header = Self::load_header(file)?;
 		file.seek(SeekFrom::Start(20))?;
 		// Load the samples in and fill them out into a new Box
