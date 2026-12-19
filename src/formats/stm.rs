@@ -20,8 +20,6 @@ pub struct ScreamTracker<'a>
 	decoder_ctx: Box<DecoderContext<'a>>,
 }
 
-const STM_MAGIC: [u8; 9] = *b"!Scream!\x1a";
-
 #[cfg_attr(test, derive(Debug))]
 pub enum Error
 {
@@ -29,6 +27,8 @@ pub enum Error
 	Module(LoaderError),
 	InvalidSTM,
 }
+
+const STM_MAGIC: [u8; 9] = *b"!Scream!\x1a";
 
 impl ScreamTracker<'_>
 {
