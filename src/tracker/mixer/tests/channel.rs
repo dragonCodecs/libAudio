@@ -1761,4 +1761,27 @@ fn note_cut()
 		channel.flags,
 		ChannelFlags::NoteOff | ChannelFlags::NoteFade | ChannelFlags::FastVolumeRamp
 	);
+	// Do that again, but in Impulse Tracker mode to validate the raw volume *does't* change
+	mix_state.module_type = ModuleType::It;
+	channel.new_sample = 2;
+	channel.raw_volume = 96;
+	channel.fade_out_volume = 256;
+	channel.process_effects(
+		&mut mix_state,
+		slice::from_ref(&sample),
+		&[Some(sample_data.clone())],
+		&mut position_jump,
+		&mut break_row,
+		&mut pattern_loop_row,
+	);
+	assert_eq!(channel.row_note, 0xfe);
+	assert_eq!(channel.row_sample, 1);
+	assert_eq!(channel.new_note, 60);
+	assert_eq!(channel.new_sample, 1);
+	assert_eq!(channel.raw_volume, 96);
+	assert_eq!(channel.fade_out_volume, 0);
+	assert_eq!(
+		channel.flags,
+		ChannelFlags::NoteOff | ChannelFlags::NoteFade | ChannelFlags::FastVolumeRamp
+	);
 }
