@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-3-Clause
-// SPDX-FileCopyrightText: 2010-2023 Rachel Mant <git@dragonmux.network>
+// SPDX-FileCopyrightText: 2010-2026 Rachel Mant <git@dragonmux.network>
 #include <string_view>
 
 #include "libAudio.h"
@@ -53,7 +53,6 @@ int64_t modMOD_t::fillBuffer(void *const buffer, const uint32_t length)
 	{ return mod_fill_buffer(self, buffer, length); }
 
 bool isMOD(const char *fileName) { return modMOD_t::isMOD(fileName); }
-
 bool modMOD_t::isMOD(const int32_t fd) noexcept { return is_mod(fd); }
 /*
 	(

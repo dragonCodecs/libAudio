@@ -3,4 +3,5 @@
 
 pub(crate) mod protracker;
 pub(crate) mod sndh;
+pub(crate) mod stm;
 pub(crate) mod wav;

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: BSD-3-Clause
-// SPDX-FileCopyrightText: 2012-2023 Rachel Mant <git@dragonmux.network>
+// SPDX-FileCopyrightText: 2012-2026 Rachel Mant <git@dragonmux.network>
 #include "libAudio.h"
 #include "genericModule/genericModule.h"
 #include "console.hxx"
 
 using substrate::make_unique_nothrow;
 
-namespace libAudio::stm
+extern "C"
 {
-	constexpr static std::array<char, 9> magic{{'!', 'S', 'c', 'r', 'e', 'a', 'm', '!', '\x1A'}};
+	bool is_stm(int32_t fd);
 }
 
 modSTM_t::modSTM_t(fd_t &&fd) noexcept : moduleFile_t{audioType_t::moduleSTM, std::move(fd)} { }
@@ -37,18 +37,7 @@ modSTM_t *modSTM_t::openR(const char *const fileName) noexcept
 
 void *stmOpenR(const char *fileName) { return modSTM_t::openR(fileName); }
 bool isSTM(const char *fileName) { return modSTM_t::isSTM(fileName); }
-
-bool modSTM_t::isSTM(const int32_t fd) noexcept
-{
-	constexpr uint32_t offset = 20;
-	std::array<char, 9> stmMagic;
-	return
-		fd != -1 &&
-		lseek(fd, offset, SEEK_SET) == offset &&
-		static_cast<size_t>(read(fd, stmMagic.data(), stmMagic.size())) == stmMagic.size() &&
-		lseek(fd, 0, SEEK_SET) == 0 &&
-		stmMagic == libAudio::stm::magic;
-}
+bool modSTM_t::isSTM(const int32_t fd) noexcept { return is_stm(fd); }
 
 bool modSTM_t::isSTM(const char *const fileName) noexcept
 {

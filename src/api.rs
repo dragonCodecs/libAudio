@@ -12,6 +12,7 @@ use std::ptr::{NonNull, null_mut};
 
 use crate::formats::protracker::Protracker;
 use crate::formats::sndh::{self, Sndh};
+use crate::formats::stm::ScreamTracker;
 use crate::formats::wav::{self, Wav};
 use crate::{FileInfo, console, tracker};
 
@@ -377,6 +378,25 @@ pub fn is_mod(fd: i32) -> bool
 	#[cfg(not(target_family = "windows"))]
 	let mut file = unsafe { File::from_raw_fd(fd) };
 	let result = Protracker::is_mod(&mut file);
+	#[cfg(target_family = "windows")]
+	let _handle = file.into_raw_handle();
+	#[cfg(not(target_family = "windows"))]
+	let _fd = file.into_raw_fd();
+	result
+}
+
+/// With a file descriptor from C++ land, determine if a file is a valid Scream Tracker Module file
+#[unsafe(no_mangle)]
+pub fn is_stm(fd: i32) -> bool
+{
+	#[cfg(target_family = "windows")]
+	let mut file = {
+		let handle = unsafe { _get_osfhandle(fd) as RawHandle };
+		unsafe { File::from_raw_handle(handle) }
+	};
+	#[cfg(not(target_family = "windows"))]
+	let mut file = unsafe { File::from_raw_fd(fd) };
+	let result = ScreamTracker::is_stm(&mut file);
 	#[cfg(target_family = "windows")]
 	let _handle = file.into_raw_handle();
 	#[cfg(not(target_family = "windows"))]
