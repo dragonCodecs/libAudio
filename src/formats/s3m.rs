@@ -43,11 +43,10 @@ impl ScreamTracker3<'_>
 			return Err(Error::InvalidS3M);
 		}
 		// Create the decoding context from the file contents
-		// let ctx = Box::new(DecoderContext::new_for::<ScreamTracker3>(file)?);
-		// Ok(Self {
-		// 	decoder_ctx: ctx,
-		// })
-		Err(Error::InvalidS3M)
+		let ctx = Box::new(DecoderContext::new_for::<ScreamTracker3>(file)?);
+		Ok(Self {
+			decoder_ctx: ctx,
+		})
 	}
 
 	pub fn is_s3m(file: &mut File) -> bool
@@ -292,6 +291,15 @@ impl ModuleLoader for ScreamTracker3<'_>
 		let mut channel_settings = [0; 32];
 		file.read_exact(&mut channel_settings)?;
 
+		// Validate various important header values are good and proper
+		if s3m_magic1 != *b"\x1a" ||
+			file_type[0] != 16 ||
+			!(1..=2).contains(&format_version) ||
+			s3m_magic2 != S3M_HEADER_MAGIC
+		{
+			return Err(LoaderError::InvalidFile);
+		}
+
 		// Unpack the file flags
 		let mut flags = HeaderFlags::none();
 		if (raw_flags & (1 << 2)) != 0 {
@@ -302,15 +310,6 @@ impl ModuleLoader for ScreamTracker3<'_>
 		}
 		if creation_version < 0x1320 && (raw_flags & (1 << 6)) != 0 {
 			flags |= HeaderFlags::FastSlides;
-		}
-
-		// Validate various important header values are good and proper
-		if s3m_magic1 != *b"\x1a" ||
-			file_type[0] != 16 ||
-			!(1..=2).contains(&format_version) ||
-			s3m_magic2 != S3M_HEADER_MAGIC
-		{
-			return Err(LoaderError::InvalidFile);
 		}
 
 		// Now we know things are okay, read in the orders
