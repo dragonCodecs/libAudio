@@ -151,6 +151,11 @@ impl ModuleLoader for ScreamTracker<'_>
 		// Then seek back to the end of the header so we can read the sample headers
 		file.seek(SeekFrom::Start(48))?;
 
+		// Before v2.20, global volume will be unused, so default it to 64.
+		if format_version < 0x0214 {
+			global_volume[0] = 64;
+		}
+
 		// Scan through the orders and fix them up so pattern skips etc function properly
 		for order in orders.iter_mut() {
 			if *order >= 99 {
