@@ -706,7 +706,6 @@ impl<'a> Channel<'a>
 			if sample != 0 {
 				let current_sample = self.sample.clone();
 				self.sample_change(mix_state, samples, sample_data, sample as usize - 1, do_portamento);
-				self.new_sample = 0;
 				// Special case - if an Impulse Tracker or Scream Tracker 3 module tries to change note
 				// and also do a portamento simultaneously, ignore the portamento
 				if matches!(mix_state.module_type, ModuleType::S3m | ModuleType::It) &&
@@ -722,7 +721,6 @@ impl<'a> Channel<'a>
 				if sample == 0 && self.new_sample != 0 && note < 128 {
 					// Run the sample change
 					self.sample_change(mix_state, samples, sample_data, self.new_sample as usize - 1, do_portamento);
-					self.new_sample = 0;
 				}
 				// Followed by a note change
 				self.note_change(mix_state, sample_data, note, do_portamento);
@@ -1958,6 +1956,8 @@ impl<'a> Channel<'a>
 		do_portamento: bool,
 	)
 	{
+		// Clear the new sample value
+		self.new_sample = 0;
 		// Bounds check the sample index
 		if !mix_state.has_instruments && sample_index > samples.len() {
 			return;
@@ -1971,8 +1971,6 @@ impl<'a> Channel<'a>
 		self.raw_volume = sample.as_ref().map(|sample| sample.volume()).unwrap_or_default();
 		// If the instrument is different, mark the instrument change
 		let _instrument_changed = false;
-		// Clear the new sample value
-		self.new_sample = 0;
 		// If we've a valid sample, extract the sample volume and panning from it
 		if let Some(sample) = sample.as_ref() {
 			// If we have a valid instrument
@@ -2060,8 +2058,10 @@ impl<'a> Channel<'a>
 		}
 		self.c4_speed = sample.c4_speed();
 		self.fine_tune = sample.fine_tune();
-		// Reset the playback start position
-		self.sample_offset = 0;
+		// Reset the playback start position if this is because the row set a new sample
+		if self.row_sample != 0 {
+			self.sample_offset = 0;
+		}
 		self.new_sample_data = sample_data[sample.data_index()].clone();
 		self.sample = Some(sample);
 		// Bound the loops and lengths properly
