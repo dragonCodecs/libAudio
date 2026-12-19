@@ -16,6 +16,7 @@ use self::mixer::channel::Channel;
 use self::mixer::channel::frequency_tables::MOD_PERIODS;
 use crate::FileInfo;
 
+pub(crate) mod dos_charset;
 mod loop_scanner;
 mod mixer;
 
