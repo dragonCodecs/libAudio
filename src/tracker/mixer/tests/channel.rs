@@ -1555,6 +1555,21 @@ fn apply_panbrello()
 	assert_eq!(channel.flags, ChannelFlags::Panbrello);
 }
 
+fn make_sample() -> (Rc<dyn Sample>, Rc<[u8]>)
+{
+	let sample = Rc::new(SampleNative {
+		data_index: 0,
+		length: 5,
+		fine_tune: 3,
+		volume: 32,
+		loop_start: 2,
+		c4_speed: 8363,
+		..SampleNative::default()
+	});
+	let sample_data = Rc::new([0, 64, 128, 192, 255]);
+	(sample, sample_data)
+}
+
 #[test]
 fn sample_change_no_note()
 {
@@ -1566,16 +1581,7 @@ fn sample_change_no_note()
 	let mut position_jump = None;
 	let mut break_row = None;
 	let mut pattern_loop_row = None;
-	let sample: Rc<dyn Sample + '_> = Rc::new(SampleNative {
-		data_index: 0,
-		length: 5,
-		fine_tune: 3,
-		volume: 32,
-		loop_start: 2,
-		c4_speed: 8363,
-		..SampleNative::default()
-	});
-	let sample_data: Rc<[u8]> = Rc::new([0, 64, 128, 192, 255]);
+	let (sample, sample_data) = make_sample();
 	// Start by checking that a new sample is not processed in on a tick other than the start tick
 	mix_state.tick_count = 1;
 	channel.row_sample = 1;
@@ -1644,16 +1650,7 @@ fn note_change()
 	let mut position_jump = None;
 	let mut break_row = None;
 	let mut pattern_loop_row = None;
-	let sample: Rc<dyn Sample + '_> = Rc::new(SampleNative {
-		data_index: 0,
-		length: 5,
-		fine_tune: 3,
-		volume: 32,
-		loop_start: 2,
-		c4_speed: 8363,
-		..SampleNative::default()
-	});
-	let sample_data: Rc<[u8]> = Rc::new([0, 64, 128, 192, 255]);
+	let (sample, sample_data) = make_sample();
 	// Start by checking that a new note is not processed in on a tick other than the start tick
 	mix_state.tick_count = 1;
 	channel.row_note = 60;
