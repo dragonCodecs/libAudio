@@ -85,7 +85,11 @@ impl ScreamTracker3<'_>
 		self.decoder_ctx.playback_buffer()
 	}
 
-	fn load_native_sample<'a>(file: &mut File, data_index: usize) -> Result<Rc<dyn Sample + 'a>, LoaderError>
+	fn load_native_sample<'a>(
+		file: &mut File,
+		data_index: usize,
+		sample_type: u8,
+	) -> Result<Rc<dyn Sample + 'a>, LoaderError>
 	{
 		// Read the DOS filename for this sample
 		let mut file_name = [0; 12];
@@ -96,7 +100,8 @@ impl ScreamTracker3<'_>
 		let mut sample_offset = [0; 4];
 		// Only read 3 bytes - the last byte is always 0 as it's actually a 24-bit offset.
 		file.read_exact(&mut sample_offset[0..3])?;
-		let sample_offset = u32::from_le_bytes(sample_offset);
+		// Format says all 24 bits are used, but S3M format spec is a liar and only [8:23] are used
+		let sample_offset = u32::from_le_bytes(sample_offset) >> 8;
 		// Now read the length, loop and volume data
 		let mut length = [0; 4];
 		file.read_exact(&mut length)?;
@@ -157,6 +162,7 @@ impl ScreamTracker3<'_>
 		}
 
 		Ok(Rc::new(SampleNative {
+			sample_type,
 			data_index,
 			name,
 			length,
@@ -315,10 +321,6 @@ impl ModuleLoader for ScreamTracker3<'_>
 		// Now we know things are okay, read in the orders
 		let mut orders = unsafe { Box::new_zeroed_slice(order_count as usize).assume_init() };
 		file.read_exact(&mut orders)?;
-		if !order_count.is_multiple_of(2) {
-			// Realign to a multiple of 2
-			file.seek(SeekFrom::Current(1))?;
-		}
 		// Now read the aligned sample and pattern offsets
 		let mut sample_offsets = unsafe { Box::new_zeroed_slice(sample_count as usize).assume_init() };
 		for offset in sample_offsets.iter_mut() {
@@ -384,10 +386,8 @@ impl ModuleLoader for ScreamTracker3<'_>
 		file.read_exact(&mut sample_type)?;
 		let sample_type = sample_type[0];
 		match sample_type {
-			// A type of 0 is straight-up invalid
-			0 => Err(LoaderError::InvalidFile),
-			// If this is a type 1 header, it's a normal old-fashioned simple sample
-			1 => Self::load_native_sample(file, data_index),
+			// If this is a type 0 or 1 header, it's a normal old-fashioned simple sample
+			0 | 1 => Self::load_native_sample(file, data_index, sample_type),
 			// Everything else is an Adlib sample
 			_ => Self::load_adlib_sample(file, data_index, sample_type),
 		}
@@ -488,7 +488,7 @@ impl ModuleLoader for ScreamTracker3<'_>
 			// Compute the total sample length (16-bit samples have twice as much data as indicated by this)
 			let length = sample.length() << sample.is_16_bit() as usize;
 			// If the length is valid and this is a native sample
-			if length != 0 && sample.sample_type() == SampleType::Native {
+			if length != 0 && sample.sample_type() == SampleType::Native(1) {
 				// The offset is stored in the file divided by 16, so we have to undo that before using it
 				let offset = sample.data_offset() << 4;
 				file.seek(SeekFrom::Start(offset as u64))?;

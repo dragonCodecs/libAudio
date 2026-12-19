@@ -209,13 +209,14 @@ pub trait Sample
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum SampleType
 {
-	Native,
+	Native(u8),
 	#[allow(unused)]
 	Adlib(u8),
 }
 
 pub struct SampleNative
 {
+	pub sample_type: u8,
 	pub data_index: usize,
 	#[allow(unused)]
 	pub name: String,
@@ -592,7 +593,7 @@ impl Sample for SampleNative
 {
 	fn sample_type(&self) -> SampleType
 	{
-		SampleType::Native
+		SampleType::Native(self.sample_type)
 	}
 
 	fn data_index(&self) -> usize
@@ -711,6 +712,7 @@ impl Default for SampleNative
 	fn default() -> Self
 	{
 		SampleNative {
+			sample_type: 0,
 			data_index: usize::MAX,
 			name: "".to_owned(),
 			length: 0,
