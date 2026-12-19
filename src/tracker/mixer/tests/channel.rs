@@ -1785,3 +1785,85 @@ fn note_cut()
 		ChannelFlags::NoteOff | ChannelFlags::NoteFade | ChannelFlags::FastVolumeRamp
 	);
 }
+
+#[test]
+fn change_note_only()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		sample_offset: 5,
+		..Channel::default()
+	};
+	let mut position_jump = None;
+	let mut break_row = None;
+	let mut pattern_loop_row = None;
+	let (sample, sample_data) = make_sample();
+	// Set up a new note and sample
+	channel.row_note = 60;
+	channel.row_sample = 1;
+	channel.process_effects(
+		&mut mix_state,
+		slice::from_ref(&sample),
+		&[Some(sample_data.clone())],
+		&mut position_jump,
+		&mut break_row,
+		&mut pattern_loop_row,
+	);
+	assert_eq!(channel.row_note, 60);
+	assert_eq!(channel.row_sample, 1);
+	assert_eq!(channel.new_note, 60);
+	assert_eq!(channel.new_sample, 0);
+	// Validate the sample got set up properly
+	assert_eq!(channel.raw_volume, 32);
+	assert_eq!(channel.length, 5);
+	assert_eq!(channel.loop_start, 0);
+	assert_eq!(channel.loop_end, 5);
+	assert_eq!(channel.c4_speed, 8363);
+	assert_eq!(channel.fine_tune, 3);
+	assert_eq!(channel.sample_offset, 0);
+	assert_eq!(channel.new_sample_data, Some(sample_data.clone()));
+	assert_eq!(channel.sample, Some(sample.clone()));
+	assert!(!channel.is_active());
+	// Validate the note got set up properly
+	assert_eq!(channel.note, 60);
+	assert_eq!(channel.period, 1776);
+	assert_eq!(channel.portamento_target, 1776);
+	assert_eq!(channel.position_high, 0);
+	assert_eq!(channel.position_low, 0);
+	// Now  reset the row sample, and change the note _only_ w/ a stored sample offset
+	channel.position_high = 5;
+	channel.position_low = 0xffff;
+	channel.sample_offset = 2;
+	channel.row_note = 66;
+	channel.row_sample = 0;
+	channel.process_effects(
+		&mut mix_state,
+		slice::from_ref(&sample),
+		&[Some(sample_data.clone())],
+		&mut position_jump,
+		&mut break_row,
+		&mut pattern_loop_row,
+	);
+	assert_eq!(channel.row_note, 66);
+	assert_eq!(channel.row_sample, 0);
+	assert_eq!(channel.new_note, 66);
+	assert_eq!(channel.new_sample, 0);
+	// Validate the sample got set up properly
+	assert_eq!(channel.raw_volume, 32);
+	assert_eq!(channel.length, 5);
+	assert_eq!(channel.loop_start, 0);
+	assert_eq!(channel.loop_end, 5);
+	assert_eq!(channel.c4_speed, 8363);
+	assert_eq!(channel.fine_tune, 3);
+	assert_eq!(channel.sample_offset, 2);
+	assert_eq!(channel.new_sample_data, Some(sample_data.clone()));
+	assert_eq!(channel.sample, Some(sample.clone()));
+	assert!(!channel.is_active());
+	// Validate the note got set up properly
+	assert_eq!(channel.note, 66);
+	assert_eq!(channel.period, 1256);
+	assert_eq!(channel.portamento_target, 1256);
+	assert_eq!(channel.position_high, 5);
+	assert_eq!(channel.position_low, 0);
+}

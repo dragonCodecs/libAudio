@@ -1876,6 +1876,10 @@ impl<'a> Channel<'a>
 				// Reset the playback position counters using an existing start offset
 				self.position_high = (self.sample_offset as u32) << 8;
 				self.position_low = 0;
+				// And re-bound the playback position in the sample's actual length
+				if self.position_high > self.length {
+					self.position_high = self.length;
+				}
 				// Reset vibrato and tremolo position information
 				if self.vibrato_type < 4 {
 					// If this is an impulse tracker module using old effects, the start position is 16 instead
