@@ -728,7 +728,7 @@ impl Command
 		// Convert the note to our internal representation
 		let note = Self::translate_stm_note(note);
 		// Extract the volume portion of the first parameter byte, and the rest of it from the second
-		let volume = (params[0] & 0x07) + ((params[1] >> 1) & 0x07);
+		let volume = (params[0] & 0x07) + ((params[1] >> 1) & !0x07);
 		let (volume_effect, volume_param) = if volume <= 64 {
 			(VolumeEffect::Volume, volume)
 		} else {

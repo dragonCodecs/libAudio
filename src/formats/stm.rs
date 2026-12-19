@@ -135,7 +135,7 @@ impl ModuleLoader for ScreamTracker<'_>
 		// Now read the format version field adn the rest of the core header
 		let mut format_version = [0; 2];
 		file.read_exact(&mut format_version)?;
-		let format_version = u16::from_le_bytes(format_version);
+		let format_version = u16::from_be_bytes(format_version);
 		let mut initial_speed = [0];
 		file.read_exact(&mut initial_speed)?;
 		let mut pattern_count = [0];
