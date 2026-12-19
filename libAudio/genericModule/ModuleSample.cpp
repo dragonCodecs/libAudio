@@ -21,9 +21,6 @@ ModuleSample *ModuleSample::LoadSample(const modS3M_t &file, const uint32_t i)
 		return new ModuleSampleNative(file, i, type);
 }
 
-ModuleSample *ModuleSample::LoadSample(const modSTM_t &file, const uint32_t i)
-	{ return new ModuleSampleNative(file, i); }
-
 #ifdef ENABLE_AON
 ModuleSample *ModuleSample::LoadSample(const modAON_t &file, const uint32_t i, char *Name, const uint32_t *const pcmLengths)
 	{ return new ModuleSampleNative(file, i, Name, pcmLengths); }
@@ -85,57 +82,6 @@ ModuleSampleNative::ModuleSampleNative(const modS3M_t &file, const uint32_t i, c
 	SampleFlags |= (Flags & 1U) ? SAMPLE_FLAGS_LOOP : 0;
 	SampleFlags |= (Flags & 2U) ? SAMPLE_FLAGS_STEREO : 0;
 	SampleFlags |= (Flags & 4U) ? SAMPLE_FLAGS_16BIT : 0;
-}
-
-ModuleSampleNative::ModuleSampleNative(const modSTM_t &file, const uint32_t i) : ModuleSample(i, 1),
-	Name{make_unique_nothrow<char []>(13)}, FineTune{}, InstrVol{64}, FileName{}, SamplePos{}, Packing{},
-	Flags{}, SampleFlags{}, DefaultPan{}, VibratoSpeed{}, VibratoDepth{}, VibratoType{}, VibratoRate{},
-	SusLoopBegin{}, SusLoopEnd{}
-{
-	const auto &fd{file.fd()};
-	uint8_t id{};
-	uint8_t disk{};
-	uint8_t reserved2{};
-	uint16_t reserved1{};
-	uint16_t c3Speed{};
-	uint16_t unknown{};
-	uint16_t length_{};
-	uint16_t loopStart_{};
-	uint16_t loopEnd_{};
-	uint32_t reserved3{};
-
-	if (!Name ||
-		!fd.read(Name, 12) ||
-		!fd.read(id) || id > 0 ||
-		!fd.read(disk) ||
-		!fd.read(reserved1) ||
-		!fd.read(length_) ||
-		!fd.read(loopStart_) ||
-		!fd.read(loopEnd_) ||
-		!fd.read(Volume) ||
-		!fd.read(reserved2) ||
-		!fd.read(c3Speed) ||
-		!fd.read(reserved3) ||
-		// XXX: One spec says this is the "Length in Paragraphs", need to figure out what that means.
-		!fd.read(unknown))
-		throw ModuleLoaderError(E_BAD_STM);
-
-	Length = length_;
-	LoopStart = loopStart_;
-	LoopEnd = loopEnd_;
-	// TODO: What's the diff. between them?
-	C4Speed = c3Speed;
-	if (Name[11] != 0)
-		Name[12] = 0;
-	if (LoopEnd < LoopStart || LoopEnd == 0xFFFFU)
-	{
-		LoopEnd = 0U;
-		LoopStart = 0U;
-	}
-	else
-		SampleFlags |= SAMPLE_FLAGS_LOOP;
-	if (Volume > 64U)
-		Volume = 64U;
 }
 
 #ifdef ENABLE_AON

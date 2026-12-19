@@ -64,30 +64,6 @@ ModuleFile::ModuleFile(const modS3M_t &file) : ModuleFile{MODULE_S3M}
 	MaxPeriod = 32767;
 }
 
-ModuleFile::ModuleFile(const modSTM_t &file) : ModuleFile{MODULE_STM}
-{
-	const fd_t &fd = file.fd();
-
-	p_Header = new ModuleHeader(file);
-	p_Samples = new ModuleSample *[p_Header->nSamples];
-	memset(p_Samples, 0, sizeof(ModuleSample *) * p_Header->nSamples);
-	for (uint16_t i = 0; i < p_Header->nSamples; i++)
-		p_Samples[i] = ModuleSample::LoadSample(file, i);
-	if (!fd.seekRel(128))
-		throw ModuleLoaderError{E_BAD_STM};
-	p_Patterns = new pattern_t *[p_Header->nPatterns];
-	memset(p_Patterns, 0, sizeof(pattern_t *) * p_Header->nPatterns);
-	for (uint16_t i = 0; i < p_Header->nPatterns; i++)
-		p_Patterns[i] = new pattern_t(file);
-	const uint32_t pcmOffset = 1104 + (1024 * p_Header->nPatterns);
-	if (fd.seek(pcmOffset, SEEK_SET) != pcmOffset)
-		throw ModuleLoaderError{E_BAD_STM};
-
-	stmLoadPCM(fd);
-	MinPeriod = 64;
-	MaxPeriod = 32767;
-}
-
 // http://www.tigernt.com/onlineDoc/68000.pdf
 // http://eab.abime.net/showthread.php?t=21516
 // ftp://ftp.modland.com/pub/documents/format_documentation/Art%20Of%20Noise%20(.aon).txt
@@ -333,25 +309,6 @@ void ModuleFile::s3mLoadPCM(const fd_t &fd)
 						pcm[j] ^= 0x80U;
 				}
 			}
-		}
-		else
-			p_PCM[i] = nullptr;
-	}
-}
-
-void ModuleFile::stmLoadPCM(const fd_t &fd)
-{
-	p_PCM = new uint8_t *[p_Header->nSamples];
-	memset(p_PCM, 0, sizeof(uint8_t *) * p_Header->nSamples);
-	for (uint16_t i = 0; i < p_Header->nSamples; i++)
-	{
-		const uint32_t length = p_Samples[i]->GetLength();
-		if (length != 0)
-		{
-			p_PCM[i] = new uint8_t[length];
-			if (!fd.read(p_PCM[i], length) ||
-				!fd.seekRel(length % 16))
-				throw ModuleLoaderError{E_BAD_STM};
 		}
 		else
 			p_PCM[i] = nullptr;

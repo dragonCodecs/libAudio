@@ -80,45 +80,6 @@ ModuleHeader::ModuleHeader(const modS3M_t &file) : ModuleHeader{}
 	}
 }
 
-ModuleHeader::ModuleHeader(const modSTM_t &file) : ModuleHeader{}
-{
-	std::array<char, 9> magic{};
-	std::array<char, 13> reserved{};
-	uint8_t patternCount_{};
-	const fd_t &fd = file.fd();
-
-	nOrders = 128;
-	Name = make_unique<char []>(21);
-	Orders = make_unique<uint8_t []>(nOrders);
-	if (!Name || !Orders ||
-		!fd.read(Name, 20) ||
-		!fd.read(magic) ||
-		strncmp(magic.data(), "!Scream!\x1A", 9) != 0 ||
-		!fd.read(Type) || Type != 2 ||
-		!fd.readLE(FormatVersion) ||
-		!fd.read(InitialSpeed) ||
-		!fd.read(patternCount_) ||
-		!fd.read(GlobalVolume) ||
-		!fd.read(reserved) ||
-		fd.seek(1040, SEEK_SET) != 1040 ||
-		!fd.read(Orders, nOrders) ||
-		fd.seek(48, SEEK_SET) != 48)
-		throw ModuleLoaderError{E_BAD_STM};
-
-	InitialSpeed >>= 4U;
-	nPatterns = patternCount_;
-	if (Name[19] != 0)
-		Name[20] = 0;
-
-	for (uint16_t i{}; i < nOrders; ++i)
-	{
-		if (Orders[i] >= 99)
-			Orders[i] = 255;
-	}
-	nSamples = 31;
-	nChannels = 4;
-}
-
 #ifdef ENABLE_AON
 ModuleHeader::ModuleHeader(const modAON_t &file) : ModuleHeader{}
 {

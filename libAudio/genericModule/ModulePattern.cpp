@@ -85,42 +85,6 @@ pattern_t::pattern_t(const modS3M_t &file, const uint32_t channels) : pattern_t{
 
 #undef checkLength
 
-pattern_t::pattern_t(const modSTM_t &file) : pattern_t(4, 64, E_BAD_STM)
-{
-	const fd_t &fd = file.fd();
-
-	for (size_t row{}; row < _rows; ++row)
-	{
-		for (size_t channel{}; channel < 4; ++channel)
-		{
-			if (row == 0)
-			{
-				_commands[channel] = make_unique_nothrow<command_t []>(_rows);
-				if (!_commands[channel])
-					throw ModuleLoaderError{E_BAD_STM};
-			}
-
-			uint8_t Note{};
-			uint8_t Param{};
-
-			if (!fd.read(Note) ||
-				!fd.read(Param))
-				throw ModuleLoaderError{E_BAD_STM};
-			_commands[channel][row].setSTMNote(Note);
-			uint8_t Volume = Param & 0x07U;
-			_commands[channel][row].setSample(Param >> 3U);
-			if (!fd.read(Param))
-				throw ModuleLoaderError{E_BAD_STM};
-			Volume += Param >> 1U;
-			_commands[channel][row].setVolume(Volume);
-			const uint8_t Effect = Param & 0x0FU;
-			if (!fd.read(Param))
-				throw ModuleLoaderError{E_BAD_STM};
-			_commands[channel][row].setSTMEffect(Effect, Param);
-		}
-	}
-}
-
 #ifdef ENABLE_AON
 pattern_t::pattern_t(const modAON_t &file, const uint32_t channels) : pattern_t{channels, 64, E_BAD_AON}
 {
@@ -281,22 +245,6 @@ void command_t::setS3MVolume(const uint8_t volume)
 	{
 		VolEffect = VOLCMD_VOLUME;
 		VolParam = (volume > 64 ? 64 : volume);
-	}
-}
-
-void command_t::setSTMNote(const uint8_t note)
-{
-	if (note > 250)
-	{
-		if (note == 254 || note == 252)
-			Note = 254;
-	}
-	else
-	{
-		uint8_t Octave = (note & 0xF0U) >> 4U;
-		uint8_t Pitch = note & 0x0FU;
-		Pitch %= 12;
-		Note = (Octave * 12) + Pitch + 37;
 	}
 }
 

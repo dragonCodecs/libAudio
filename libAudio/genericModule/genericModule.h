@@ -147,7 +147,6 @@ private:
 
 public:
 	ModuleHeader(const modS3M_t &file);
-	ModuleHeader(const modSTM_t &file);
 #ifdef ENABLE_AON
 	ModuleHeader(const modAON_t &file);
 #endif
@@ -172,7 +171,6 @@ protected:
 
 public:
 	static ModuleSample *LoadSample(const modS3M_t &file, uint32_t i);
-	static ModuleSample *LoadSample(const modSTM_t &file, uint32_t i);
 #ifdef ENABLE_AON
 	static ModuleSample *LoadSample(const modAON_t &file, uint32_t i,
 		char *Name, const uint32_t *const pcmLengths);
@@ -233,7 +231,6 @@ private:
 
 public:
 	ModuleSampleNative(const modS3M_t &file, uint32_t i, uint8_t Type);
-	ModuleSampleNative(const modSTM_t &file, uint32_t i);
 #ifdef ENABLE_AON
 	ModuleSampleNative(const modAON_t &file, uint32_t i, char *Name, const uint32_t *pcmLengths);
 #endif
@@ -482,7 +479,6 @@ public:
 	void setS3MNote(uint8_t note, uint8_t sample);
 	void setS3MVolume(uint8_t volume);
 	void setS3MEffect(uint8_t effect, uint8_t param);
-	void setSTMNote(uint8_t note);
 	void setSTMEffect(uint8_t effect, uint8_t param);
 	void setAONNote(const uint8_t note) noexcept { Note = note; }
 	void setAONArpIndex(const uint8_t index) noexcept { ArpIndex = index; }
@@ -510,7 +506,6 @@ private:
 
 public:
 	pattern_t(const modS3M_t &file, uint32_t channels);
-	pattern_t(const modSTM_t &file);
 #ifdef ENABLE_AON
 	pattern_t(const modAON_t &file, uint32_t channels);
 #endif
@@ -682,7 +677,6 @@ private:
 
 private:
 	void s3mLoadPCM(const fd_t &fd);
-	void stmLoadPCM(const fd_t &fd);
 	void aonLoadPCM(const fd_t &fd);
 	void itLoadPCM(const fd_t &fd);
 	friend struct channel_t;
@@ -696,7 +690,6 @@ private:
 
 public:
 	ModuleFile(const modS3M_t &file);
-	ModuleFile(const modSTM_t &file);
 #ifdef ENABLE_AON
 	ModuleFile(const modAON_t &file);
 #endif
