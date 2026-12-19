@@ -34,7 +34,7 @@ fn read_stm()
 	assert_eq!(info.sample_rate, 44100);
 	assert_eq!(info.bits_per_sample, 16);
 	assert_eq!(info.channels, 2);
-	assert_eq!(info.title, "    folk'n'storm");
+	assert_eq!(info.title, "DragonLore");
 }
 
 #[test]

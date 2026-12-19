@@ -122,7 +122,7 @@ impl ModuleLoader for ScreamTracker<'_>
 		let mut name = [0; 20];
 		file.read_exact(&mut name)?;
 		let end_index = name.iter().position(|&chr| chr == 0).unwrap_or(name.len());
-		let name = str::from_utf8(&name[0..end_index])?;
+		let name = String::from_utf8_lossy(&name[0..end_index]);
 		// Read the file magic number, we already know this is correct because of is_stm() above
 		let mut magic = [0; 9];
 		file.read_exact(&mut magic)?;
@@ -164,7 +164,7 @@ impl ModuleLoader for ScreamTracker<'_>
 		}
 
 		Ok(Header {
-			name: name.to_owned(),
+			name: name.to_string(),
 			sample_count: 31, // STM files always have exactly 31 samples
 			pattern_count: pattern_count[0] as u16,
 			channels: 4, // STM files always have exactly 4 channels
@@ -185,7 +185,7 @@ impl ModuleLoader for ScreamTracker<'_>
 		let mut name = [0; 12];
 		file.read_exact(&mut name)?;
 		let end_index = name.iter().position(|&chr| chr == 0).unwrap_or(name.len());
-		let name = str::from_utf8(&name[0..end_index])?;
+		let name = String::from_utf8_lossy(&name[0..end_index]);
 		// Now read out the sample header
 		let mut id = [0];
 		file.read_exact(&mut id)?;
@@ -224,7 +224,7 @@ impl ModuleLoader for ScreamTracker<'_>
 
 		Ok(Rc::new(SampleNative {
 			data_index,
-			name: name.to_owned(),
+			name: name.to_string(),
 			length: length as u32,
 			volume: volume[0].clamp(0, 64) << 1,
 			instrument_volume: 64,
