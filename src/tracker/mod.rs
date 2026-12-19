@@ -253,7 +253,7 @@ pub struct SampleNative
 	#[allow(unused)]
 	pub file_name: String,
 	#[allow(unused)]
-	pub sample_pos: u32,
+	pub sample_offset: u32,
 	#[allow(unused)]
 	pub packing: u8,
 	pub flags: SampleFlags,
@@ -702,7 +702,7 @@ impl Default for SampleNative
 			loop_start: 0,
 			loop_end: 0,
 			file_name: "".to_owned(),
-			sample_pos: 0,
+			sample_offset: 0,
 			packing: 0,
 			flags: SampleFlags::none(),
 			c4_speed: 8363,

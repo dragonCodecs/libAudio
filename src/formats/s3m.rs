@@ -4,6 +4,7 @@
 use std::fmt::{self, Display};
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
+use std::mem::MaybeUninit;
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -11,7 +12,7 @@ use crate::FileInfo;
 use crate::tracker::dos_charset::DOS_CHARSET;
 use crate::tracker::{
 	DecoderContext, Header, HeaderFlags, LoaderError, MixerError, ModuleFile, ModuleLoader, Pattern, Sample,
-	SampleAllocation,
+	SampleAllocation, SampleFlags, SampleNative,
 };
 
 pub struct ScreamTracker3<'a>
@@ -27,7 +28,8 @@ pub enum Error
 	InvalidS3M,
 }
 
-const S3M_MAGIC: [u8; 4] = *b"SCRM";
+const S3M_HEADER_MAGIC: [u8; 4] = *b"SCRM";
+const S3M_SAMPLE_MAGIC: [u8; 4] = *b"SCRS";
 
 impl ScreamTracker3<'_>
 {
@@ -63,7 +65,7 @@ impl ScreamTracker3<'_>
 			position == 0
 		{
 			// Scream Tracker 3 files have a fixed '\x1a' and main magic number, if both match, it is one
-			s3m_magic1 == *b"\x1a" && s3m_magic2 == S3M_MAGIC
+			s3m_magic1 == *b"\x1a" && s3m_magic2 == S3M_HEADER_MAGIC
 		} else {
 			false
 		}
@@ -83,13 +85,121 @@ impl ScreamTracker3<'_>
 	{
 		self.decoder_ctx.playback_buffer()
 	}
+
+	fn load_native_sample<'a>(file: &mut File, data_index: usize) -> Result<Rc<dyn Sample + 'a>, LoaderError>
+	{
+		// Read the DOS filename for this sample
+		let mut file_name = [0; 12];
+		file.read_exact(&mut file_name)?;
+		let end_index = file_name.iter().position(|&chr| chr == 0).unwrap_or(file_name.len());
+		let file_name = str::from_utf8(&file_name[0..end_index])?;
+		// Read the sample data's file offset
+		let mut sample_offset = [0; 4];
+		// Only read 3 bytes - the last byte is always 0 as it's actually a 24-bit offset.
+		file.read_exact(&mut sample_offset[0..3])?;
+		let sample_offset = u32::from_le_bytes(sample_offset);
+		// Now read the length, loop and volume data
+		let mut length = [0; 4];
+		file.read_exact(&mut length)?;
+		let length = u32::from_le_bytes(length);
+		let mut loop_start = [0; 4];
+		file.read_exact(&mut loop_start)?;
+		let mut loop_start = u32::from_le_bytes(loop_start);
+		let mut loop_end = [0; 4];
+		file.read_exact(&mut loop_end)?;
+		let mut loop_end = u32::from_le_bytes(loop_end);
+		let mut volume = [0];
+		file.read_exact(&mut volume)?;
+		// Read the don't care byte that follows then the sample flags and play speed
+		let mut dont_care = [0];
+		file.read_exact(&mut dont_care)?;
+		let mut packing = [0];
+		file.read_exact(&mut packing)?;
+		let mut raw_flags = [0];
+		file.read_exact(&mut raw_flags)?;
+		let raw_flags = raw_flags[0];
+		let mut c4_speed = [0; 4];
+		file.read_exact(&mut c4_speed)?;
+		let c4_speed = u32::from_le_bytes(c4_speed);
+		// Read a block of data we don't care about
+		let mut dont_care = [0; 12];
+		file.read_exact(&mut dont_care)?;
+		// Now read the sample's name and turn it into a string
+		let mut name = [0; 28];
+		file.read_exact(&mut name)?;
+		let end_index = name.iter().position(|&chr| chr == 0).unwrap_or(name.len());
+		let name = name[0..end_index]
+			.iter()
+			.map(|&chr| DOS_CHARSET[chr as usize])
+			.collect();
+		// Finally, read the sample's magic number and validate it
+		let mut magic = [0; 4];
+		file.read_exact(&mut magic)?;
+
+		// Validate the sample magic number
+		if magic != S3M_SAMPLE_MAGIC {
+			return Err(LoaderError::InvalidFile);
+		}
+
+		// Unpack the sample flags
+		let mut flags = SampleFlags::none();
+		if (raw_flags & (1 << 0)) != 0 {
+			flags |= SampleFlags::Loop;
+		} else {
+			// Looping is not enabled, so zero the loop start and end positions
+			loop_start = 0;
+			loop_end = 0;
+		}
+		if (raw_flags & (1 << 1)) != 0 {
+			flags |= SampleFlags::Stereo;
+		}
+		if (raw_flags & (1 << 2)) != 0 {
+			flags |= SampleFlags::Sample16Bit;
+		}
+
+		Ok(Rc::new(SampleNative {
+			data_index,
+			name,
+			length,
+			volume: volume[0].clamp(0, 64) << 1,
+			instrument_volume: 64,
+			loop_start,
+			loop_end,
+			file_name: file_name.to_owned(),
+			sample_offset,
+			packing: packing[0],
+			flags,
+			c4_speed,
+			..SampleNative::default()
+		}))
+	}
+
+	fn load_adlib_sample<'a>(
+		file: &mut File,
+		data_index: usize,
+		sample_type: u8,
+	) -> Result<Rc<dyn Sample + 'a>, LoaderError>
+	{
+		Err(LoaderError::InvalidFile)
+	}
 }
 
 impl ModuleLoader for ScreamTracker3<'_>
 {
 	fn load_file<'a>(file: &mut File) -> Result<ModuleFile<'a>, LoaderError>
 	{
+		// Load the file's header
 		let header = Self::load_header(file)?;
+		// Load the samples in using the offsets from the header and fill them out into a new Box
+		let sample_offsets = header.sample_offsets.as_ref().unwrap();
+		let mut samples = Box::new_uninit_slice(header.sample_count as usize);
+		for (index, sample) in samples.iter_mut().enumerate() {
+			// The offsets are stored in the file divided by 16, so we have to undo that before using them
+			let offset = (sample_offsets[index] as u32) << 4;
+			file.seek(SeekFrom::Start(offset as u64))?;
+			*sample = MaybeUninit::new(Self::load_sample(file, index)?);
+		}
+		let samples = unsafe { samples.assume_init() };
 
 		Err(LoaderError::InvalidFile)
 	}
@@ -166,7 +276,10 @@ impl ModuleLoader for ScreamTracker3<'_>
 		}
 
 		// Validate various important header values are good and proper
-		if s3m_magic1 != *b"\x1a" || file_type[0] != 16 || !(1..=2).contains(&format_version) || s3m_magic2 != S3M_MAGIC
+		if s3m_magic1 != *b"\x1a" ||
+			file_type[0] != 16 ||
+			!(1..=2).contains(&format_version) ||
+			s3m_magic2 != S3M_HEADER_MAGIC
 		{
 			return Err(LoaderError::InvalidFile);
 		}
@@ -238,7 +351,18 @@ impl ModuleLoader for ScreamTracker3<'_>
 
 	fn load_sample<'a>(file: &mut File, data_index: usize) -> Result<Rc<dyn Sample + 'a>, LoaderError>
 	{
-		Err(LoaderError::InvalidFile)
+		// Start by reading the sample type byte
+		let mut sample_type = [0];
+		file.read_exact(&mut sample_type)?;
+		let sample_type = sample_type[0];
+		match sample_type {
+			// A type of 0 is straight-up invalid
+			0 => Err(LoaderError::InvalidFile),
+			// If this is a type 1 header, it's a normal old-fashioned simple sample
+			1 => Self::load_native_sample(file, data_index),
+			// Everything else is an Adlib sample
+			_ => Self::load_adlib_sample(file, data_index, sample_type),
+		}
 	}
 
 	fn load_pattern(file: &mut File, channels: u8) -> Result<Option<Pattern>, LoaderError>
