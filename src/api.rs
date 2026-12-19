@@ -151,7 +151,7 @@ pub unsafe fn mod_open_read<'a>(file_name: *const c_char) -> *mut Protracker<'a>
 			Box::into_raw(protracker)
 		},
 		Err(error) => {
-			console::error!("Failed to load SNDH file");
+			console::error!("Failed to load MOD file");
 			console::error!("{error}");
 			null_mut()
 		},
@@ -207,6 +207,76 @@ pub unsafe fn mod_fill_buffer(protracker: *mut Protracker<'_>, buffer_ptr: *mut 
 	}
 }
 
+// Allocate a new [`ScreamTracker3`] module loader and "leak" that pointer into C++ land
+/// # Safety
+/// As long as the file_name pointer given represents a valid OS-native file name, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn s3m_open_read<'a>(file_name: *const c_char) -> *mut ScreamTracker3<'a>
+{
+	let file_name = unsafe { CStr::from_ptr(file_name) };
+	let file_name = unsafe { OsStr::from_encoded_bytes_unchecked(file_name.to_bytes()) };
+	match ScreamTracker3::open_read(file_name) {
+		Ok(s3m) => {
+			let s3m = Box::new(s3m);
+			Box::into_raw(s3m)
+		},
+		Err(error) => {
+			console::error!("Failed to load S3M file");
+			console::error!("{error}");
+			null_mut()
+		},
+	}
+}
+
+/// Consume the pointer for a [`ScreamTracker3`] allocated with `s3m_open_read` and deallocate it cleanly
+/// # Safety
+/// As long as the pointer given is from `s3m_open_read`, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn s3m_drop(s3m: *mut ScreamTracker3<'_>)
+{
+	let s3m = unsafe { Box::from_raw(s3m) };
+	drop(s3m);
+}
+
+/// Using the pointer from `s3m_open_read`, extract the associated file info
+/// # Safety
+/// As long as the pointer given is from `s3m_open_read`, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn s3m_file_info(s3m: *mut ScreamTracker3<'_>) -> *const FileInfo
+{
+	let s3m = unsafe { NonNull::new_unchecked(s3m).as_ref() };
+	s3m.file_info()
+}
+
+/// Using the pointer from `s3m_open_read`, extract the associated playback buffer slice
+/// # Safety
+/// As long as the pointer given is from `s3m_open_read`, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn s3m_playback_buffer(s3m: *mut ScreamTracker3<'_>) -> Slice<u8>
+{
+	let s3m = unsafe { NonNull::new_unchecked(s3m).as_ref() };
+	Slice::from_slice(s3m.playback_buffer())
+}
+
+/// Using the pointer from `s3m_open_read`, fill the provided buffer with data for playback
+/// # Safety
+/// As long as the pointer given is from `s3m_open_read`, this is safe
+#[unsafe(no_mangle)]
+pub unsafe fn s3m_fill_buffer(s3m: *mut ScreamTracker3<'_>, buffer_ptr: *mut c_void, length: usize) -> i64
+{
+	let s3m = unsafe { NonNull::new_unchecked(s3m).as_mut() };
+	match s3m.fill_buffer(unsafe { slice::from_raw_parts_mut(buffer_ptr as *mut u8, length) }) {
+		Ok(filled) => filled as i64,
+		Err(error) => match error {
+			tracker::MixerError::EndOfFile => -1,
+			_ => {
+				console::error!("{error}");
+				-3
+			},
+		},
+	}
+}
+
 // Allocate a new [`ScreamTracker`] module loader and "leak" that pointer into C++ land
 /// # Safety
 /// As long as the file_name pointer given represents a valid OS-native file name, this is safe
@@ -216,12 +286,12 @@ pub unsafe fn stm_open_read<'a>(file_name: *const c_char) -> *mut ScreamTracker<
 	let file_name = unsafe { CStr::from_ptr(file_name) };
 	let file_name = unsafe { OsStr::from_encoded_bytes_unchecked(file_name.to_bytes()) };
 	match ScreamTracker::open_read(file_name) {
-		Ok(protracker) => {
-			let protracker = Box::new(protracker);
-			Box::into_raw(protracker)
+		Ok(stm) => {
+			let stm = Box::new(stm);
+			Box::into_raw(stm)
 		},
 		Err(error) => {
-			console::error!("Failed to load SNDH file");
+			console::error!("Failed to load STM file");
 			console::error!("{error}");
 			null_mut()
 		},
