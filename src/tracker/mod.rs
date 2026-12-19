@@ -278,12 +278,27 @@ pub struct Command
 {
 	sample: u8,
 	note: u8,
-	volume_effect: u8,
+	volume_effect: VolumeEffect,
 	volume_param: u8,
 	effect: Effect,
 	param: u8,
 	#[allow(unused)]
 	arpeggio_index: u8,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(Debug))]
+pub enum VolumeEffect
+{
+	None,
+	Volume,
+	Panning,
+	FineVolumeUp,
+	FineVolumeDown,
+	PortamentoUp,
+	PortamentoDown,
+	Portamento,
+	Vibrato,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -697,7 +712,7 @@ impl Command
 		Self {
 			sample: (data[0] & 0xf0) | (data[2] >> 4),
 			note: Self::mod_period_to_note_index(((data[0] as u16 & 0x0f) << 8) | data[1] as u16),
-			volume_effect: 0,
+			volume_effect: VolumeEffect::None,
 			volume_param: 0,
 			effect,
 			param,

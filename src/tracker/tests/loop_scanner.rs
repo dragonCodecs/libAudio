@@ -3,14 +3,14 @@
 
 use super::LoopScanner;
 use crate::FileInfo;
-use crate::tracker::{Command, Effect, EffectMod, EffectS3m, Header, ModuleFile, ModuleType, Pattern};
+use crate::tracker::{Command, Effect, EffectMod, EffectS3m, Header, ModuleFile, ModuleType, Pattern, VolumeEffect};
 
 const fn default_command() -> Command
 {
 	Command {
 		sample: 0,
 		note: 0,
-		volume_effect: 0,
+		volume_effect: VolumeEffect::None,
 		volume_param: 0,
 		effect: Effect::None,
 		param: 0,

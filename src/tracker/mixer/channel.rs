@@ -15,6 +15,7 @@ use super::{
 use crate::console;
 use crate::tracker::{
 	Command, Effect, EffectMod, EffectS3m, Header, HeaderFlags, MixKind, ModuleType, Sample, SampleAllocation,
+	VolumeEffect,
 };
 
 pub(crate) mod frequency_tables;
@@ -49,7 +50,7 @@ pub struct Channel<'a>
 	panning: u16, // TODO: panning should be u8?
 	row_note: u8,
 	row_sample: u8,
-	row_volume_effect: u8,
+	row_volume_effect: VolumeEffect,
 	row_effect: Effect,
 	row_volume_param: u8,
 	row_param: u8,
@@ -2170,7 +2171,7 @@ impl Default for Channel<'_>
 			panning: 0,
 			row_note: 0,
 			row_sample: 0,
-			row_volume_effect: 0,
+			row_volume_effect: VolumeEffect::None,
 			row_effect: Effect::None,
 			row_volume_param: 0,
 			row_param: 0,
