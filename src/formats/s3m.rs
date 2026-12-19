@@ -5,9 +5,14 @@ use std::fmt::{self, Display};
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use crate::FileInfo;
-use crate::tracker::{DecoderContext, LoaderError, MixerError};
+use crate::tracker::dos_charset::DOS_CHARSET;
+use crate::tracker::{
+	DecoderContext, Header, HeaderFlags, LoaderError, MixerError, ModuleFile, ModuleLoader, Pattern, Sample,
+	SampleAllocation,
+};
 
 pub struct ScreamTracker3<'a>
 {
@@ -77,6 +82,173 @@ impl ScreamTracker3<'_>
 	pub fn playback_buffer(&self) -> &[u8]
 	{
 		self.decoder_ctx.playback_buffer()
+	}
+}
+
+impl ModuleLoader for ScreamTracker3<'_>
+{
+	fn load_file<'a>(file: &mut File) -> Result<ModuleFile<'a>, LoaderError>
+	{
+		let header = Self::load_header(file)?;
+
+		Err(LoaderError::InvalidFile)
+	}
+
+	fn load_header(file: &mut File) -> Result<Header, LoaderError>
+	{
+		// Read out the tune name and turn it into a string
+		let mut name = [0; 28];
+		file.read_exact(&mut name)?;
+		let end_index = name.iter().position(|&chr| chr == 0).unwrap_or(name.len());
+		let name = name[0..end_index]
+			.iter()
+			.map(|&chr| DOS_CHARSET[chr as usize])
+			.collect();
+		// Read the first magic byte
+		let mut s3m_magic1 = [0];
+		file.read_exact(&mut s3m_magic1)?;
+		// Read the file type field next
+		let mut file_type = [0];
+		file.read_exact(&mut file_type)?;
+		// Read a bunch of data we don't care about next
+		let mut dont_care = [0; 2];
+		file.read_exact(&mut dont_care)?;
+		// Now read in the counts for the number of orders, samples and patterns
+		let mut count = [0; 2];
+		file.read_exact(&mut count)?;
+		let order_count = u16::from_le_bytes(count);
+		file.read_exact(&mut count)?;
+		let sample_count = u16::from_le_bytes(count);
+		file.read_exact(&mut count)?;
+		let pattern_count = u16::from_le_bytes(count);
+		// Read in the header flags next
+		let mut flags = [0; 2];
+		file.read_exact(&mut flags)?;
+		let raw_flags = u16::from_le_bytes(flags);
+		// Now the file versioning data - which version of Scream Tracker 3 it was created with and to what format spec
+		let mut version = [0; 2];
+		file.read_exact(&mut version)?;
+		let creation_version = u16::from_le_bytes(version);
+		file.read_exact(&mut version)?;
+		let format_version = u16::from_le_bytes(version);
+		// Now read the main magic number
+		let mut s3m_magic2 = [0; 4];
+		file.read_exact(&mut s3m_magic2)?;
+		// Now read out the global configs
+		let mut global_volume = [0];
+		file.read_exact(&mut global_volume)?;
+		let mut initial_speed = [0];
+		file.read_exact(&mut initial_speed)?;
+		let mut initial_tempo = [0];
+		file.read_exact(&mut initial_tempo)?;
+		let mut master_volume = [0];
+		file.read_exact(&mut master_volume)?;
+		// Read a bunch more data we don't care about next
+		let mut dont_care = [0; 10];
+		file.read_exact(&mut dont_care)?;
+		// Read out the pointer to special custom data
+		let mut special = [0; 2];
+		file.read_exact(&mut special)?;
+		// Finally, read out the channel settings
+		let mut channel_settings = [0; 32];
+		file.read_exact(&mut channel_settings)?;
+
+		// Unpack the file flags
+		let mut flags = HeaderFlags::none();
+		if (raw_flags & (1 << 2)) != 0 {
+			flags |= HeaderFlags::AmigaSlides;
+		}
+		if (raw_flags & (1 << 4)) != 0 {
+			flags |= HeaderFlags::AmigaLimits;
+		}
+		if creation_version < 0x1320 && (raw_flags & (1 << 6)) != 0 {
+			flags |= HeaderFlags::FastSlides;
+		}
+
+		// Validate various important header values are good and proper
+		if s3m_magic1 != *b"\x1a" || file_type[0] != 16 || !(1..=2).contains(&format_version) || s3m_magic2 != S3M_MAGIC
+		{
+			return Err(LoaderError::InvalidFile);
+		}
+
+		// Now we know things are okay, read in the orders
+		let mut orders = unsafe { Box::new_zeroed_slice(order_count as usize).assume_init() };
+		file.read_exact(&mut orders)?;
+		if !order_count.is_multiple_of(2) {
+			// Realign to a multiple of 2
+			file.seek(SeekFrom::Current(1))?;
+		}
+		// Now read the aligned sample and pattern offsets
+		let mut sample_offsets = unsafe { Box::new_zeroed_slice(sample_count as usize).assume_init() };
+		for offset in sample_offsets.iter_mut() {
+			let mut sample_offset = [0; 2];
+			file.read_exact(&mut sample_offset)?;
+			*offset = u16::from_le_bytes(sample_offset);
+		}
+		let mut pattern_offsets = unsafe { Box::new_zeroed_slice(pattern_count as usize).assume_init() };
+		for offset in pattern_offsets.iter_mut() {
+			let mut pattern_offset = [0; 2];
+			file.read_exact(&mut pattern_offset)?;
+			*offset = u16::from_le_bytes(pattern_offset);
+		}
+		// If we have default panning data provided, get it out from the file
+		let panning = if dont_care[1] == 0xfc {
+			let mut panning = unsafe { Box::new_zeroed_slice(32).assume_init() };
+			for entry in panning.iter_mut() {
+				let mut value = [0];
+				file.read_exact(&mut value)?;
+				let value = value[0];
+				// Decode the default panning entry to our internal representation
+				*entry = if (value & (1 << 5)) != 0 {
+					// The actual default panning position is stored entirely in the bottom 4 bits, so
+					// replicate that up to the upper bits to generate a full panning value
+					(((value & 0x0f) << 4) | (value & 0x0f)) as u16
+				} else {
+					128
+				};
+			}
+			panning
+		} else {
+			Box::default()
+		};
+
+		Ok(Header {
+			name,
+			sample_count,
+			pattern_count,
+			// The channel count will be created by the controlling code in the file reader
+			orders,
+			panning,
+			flags,
+			creation_version,
+			format_version,
+			sample_offsets: Some(sample_offsets),
+			pattern_offsets: Some(pattern_offsets),
+
+			file_type: file_type[0],
+			global_volume: global_volume[0],
+			initial_speed: initial_speed[0],
+			initial_tempo: initial_tempo[0],
+			master_volume: master_volume[0],
+			channel_settings,
+
+			..Header::default()
+		})
+	}
+
+	fn load_sample<'a>(file: &mut File, data_index: usize) -> Result<Rc<dyn Sample + 'a>, LoaderError>
+	{
+		Err(LoaderError::InvalidFile)
+	}
+
+	fn load_pattern(file: &mut File, channels: u8) -> Result<Option<Pattern>, LoaderError>
+	{
+		Err(LoaderError::InvalidFile)
+	}
+
+	fn load_sample_data(file: &mut File, samples: &[Rc<dyn Sample>]) -> Result<Box<[SampleAllocation]>, LoaderError>
+	{
+		Err(LoaderError::InvalidFile)
 	}
 }
 

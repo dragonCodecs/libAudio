@@ -113,9 +113,12 @@ pub struct Header
 	pub panning: Box<[u16]>,
 	pub flags: HeaderFlags,
 	#[allow(unused)]
-	pub creation_verison: u16,
+	pub creation_version: u16,
 	#[allow(unused)]
 	pub format_version: u16,
+	// Offsets to where the sample headers and pattern data is in the file
+	pub sample_offsets: Option<Box<[u16]>>,
+	pub pattern_offsets: Option<Box<[u16]>>,
 
 	// MOD/AON
 	#[allow(unused)]
@@ -555,8 +558,10 @@ impl Default for Header
 			orders: Box::default(),
 			panning: Box::default(),
 			flags: HeaderFlags::none(),
-			creation_verison: 0,
+			creation_version: 0,
 			format_version: 0,
+			sample_offsets: None,
+			pattern_offsets: None,
 
 			restart_pos: 255,
 
