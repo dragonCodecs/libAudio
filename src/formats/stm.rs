@@ -11,7 +11,7 @@ use std::rc::Rc;
 use crate::FileInfo;
 use crate::tracker::{
 	DecoderContext, Header, LoaderError, MixerError, ModuleFile, ModuleLoader, ModuleType, Pattern, Sample,
-	SampleAllocation,
+	SampleAllocation, SampleFlags, SampleNative,
 };
 
 pub struct ScreamTracker<'a>
@@ -174,9 +174,65 @@ impl ModuleLoader for ScreamTracker<'_>
 		})
 	}
 
-	fn load_sample<'a>(_file: &mut File, _data_index: usize) -> Result<Rc<dyn Sample + 'a>, LoaderError>
+	fn load_sample<'a>(file: &mut File, data_index: usize) -> Result<Rc<dyn Sample + 'a>, LoaderError>
 	{
-		Err(LoaderError::InvalidFile)
+		// Read out the sample name and turn it into a string
+		let mut name = [0; 12];
+		file.read_exact(&mut name)?;
+		let end_index = name.iter().position(|&chr| chr == 0).unwrap_or(name.len());
+		let name = str::from_utf8(&name[0..end_index])?;
+		// Now read out the sample header
+		let mut id = [0];
+		file.read_exact(&mut id)?;
+		let mut disk = [0];
+		file.read_exact(&mut disk)?;
+		let mut reserved = [0; 2];
+		file.read_exact(&mut reserved)?;
+		let mut length = [0; 2];
+		file.read_exact(&mut length)?;
+		let length = u16::from_le_bytes(length);
+		let mut loop_start = [0; 2];
+		file.read_exact(&mut loop_start)?;
+		let mut loop_start = u16::from_le_bytes(loop_start);
+		let mut loop_end = [0; 2];
+		file.read_exact(&mut loop_end)?;
+		let mut loop_end = u16::from_le_bytes(loop_end);
+		let mut volume = [0];
+		file.read_exact(&mut volume)?;
+		let mut reserved = [0];
+		file.read_exact(&mut reserved)?;
+		// Spec calls this "C3 speed", but it appears to function like our C4 speed value
+		let mut c4_speed = [0; 2];
+		file.read_exact(&mut c4_speed)?;
+		let c4_speed = u16::from_le_bytes(c4_speed);
+		let mut reserved = [0; 4];
+		file.read_exact(&mut reserved)?;
+		// XXX: One spec says this is the "Length in Paragraphs", need to figure out what that means.
+		let mut unknown = [0; 2];
+		file.read_exact(&mut unknown)?;
+
+		// Properly bound the loop start/end parameters
+		if loop_end < loop_start || loop_end == u16::MAX {
+			loop_start = 0;
+			loop_end = 0;
+		}
+
+		Ok(Rc::new(SampleNative {
+			data_index,
+			name: name.to_owned(),
+			length: length as u32,
+			volume: volume[0].clamp(0, 64) << 1,
+			instrument_volume: 64,
+			loop_start: loop_start as u32,
+			loop_end: loop_end as u32,
+			flags: if loop_end == 0 {
+				SampleFlags::none()
+			} else {
+				SampleFlags::Loop
+			},
+			c4_speed: c4_speed as u32,
+			..SampleNative::default()
+		}))
 	}
 
 	fn load_pattern(_file: &mut File, _channels: u8) -> Result<Option<Pattern>, LoaderError>
