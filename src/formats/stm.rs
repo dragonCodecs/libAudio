@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 use crate::FileInfo;
 use crate::tracker::{
-	DecoderContext, Header, LoaderError, MixerError, ModuleFile, ModuleLoader, ModuleType, Pattern, Sample,
+	Command, DecoderContext, Header, LoaderError, MixerError, ModuleFile, ModuleLoader, ModuleType, Pattern, Sample,
 	SampleAllocation, SampleFlags, SampleNative,
 };
 
@@ -235,9 +235,37 @@ impl ModuleLoader for ScreamTracker<'_>
 		}))
 	}
 
-	fn load_pattern(_file: &mut File, _channels: u8) -> Result<Option<Pattern>, LoaderError>
+	fn load_pattern(file: &mut File, channels: u8) -> Result<Option<Pattern>, LoaderError>
 	{
-		Err(LoaderError::InvalidFile)
+		// Allocate all the storage needed for this pattern, and mark the outer box as initialised
+		let mut commands = Box::new_uninit_slice(channels as usize);
+		for channel in commands.iter_mut() {
+			*channel = MaybeUninit::new(Box::new_uninit_slice(64));
+		}
+		let mut commands = unsafe { commands.assume_init() };
+
+		// Loop through all the data for the pattern and ingest it
+		for row in 0..64 {
+			for channel in 0..channels {
+				// Read the note and the 3 parameter bytes
+				let mut note = [0];
+				file.read_exact(&mut note)?;
+				let mut params = [0; 3];
+				file.read_exact(&mut params)?;
+				// Dispatch to Command to decode those into something sensible and make a Command
+				commands[channel as usize][row] = MaybeUninit::new(Command::from_stm(note[0], params));
+			}
+		}
+
+		let commands = commands
+			.into_iter()
+			.map(|channel| unsafe { channel.assume_init() })
+			.collect();
+
+		Ok(Some(Pattern {
+			commands,
+			rows: 64,
+		}))
 	}
 
 	fn load_sample_data(_file: &mut File, _samples: &[Rc<dyn Sample>]) -> Result<Box<[SampleAllocation]>, LoaderError>

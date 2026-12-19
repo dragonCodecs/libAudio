@@ -720,6 +720,28 @@ impl Command
 		}
 	}
 
+	pub fn from_stm(note: u8, params: [u8; 3]) -> Self
+	{
+		// Convert the note to our internal representation
+		let note = Self::translate_stm_note(note);
+		// Extract the volume portion of the first parameter byte, and the rest of it from the second
+		let volume = (params[0] & 0x07) + (params[1] >> 1);
+		// Extract the sample to use
+		let sample = params[0] >> 3;
+		// Then extract the effect nibble and convert that with its parameter
+		let (effect, param) = Self::translate_stm_effect(params[1] & 0x0f, params[2]);
+		// Finally,build the completed command
+		Self {
+			sample,
+			note,
+			volume_effect: VolumeEffect::Volume,
+			volume_param: volume,
+			effect,
+			param,
+			arpeggio_index: 0,
+		}
+	}
+
 	fn mod_period_to_note_index(period: u16) -> u8
 	{
 		// Simple case - if there is no note duration, return the nothing "note"
@@ -769,6 +791,25 @@ impl Command
 		}
 	}
 
+	fn translate_stm_note(note: u8) -> u8
+	{
+		// Convert special notes first
+		if note > 250 {
+			// If this is some kind of note off, keep it, otherwise convert to a dead note
+			if note == 254 || note == 252 {
+				254
+			} else {
+				0
+			}
+		} else {
+			// For all other notes, extract the octave and pitch it's to play at
+			let octave = (note & 0xf0) >> 4;
+			let pitch = note & 0x0f;
+			// And, having applied modulo 12 to the pitch, convert it to our internal note representation
+			37 + (octave * 12) + (pitch % 12)
+		}
+	}
+
 	fn translate_mod_effect(command: u8, param: u8) -> (Effect, u8)
 	{
 		match command {
@@ -813,6 +854,26 @@ impl Command
 				(effect, param)
 			},
 			_ => unreachable!(),
+		}
+	}
+
+	fn translate_stm_effect(command: u8, param: u8) -> (Effect, u8)
+	{
+		match command {
+			1 => (Effect::Speed, param >> 4),
+			2 => (Effect::PositionJump, param),
+			// Unpack the pattern break target as it's stored in BCD
+			3 => (Effect::PatternBreak, ((param >> 4) * 10) + (param & 0x0f)),
+			4 => (Effect::VolumeSlide, param),
+			5 => (Effect::PortamentoDown, param),
+			6 => (Effect::PortamentoUp, param),
+			7 => (Effect::TonePortamento, param),
+			8 => (Effect::Vibrato, param),
+			9 => (Effect::Tremor, param),
+			10 => (Effect::Arpeggio, param),
+			11 => (Effect::VibratoVolume, param),
+			12 => (Effect::TonePortamentoVolume, param),
+			_ => (Effect::None, 0),
 		}
 	}
 
