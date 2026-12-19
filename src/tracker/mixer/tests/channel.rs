@@ -1636,7 +1636,7 @@ fn sample_change_no_note()
 	assert_eq!(channel.fine_tune, 3);
 	assert_eq!(channel.new_sample_data, Some(sample_data));
 	assert_eq!(channel.sample, Some(sample));
-	// assert!(channel.is_active());
+	assert!(!channel.is_active());
 }
 
 #[test]
@@ -1680,4 +1680,41 @@ fn note_change()
 	assert_eq!(channel.new_note, 60);
 	// Without a valid sample it should propagate no further
 	assert_eq!(channel.note, 0);
+}
+
+#[test]
+fn key_off()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		// Set up state for as though we're currently playing a note
+		raw_volume: 128,
+		new_note: 60,
+		new_sample: 1,
+		..Channel::default()
+	};
+	let mut position_jump = None;
+	let mut break_row = None;
+	let mut pattern_loop_row = None;
+	let (sample, sample_data) = make_sample();
+	assert_eq!(channel.raw_volume, 128);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Run the key off and check we end up with playback halted for the note
+	channel.row_note = 0xff;
+	channel.row_sample = 0;
+	channel.process_effects(
+		&mut mix_state,
+		slice::from_ref(&sample),
+		&[Some(sample_data.clone())],
+		&mut position_jump,
+		&mut break_row,
+		&mut pattern_loop_row,
+	);
+	assert_eq!(channel.row_note, 0xff);
+	assert_eq!(channel.row_sample, 0);
+	assert_eq!(channel.new_note, 60);
+	assert_eq!(channel.new_sample, 1);
+	assert_eq!(channel.raw_volume, 0);
+	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
 }
