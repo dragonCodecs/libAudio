@@ -509,8 +509,9 @@ impl ModuleLoader for ScreamTracker3<'_>
 					// Is this a 16- or 8-bit sample?
 					if is16Bit {
 						// Convert the PCM data to a buffer of u16's to loop through
-						let pcm_data =
-							unsafe { slice::from_raw_parts_mut(pcm_data.as_mut_ptr() as *mut u16, pcm_data.len() / 2) };
+						let pcm_data = unsafe {
+							slice::from_raw_parts_mut(pcm_data.as_mut_ptr() as *mut u16, pcm_data.len() >> 1)
+						};
 						for sample in pcm_data.iter_mut() {
 							*sample ^= 1 << 15;
 						}
