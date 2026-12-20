@@ -502,6 +502,15 @@ impl ModuleLoader for ScreamTracker3<'_>
 				let mut sample = Rc::new_zeroed_slice(length);
 				let pcm_data = unsafe { Rc::make_mut(&mut sample).assume_init_mut() };
 				file.read_exact(pcm_data)?;
+				// Convert the 16-bit sample from LE to NE
+				if is16Bit {
+					// Convert the PCM data to a buffer of u16's to loop through
+					let pcm_data =
+						unsafe { slice::from_raw_parts_mut(pcm_data.as_mut_ptr() as *mut u16, pcm_data.len() >> 1) };
+					for sample in pcm_data.iter_mut() {
+						*sample = u16::from_le_bytes(sample.to_ne_bytes());
+					}
+				}
 				// If this is a v2 S3M file, samples are stored in the wrong sign system for our mixer
 				// Simply xor'ing the sign bit will correct the samples to be the right kind of signed
 				// as this operation is identical to subtracting i8::MIN or i16::MIN from the sample
