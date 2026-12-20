@@ -284,8 +284,13 @@ pub trait Sample
 	#[must_use]
 	fn panning(&self) -> u16;
 
+	// These 3 are for loader use only
 	#[must_use]
 	fn data_offset(&self) -> u32;
+	#[must_use]
+	fn packing(&self) -> u8;
+	#[must_use]
+	fn is_present(&self) -> bool;
 
 	#[must_use]
 	fn is_16_bit(&self) -> bool;
@@ -344,12 +349,15 @@ pub struct SampleNative
 #[bitmask(u8)]
 pub enum SampleFlags
 {
-	Loop = 0x01,
-	Stereo = 0x02,
-	Sample16Bit = 0x04,
-	PingPongLoop = 0x08,
-	LReverse = 0x10,
-	SustainLoop = 0x20,
+	Loop = 1 << 0,
+	Stereo = 1 << 1,
+	Sample16Bit = 1 << 2,
+	PingPongLoop = 1 << 3,
+	LReverse = 1 << 4,
+	SustainLoop = 1 << 5,
+
+	// For loader use only
+	Present = (1 << 7),
 }
 
 pub struct Pattern
@@ -792,6 +800,16 @@ impl Sample for SampleNative
 	fn data_offset(&self) -> u32
 	{
 		self.sample_offset
+	}
+
+	fn packing(&self) -> u8
+	{
+		self.packing
+	}
+
+	fn is_present(&self) -> bool
+	{
+		self.flags.contains(SampleFlags::Present)
 	}
 
 	fn is_16_bit(&self) -> bool

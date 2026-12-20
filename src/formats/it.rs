@@ -6,14 +6,16 @@ use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::mem::MaybeUninit;
 use std::path::PathBuf;
+use std::ptr::slice_from_raw_parts_mut;
 use std::rc::Rc;
+use std::slice;
 
 use crate::FileInfo;
 use crate::tracker::dos_charset::DOS_CHARSET;
 use crate::tracker::{
 	Command, DecoderContext, Envelope, EnvelopeNode, EnvelopeType, Header, HeaderFlags, Instrument, InstrumentFlags,
-	InstrumentNew, InstrumentOld, LoaderError, MixerError, ModuleFile, ModuleLoader, Pattern, Sample, SampleAllocation,
-	SampleFlags, SampleNative,
+	InstrumentNew, InstrumentOld, LoaderError, MixerError, ModuleFile, ModuleLoader, ModuleType, Pattern, Sample,
+	SampleAllocation, SampleFlags, SampleNative,
 };
 
 pub struct ImpulseTracker<'a>
@@ -27,6 +29,18 @@ pub enum Error
 	Io(io::Error),
 	Module(LoaderError),
 	InvalidIT,
+}
+
+trait SampleData: Sized
+{
+	fn read_packed_sample(
+		file: &mut File,
+		sample_data: &mut [Self],
+		uses_delta_compression: bool,
+	) -> Result<(), LoaderError>;
+	fn convert_from_le(&mut self);
+	fn convert_from_unsigned(&mut self);
+	fn stereo_interleave(samples: &[Self]) -> Box<[u8]>;
 }
 
 const IT_HEADER_MAGIC: [u8; 4] = *b"IMPM";
@@ -273,6 +287,60 @@ impl ImpulseTracker<'_>
 			envelopes,
 		}))
 	}
+
+	fn read_sample_data<T>(
+		file: &mut File,
+		header: &Header,
+		sample: &Rc<dyn Sample>,
+	) -> Result<SampleAllocation, LoaderError>
+	where
+		T: SampleData,
+	{
+		// Compute the length in T's of the sample
+		let length = sample.length() << sample.is_stereo() as usize;
+		// If there's no sample associated with this Sample header, or it's 0 length, return a missing sample
+		if !sample.is_present() || length == 0 {
+			return Ok(None);
+		}
+		let packing_mode = sample.packing();
+		// Seek to where the sample is in the file
+		file.seek(SeekFrom::Start(sample.data_offset() as u64))?;
+		// Allocate data for this sample and read it in
+		let mut sample_data = unsafe { Box::new_zeroed_slice(length * size_of::<T>()).assume_init() };
+		// If this sample is packed, we have to unpack it
+		if (packing_mode & (1 << 3)) != 0 {
+			// Get a slice to the data in the target format
+			let pcm_data = unsafe { slice::from_raw_parts_mut(sample_data.as_mut_ptr() as *mut T, length) };
+			// If it's from Impulse Tracker 2.15 or newer, and packing bit 2 is set, delta compression is in use
+			let uses_delta_compression = header.format_version > 0x0214 && (packing_mode & (1 << 2)) != 0;
+			let length = sample.length();
+			// Decompress the samples and unpack them
+			T::read_packed_sample(file, &mut pcm_data[0..length], uses_delta_compression)?;
+			if sample.is_stereo() {
+				// If this is stereo we have to do that again to get the other half of the samples
+				T::read_packed_sample(file, &mut pcm_data[length..length * 2], uses_delta_compression)?;
+			}
+		// Otherwise, simpler route
+		} else {
+			file.read_exact(&mut sample_data)?;
+		}
+		let pcm_data = unsafe { slice::from_raw_parts_mut(sample_data.as_mut_ptr() as *mut T, length) };
+		// Endian convert the samples as they're stored LE on disk
+		for sample in pcm_data.iter_mut() {
+			sample.convert_from_le();
+		}
+		// If the samples are unsigned, make them signed
+		if (packing_mode & (1 << 0)) == 0 {
+			for sample in pcm_data.iter_mut() {
+				sample.convert_from_unsigned();
+			}
+		}
+		// Finally, if the sample is stereo, re-interleave the samples into left-right alternating format
+		if sample.is_stereo() {
+			sample_data = T::stereo_interleave(pcm_data);
+		}
+		Ok(Some(sample_data.into()))
+	}
 }
 
 impl ModuleLoader for ImpulseTracker<'_>
@@ -306,7 +374,7 @@ impl ModuleLoader for ImpulseTracker<'_>
 
 		// Calculate the actual number of channels in use and decode the panning data
 		header.channels = 64;
-		let panning = &mut header.panning.unwrap();
+		let panning = header.panning.as_mut().unwrap();
 		for index in 0..64 {
 			header.pan_surround[index] = false;
 			// If the channel is switched off, mark this the last channel
@@ -339,8 +407,19 @@ impl ModuleLoader for ImpulseTracker<'_>
 			}
 		}
 		let patterns = unsafe { patterns.assume_init() };
+		// Finally load in the sample data for the samples, and set up the resulting ModuleFile
+		let sample_data = Self::load_sample_data(file, &header, samples.as_ref())?;
 
-		Err(LoaderError::InvalidFile)
+		Ok(ModuleFile::new(
+			ModuleType::It,
+			header,
+			samples,
+			patterns,
+			instruments,
+			sample_data,
+			8,
+			61440,
+		))
 	}
 
 	fn load_header(file: &mut File) -> Result<Header, LoaderError>
@@ -780,12 +859,26 @@ impl ModuleLoader for ImpulseTracker<'_>
 	}
 
 	fn load_sample_data(
-		_file: &mut File,
-		_header: &Header,
-		_samples: &[Rc<dyn Sample>],
+		file: &mut File,
+		header: &Header,
+		samples: &[Rc<dyn Sample>],
 	) -> Result<Box<[SampleAllocation]>, LoaderError>
 	{
-		Err(LoaderError::InvalidFile)
+		// Allocate storage for the sample data
+		let mut sample_data = Box::new_uninit_slice(samples.len());
+		for (sample, sample_data) in samples.iter().zip(sample_data.iter_mut()) {
+			*sample_data = MaybeUninit::new(
+				// If the sample is 16-bit it has to be loaded one way
+				if sample.is_16_bit() {
+					Self::read_sample_data::<u16>(file, header, sample)?
+					// Otherwise if 8-bit it gets loaded another
+				} else {
+					Self::read_sample_data::<u8>(file, header, sample)?
+				},
+			);
+		}
+
+		Ok(unsafe { sample_data.assume_init() })
 	}
 }
 
@@ -893,6 +986,88 @@ impl Envelope
 			sustain_loop_end: sustain_loop_end[0],
 			nodes,
 		})
+	}
+}
+
+impl SampleData for u8
+{
+	fn read_packed_sample(
+		file: &mut File,
+		sample_data: &mut [u8],
+		uses_delta_compression: bool,
+	) -> Result<(), LoaderError>
+	{
+		// Set up decompression state
+		Ok(())
+	}
+
+	fn convert_from_le(&mut self)
+	{
+		// This gets to be a no-op for 8-bit samples
+	}
+
+	fn convert_from_unsigned(&mut self)
+	{
+		*self ^= 0x80;
+	}
+
+	fn stereo_interleave(samples: &[Self]) -> Box<[u8]>
+	{
+		// Allocate a buffer to put the interleaved data into
+		let mut sample_data = Box::new_uninit_slice(samples.len());
+		// Extract slices to the left and right data
+		let length = samples.len() >> 1;
+		let left_samples = &samples[0..length];
+		let right_samples = &samples[length..samples.len()];
+		// Now iterate through the samples and write them in pairs to the result buffer
+		for index in 0..length {
+			sample_data[index << 1] = MaybeUninit::new(left_samples[index]);
+			sample_data[(index << 1) + 1] = MaybeUninit::new(right_samples[index]);
+		}
+		// And convert the resulting buffer to being initialised to return
+		unsafe { sample_data.assume_init() }
+	}
+}
+
+impl SampleData for u16
+{
+	fn read_packed_sample(
+		file: &mut File,
+		sample_data: &mut [u16],
+		uses_delta_compression: bool,
+	) -> Result<(), LoaderError>
+	{
+		// Set up decompression state
+		Ok(())
+	}
+
+	fn convert_from_le(&mut self)
+	{
+		// Swizzle the value to be host endian
+		*self = Self::from_le_bytes(self.to_ne_bytes())
+	}
+
+	fn convert_from_unsigned(&mut self)
+	{
+		*self ^= 0x8000;
+	}
+
+	fn stereo_interleave(samples: &[Self]) -> Box<[u8]>
+	{
+		// Allocate a buffer to put the interleaved data into
+		let mut sample_data = Box::new_uninit_slice(samples.len());
+		// Extract slices to the left and right data
+		let length = samples.len() >> 1;
+		let left_samples = &samples[0..length];
+		let right_samples = &samples[length..samples.len()];
+		// Now iterate through the samples and write them in pairs to the result buffer
+		for index in 0..length {
+			sample_data[index << 1] = MaybeUninit::new(left_samples[index]);
+			sample_data[(index << 1) + 1] = MaybeUninit::new(right_samples[index]);
+		}
+		// And convert the resulting buffer to being initialised to return
+		let sample_data = Box::into_raw(unsafe { sample_data.assume_init() });
+		unsafe { Box::from_raw(slice_from_raw_parts_mut(sample_data as *mut u8, samples.len() * 2)) }
 	}
 }
 
