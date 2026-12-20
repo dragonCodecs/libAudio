@@ -304,6 +304,28 @@ impl ModuleLoader for ImpulseTracker<'_>
 		}
 		let samples = unsafe { samples.assume_init() };
 
+		// Calculate the actual number of channels in use and decode the panning data
+		header.channels = 64;
+		let panning = &mut header.panning.unwrap();
+		for index in 0..64 {
+			header.pan_surround[index] = false;
+			// If the channel is switched off, mark this the last channel
+			if panning[index] > 128 {
+				header.channels = index as u8;
+				break;
+			// Otherwise if it's a normal panning value, scale it to our internal representation
+			} else if panning[index] <= 64 {
+				panning[index] <<= 2;
+			// If it's the special marker value for surround sound, decode that
+			} else if panning[index] == 100 {
+				panning[index] = 128;
+				header.pan_surround[index] = true;
+			// Everything else marks this a bad value
+			} else {
+				return Err(LoaderError::InvalidFile);
+			}
+		}
+
 		Err(LoaderError::InvalidFile)
 	}
 
