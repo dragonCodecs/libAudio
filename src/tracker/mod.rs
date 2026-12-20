@@ -186,7 +186,8 @@ pub struct InstrumentOld
 	pub tracker_version: u16,
 	pub sample_count: u8,
 	pub name: String,
-	// pub envelope: Envelope,
+	pub sample_mapping: [u8; 240],
+	pub envelope: Envelope,
 }
 
 pub struct InstrumentNew
@@ -202,6 +203,35 @@ pub enum InstrumentFlags
 	VolumeEnvelope = 1 << 0,
 	VolumeLoop = 1 << 1,
 	SustainLoop = 1 << 2,
+}
+
+#[allow(unused)]
+pub struct Envelope
+{
+	pub envelope_type: EnvelopeType,
+	pub flags: InstrumentFlags,
+	pub node_count: u8,
+	pub loop_begin: u8,
+	pub loop_end: u8,
+	pub sustain_loop_begin: u8,
+	pub sustain_loop_end: u8,
+	pub nodes: [EnvelopeNode; 25],
+}
+
+pub enum EnvelopeType
+{
+	Volume,
+	#[allow(unused)]
+	Panning,
+	#[allow(unused)]
+	Pitch,
+}
+
+#[derive(Default, Clone, Copy)]
+pub struct EnvelopeNode
+{
+	pub value: u8,
+	pub tick: u16,
 }
 
 pub trait Sample

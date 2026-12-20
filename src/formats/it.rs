@@ -11,8 +11,8 @@ use std::rc::Rc;
 use crate::FileInfo;
 use crate::tracker::dos_charset::DOS_CHARSET;
 use crate::tracker::{
-	DecoderContext, Header, HeaderFlags, Instrument, InstrumentFlags, InstrumentOld, LoaderError, MixerError,
-	ModuleFile, ModuleLoader, Pattern, Sample, SampleAllocation,
+	DecoderContext, Envelope, EnvelopeNode, EnvelopeType, Header, HeaderFlags, Instrument, InstrumentFlags,
+	InstrumentOld, LoaderError, MixerError, ModuleFile, ModuleLoader, Pattern, Sample, SampleAllocation,
 };
 
 pub struct ImpulseTracker<'a>
@@ -164,14 +164,20 @@ impl ImpulseTracker<'_>
 			tracker_version,
 			sample_count: sample_count[0],
 			name,
+			sample_mapping,
+			envelope: Envelope::read_old(
+				file,
+				flags,
+				loop_begin[0],
+				loop_end[0],
+				sustain_loop_begin[0],
+				sustain_loop_end[0],
+			)?,
 		}))
 	}
 
 	// Loads a new format instrument
-	fn load_instrument_new<'a>(
-		file: &mut File,
-		data_index: usize,
-	) -> Result<Rc<dyn Instrument + 'a>, LoaderError>
+	fn load_instrument_new<'a>(file: &mut File, data_index: usize) -> Result<Rc<dyn Instrument + 'a>, LoaderError>
 	{
 		Err(LoaderError::InvalidFile)
 	}
@@ -400,6 +406,44 @@ impl ModuleLoader for ImpulseTracker<'_>
 	) -> Result<Box<[SampleAllocation]>, LoaderError>
 	{
 		Err(LoaderError::InvalidFile)
+	}
+}
+
+impl Envelope
+{
+	fn read_old(
+		file: &mut File,
+		flags: InstrumentFlags,
+		loop_begin: u8,
+		loop_end: u8,
+		sustain_loop_begin: u8,
+		sustain_loop_end: u8,
+	) -> Result<Self, LoaderError>
+	{
+		// Read the volume envelope data even though we don't do anything with it for now
+		let mut volume_envelope = [0; 200];
+		file.read_exact(&mut volume_envelope)?;
+		// Then the node data which we store for use later when applying the envelope
+		let mut nodes = [EnvelopeNode::default(); 25];
+		for node in nodes.iter_mut() {
+			// Read out the 2 bytes of node data for this node
+			let mut node_data = [0; 2];
+			file.read_exact(&mut node_data)?;
+			// Store the resulting tick this happens on, and what value to apply
+			node.tick = node_data[0] as u16;
+			node.value = node_data[1];
+		}
+
+		Ok(Envelope {
+			envelope_type: EnvelopeType::Volume,
+			flags,
+			node_count: 25,
+			loop_begin,
+			loop_end,
+			sustain_loop_begin,
+			sustain_loop_end,
+			nodes,
+		})
 	}
 }
 
