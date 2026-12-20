@@ -40,6 +40,15 @@ pub trait ModuleLoader
 		header: &Header,
 		samples: &[Rc<dyn Sample>],
 	) -> Result<Box<[SampleAllocation]>, LoaderError>;
+
+	fn load_instrument<'a>(
+		_file: &mut File,
+		_header: &Header,
+		_data_index: usize,
+	) -> Result<Rc<dyn Instrument + 'a>, LoaderError>
+	{
+		Err(LoaderError::InvalidFile)
+	}
 }
 
 pub struct ModuleFile<'a>
@@ -48,7 +57,8 @@ pub struct ModuleFile<'a>
 	header: Header,
 	samples: Box<[Rc<dyn Sample + 'a>]>,
 	patterns: Box<[Option<Pattern>]>,
-	// instruments: Box<[Instrument]>,
+	#[allow(unused)]
+	instruments: Box<[Rc<dyn Instrument + 'a>]>,
 	sample_data: Box<[Option<Rc<[u8]>>]>,
 
 	// Mixer data
@@ -156,6 +166,26 @@ pub enum HeaderFlags
 	FastSlides = 1 << 2,
 	LinearSlides = 1 << 3,
 	OldITEffects = 1 << 4,
+}
+
+pub trait Instrument
+{
+	#[must_use]
+	fn data_index(&self) -> usize;
+}
+
+pub struct InstrumentOld
+{
+	pub data_index: usize,
+	#[allow(unused)]
+	pub file_name: String,
+}
+
+pub struct InstrumentNew
+{
+	pub data_index: usize,
+	#[allow(unused)]
+	pub file_name: String,
 }
 
 pub trait Sample
@@ -432,7 +462,7 @@ impl<'a> ModuleFile<'a>
 		header: Header,
 		samples: Box<[Rc<dyn Sample + 'a>]>,
 		patterns: Box<[Option<Pattern>]>,
-		// instruments: Box<[Instrument]>,
+		instruments: Box<[Rc<dyn Instrument + 'a>]>,
 		sample_data: Box<[Option<Rc<[u8]>>]>,
 		min_period: u32,
 		max_period: u32,
@@ -443,7 +473,7 @@ impl<'a> ModuleFile<'a>
 			header,
 			samples,
 			patterns,
-			// instruments,
+			instruments,
 			sample_data,
 
 			mix_sample_rate: 0,

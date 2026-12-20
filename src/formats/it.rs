@@ -4,14 +4,15 @@
 use std::fmt::{self, Display};
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
+use std::mem::MaybeUninit;
 use std::path::PathBuf;
 use std::rc::Rc;
 
 use crate::FileInfo;
 use crate::tracker::dos_charset::DOS_CHARSET;
 use crate::tracker::{
-	DecoderContext, Header, HeaderFlags, LoaderError, MixerError, ModuleFile, ModuleLoader, Pattern, Sample,
-	SampleAllocation,
+	DecoderContext, Header, HeaderFlags, Instrument, LoaderError, MixerError, ModuleFile, ModuleLoader, Pattern,
+	Sample, SampleAllocation,
 };
 
 pub struct ImpulseTracker<'a>
@@ -75,6 +76,24 @@ impl ImpulseTracker<'_>
 	{
 		self.decoder_ctx.playback_buffer()
 	}
+
+	fn load_instrument_old<'a>(
+		file: &mut File,
+		header: &Header,
+		data_index: usize,
+	) -> Result<Rc<dyn Instrument + 'a>, LoaderError>
+	{
+		Err(LoaderError::InvalidFile)
+	}
+
+	fn load_instrument_new<'a>(
+		file: &mut File,
+		header: &Header,
+		data_index: usize,
+	) -> Result<Rc<dyn Instrument + 'a>, LoaderError>
+	{
+		Err(LoaderError::InvalidFile)
+	}
 }
 
 impl ModuleLoader for ImpulseTracker<'_>
@@ -83,6 +102,20 @@ impl ModuleLoader for ImpulseTracker<'_>
 	{
 		// Load the file's header
 		let mut header = Self::load_header(file)?;
+		// If there are instruments, then get loading those using the offsets from the header and fill them out into a
+		// new Box
+		let instruments = if header.instrument_count != 0 {
+			let instrument_offsets = header.instrument_offsets.as_ref().unwrap();
+			let mut instruments = Box::new_uninit_slice(header.instrument_count as usize);
+
+			for (index, sample) in instruments.iter_mut().enumerate() {
+				file.seek(SeekFrom::Start(instrument_offsets[index] as u64))?;
+				*sample = MaybeUninit::new(Self::load_instrument(file, &header, index)?);
+			}
+			unsafe { instruments.assume_init() }
+		} else {
+			Box::default()
+		};
 
 		Err(LoaderError::InvalidFile)
 	}
@@ -236,14 +269,30 @@ impl ModuleLoader for ImpulseTracker<'_>
 			instrument_offsets: Some(instrument_offsets),
 			sample_offsets: Some(sample_offsets),
 			pattern_offsets: Some(pattern_offsets),
+
 			global_volume: global_volume[0],
 			initial_speed: initial_speed[0],
 			initial_tempo: initial_tempo[0],
 			master_volume: master_volume[0],
+
 			panning_separation: panning_separation[0],
 			volumes,
+
 			..Header::default()
 		})
+	}
+
+	fn load_instrument<'a>(
+		file: &mut File,
+		header: &Header,
+		data_index: usize,
+	) -> Result<Rc<dyn Instrument + 'a>, LoaderError>
+	{
+		if header.format_version < 0x0200 {
+			Self::load_instrument_old(file, header, data_index)
+		} else {
+			Self::load_instrument_new(file, header, data_index)
+		}
 	}
 
 	fn load_sample<'a>(_file: &mut File, _data_index: usize) -> Result<Rc<dyn Sample + 'a>, LoaderError>

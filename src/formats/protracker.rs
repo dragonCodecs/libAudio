@@ -146,6 +146,7 @@ impl ModuleLoader for Protracker<'_>
 			header,
 			samples,
 			patterns,
+			Box::default(),
 			sample_data,
 			56,
 			7040,

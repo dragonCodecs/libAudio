@@ -111,6 +111,7 @@ impl ModuleLoader for ScreamTracker<'_>
 			header,
 			samples,
 			patterns,
+			Box::default(),
 			sample_data,
 			64,
 			32767,

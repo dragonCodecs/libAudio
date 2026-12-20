@@ -230,6 +230,7 @@ fn loop_scanner()
 		Box::new([]),
 		Box::new([Some(pattern0), Some(pattern1)]),
 		Box::new([]),
+		Box::new([]),
 		56,
 		7040,
 	);

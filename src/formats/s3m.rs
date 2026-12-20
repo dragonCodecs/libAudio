@@ -201,7 +201,7 @@ impl ModuleLoader for ScreamTracker3<'_>
 		let mut samples = Box::new_uninit_slice(header.sample_count as usize);
 		for (index, sample) in samples.iter_mut().enumerate() {
 			// The offsets are stored in the file divided by 16, so we have to undo that before using them
-			let offset = (sample_offsets[index] as u32) << 4;
+			let offset = sample_offsets[index] << 4;
 			file.seek(SeekFrom::Start(offset as u64))?;
 			*sample = MaybeUninit::new(Self::load_sample(file, index)?);
 		}
@@ -220,7 +220,7 @@ impl ModuleLoader for ScreamTracker3<'_>
 		let mut patterns = Box::new_uninit_slice(header.pattern_count as usize);
 		for (index, pattern) in patterns.iter_mut().enumerate() {
 			// The offsets are stored in the file divided by 16, so we have to undo that before using them
-			let offset = (pattern_offsets[index] as u32) << 4;
+			let offset = pattern_offsets[index] << 4;
 			file.seek(SeekFrom::Start(offset as u64))?;
 			*pattern = MaybeUninit::new(Self::load_pattern(file, header.channels)?);
 		}
@@ -233,6 +233,7 @@ impl ModuleLoader for ScreamTracker3<'_>
 			header,
 			samples,
 			patterns,
+			Box::default(),
 			sample_data,
 			64,
 			32767,
