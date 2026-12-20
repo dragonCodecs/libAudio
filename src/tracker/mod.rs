@@ -90,6 +90,7 @@ pub enum ModuleType
 	Mod,
 	S3m,
 	Stm,
+	#[allow(unused)]
 	Aon,
 	#[allow(unused)]
 	FC1x,
