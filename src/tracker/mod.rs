@@ -122,8 +122,9 @@ pub struct Header
 	#[allow(unused)]
 	pub format_version: u16,
 	// Offsets to where the sample headers and pattern data is in the file
-	pub sample_offsets: Option<Box<[u16]>>,
-	pub pattern_offsets: Option<Box<[u16]>>,
+	pub instrument_offsets: Option<Box<[u32]>>,
+	pub sample_offsets: Option<Box<[u32]>>,
+	pub pattern_offsets: Option<Box<[u32]>>,
 
 	// MOD/AON
 	#[allow(unused)]
@@ -141,9 +142,7 @@ pub struct Header
 
 	// IT
 	#[allow(unused)]
-	pub seperation: u8,
-	#[allow(unused)]
-	pub message_offset: u32,
+	pub panning_separation: u8,
 	pub volumes: [u8; 64],
 	#[allow(unused)]
 	pub pan_surround: [bool; 64],
@@ -537,6 +536,7 @@ impl Default for Header
 			flags: HeaderFlags::none(),
 			creation_version: 0,
 			format_version: 0,
+			instrument_offsets: None,
 			sample_offsets: None,
 			pattern_offsets: None,
 
@@ -549,8 +549,7 @@ impl Default for Header
 			master_volume: 64,
 			channel_settings: [0; 32],
 
-			seperation: 128,
-			message_offset: 0,
+			panning_separation: 128,
 			volumes: [64; 64],
 			pan_surround: [false; 64],
 		}

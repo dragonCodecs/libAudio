@@ -327,13 +327,13 @@ impl ModuleLoader for ScreamTracker3<'_>
 		for offset in sample_offsets.iter_mut() {
 			let mut sample_offset = [0; 2];
 			file.read_exact(&mut sample_offset)?;
-			*offset = u16::from_le_bytes(sample_offset);
+			*offset = u16::from_le_bytes(sample_offset) as u32;
 		}
 		let mut pattern_offsets = unsafe { Box::new_zeroed_slice(pattern_count as usize).assume_init() };
 		for offset in pattern_offsets.iter_mut() {
 			let mut pattern_offset = [0; 2];
 			file.read_exact(&mut pattern_offset)?;
-			*offset = u16::from_le_bytes(pattern_offset);
+			*offset = u16::from_le_bytes(pattern_offset) as u32;
 		}
 		// If we have default panning data provided, get it out from the file
 		let panning = if dont_care[1] == 0xfc {

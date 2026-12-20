@@ -5,9 +5,14 @@ use std::fmt::{self, Display};
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use crate::FileInfo;
-use crate::tracker::{DecoderContext, LoaderError, MixerError};
+use crate::tracker::dos_charset::DOS_CHARSET;
+use crate::tracker::{
+	DecoderContext, Header, HeaderFlags, LoaderError, MixerError, ModuleFile, ModuleLoader, Pattern, Sample,
+	SampleAllocation,
+};
 
 pub struct ImpulseTracker<'a>
 {
@@ -36,11 +41,10 @@ impl ImpulseTracker<'_>
 			return Err(Error::InvalidIT);
 		}
 		// Create the decoding context from the file contents
-		// let ctx = Box::new(DecoderContext::new_for::<ImpulseTracker>(file)?);
-		// Ok(Self {
-		// 	decoder_ctx: ctx,
-		// })
-		Err(Error::InvalidIT)
+		let ctx = Box::new(DecoderContext::new_for::<ImpulseTracker>(file)?);
+		Ok(Self {
+			decoder_ctx: ctx,
+		})
 	}
 
 	pub fn is_it(file: &mut File) -> bool
@@ -70,6 +74,195 @@ impl ImpulseTracker<'_>
 	pub fn playback_buffer(&self) -> &[u8]
 	{
 		self.decoder_ctx.playback_buffer()
+	}
+}
+
+impl ModuleLoader for ImpulseTracker<'_>
+{
+	fn load_file<'a>(file: &mut File) -> Result<ModuleFile<'a>, LoaderError>
+	{
+		// Load the file's header
+		let mut header = Self::load_header(file)?;
+
+		Err(LoaderError::InvalidFile)
+	}
+
+	fn load_header(file: &mut File) -> Result<Header, LoaderError>
+	{
+		// Read and validate the magic number for the file
+		let mut magic = [0; 4];
+		file.read_exact(&mut magic)?;
+		if magic != IT_HEADER_MAGIC {
+			return Err(LoaderError::InvalidFile);
+		}
+
+		// Next, read out the tune name and turn it into a string
+		let mut name = [0; 26];
+		file.read_exact(&mut name)?;
+		let end_index = name.iter().position(|&chr| chr == 0).unwrap_or(name.len());
+		let name = name[0..end_index]
+			.iter()
+			.map(|&chr| DOS_CHARSET[chr as usize])
+			.collect();
+		// There are then 2 bytes we don't care about
+		let mut dont_care = [0; 2];
+		file.read_exact(&mut dont_care)?;
+		// Read out the counts for the number of orders, instruments, samples and patterns, converting them from LE
+		let mut count = [0; 2];
+		file.read_exact(&mut count)?;
+		let order_count = u16::from_le_bytes(count);
+		file.read_exact(&mut count)?;
+		let mut instrument_count = u16::from_le_bytes(count);
+		file.read_exact(&mut count)?;
+		let sample_count = u16::from_le_bytes(count);
+		file.read_exact(&mut count)?;
+		let pattern_count = u16::from_le_bytes(count);
+		// Now the file versioning data - which version of Impulse Tracker it was created with and to what format spec
+		let mut version = [0; 2];
+		file.read_exact(&mut version)?;
+		let creation_version = u16::from_le_bytes(version);
+		file.read_exact(&mut version)?;
+		let format_version = u16::from_le_bytes(version);
+		// Next read out the header flags and discard the "special" u16
+		let mut flags = [0; 2];
+		file.read_exact(&mut flags)?;
+		let raw_flags = u16::from_le_bytes(flags);
+		file.read_exact(&mut dont_care)?;
+		// Now read out the global configs
+		let mut global_volume = [0];
+		file.read_exact(&mut global_volume)?;
+		let mut master_volume = [0];
+		file.read_exact(&mut master_volume)?;
+		let mut initial_speed = [0];
+		file.read_exact(&mut initial_speed)?;
+		let mut initial_tempo = [0];
+		file.read_exact(&mut initial_tempo)?;
+		// Then panning seperation info and the pitch wheel depth we don't care about
+		let mut panning_separation = [0];
+		file.read_exact(&mut panning_separation)?;
+		let mut dont_care = [0];
+		file.read_exact(&mut dont_care)?;
+		// Now comes the "message length" and its offset, along with a bunch of reserved bytes
+		let mut message_length = [0];
+		file.read_exact(&mut message_length)?;
+		let message_length = message_length[0] as usize;
+		let mut message_offset = [0; 4];
+		file.read_exact(&mut message_offset)?;
+		let message_offset = u32::from_le_bytes(message_offset);
+		let mut dont_care = [0; 4];
+		file.read_exact(&mut dont_care)?;
+
+		// Next, read in the initial channel panning values
+		let mut panning = unsafe { Box::new_zeroed_slice(64).assume_init() };
+		for entry in panning.iter_mut() {
+			let mut value = [0];
+			file.read_exact(&mut value)?;
+			let value = value[0];
+			// Widen the value for our internal panning representation - the conversion proper is done
+			// in the control code for reading the whole file
+			*entry = value as u16;
+		}
+		let panning = Some(panning);
+
+		// Followed by the channel volumes
+		let mut volumes = [0; 64];
+		file.read_exact(&mut volumes)?;
+		// Then the orders
+		let mut orders = unsafe { Box::new_zeroed_slice(order_count as usize).assume_init() };
+		file.read_exact(&mut orders)?;
+
+		// Following that come 3 lots of offsets - instruments, samples and patterns
+		let mut instrument_offsets = unsafe { Box::new_zeroed_slice(instrument_count as usize).assume_init() };
+		for offset in instrument_offsets.iter_mut() {
+			let mut instrument_offset = [0; 4];
+			file.read_exact(&mut instrument_offset)?;
+			*offset = u32::from_le_bytes(instrument_offset);
+		}
+		let mut sample_offsets = unsafe { Box::new_zeroed_slice(sample_count as usize).assume_init() };
+		for offset in sample_offsets.iter_mut() {
+			let mut sample_offset = [0; 4];
+			file.read_exact(&mut sample_offset)?;
+			*offset = u32::from_le_bytes(sample_offset);
+		}
+		let mut pattern_offsets = unsafe { Box::new_zeroed_slice(pattern_count as usize).assume_init() };
+		for offset in pattern_offsets.iter_mut() {
+			let mut pattern_offset = [0; 4];
+			file.read_exact(&mut pattern_offset)?;
+			*offset = u32::from_le_bytes(pattern_offset);
+		}
+
+		// Unpack the file flags
+		let mut flags = HeaderFlags::none();
+		// if (raw_flags & (1 << 0)) != 0 {
+		// 	flags |= HeaderFlags::Stereo;
+		// }
+		if (raw_flags & (1 << 2)) != 0 {
+			instrument_count = 0;
+		}
+		if (raw_flags & (1 << 3)) != 0 {
+			flags |= HeaderFlags::LinearSlides;
+		} else {
+			flags |= HeaderFlags::AmigaSlides;
+		}
+		if (raw_flags & (1 << 4)) == 0 {
+			flags |= HeaderFlags::OldITEffects;
+		}
+		// Bit 5 determines effect G and E/F linking - not currently handled.
+
+		// Finally, if there is a message offset, seek to it and read out the message
+		let remark = if message_offset != 0 {
+			// Allocate memory for the string
+			let mut message = unsafe { Box::new_zeroed_slice(message_length).assume_init() };
+			file.seek(SeekFrom::Start(message_offset as u64))?;
+			file.read_exact(&mut message)?;
+			// Convert the resulting string from DOS text to Unicode and produce the result
+			message.iter().map(|&chr| DOS_CHARSET[chr as usize]).collect()
+		} else {
+			"".to_owned()
+		};
+
+		Ok(Header {
+			name,
+			remark,
+			sample_count,
+			instrument_count,
+			pattern_count,
+			// The channel count will be created by the controlling code in the file reader
+			orders,
+			panning,
+			flags,
+			creation_version,
+			format_version,
+			instrument_offsets: Some(instrument_offsets),
+			sample_offsets: Some(sample_offsets),
+			pattern_offsets: Some(pattern_offsets),
+			global_volume: global_volume[0],
+			initial_speed: initial_speed[0],
+			initial_tempo: initial_tempo[0],
+			master_volume: master_volume[0],
+			panning_separation: panning_separation[0],
+			volumes,
+			..Header::default()
+		})
+	}
+
+	fn load_sample<'a>(_file: &mut File, _data_index: usize) -> Result<Rc<dyn Sample + 'a>, LoaderError>
+	{
+		Err(LoaderError::InvalidFile)
+	}
+
+	fn load_pattern(_file: &mut File, _channels: u8) -> Result<Option<Pattern>, LoaderError>
+	{
+		Err(LoaderError::InvalidFile)
+	}
+
+	fn load_sample_data(
+		_file: &mut File,
+		_header: &Header,
+		_samples: &[Rc<dyn Sample>],
+	) -> Result<Box<[SampleAllocation]>, LoaderError>
+	{
+		Err(LoaderError::InvalidFile)
 	}
 }
 
