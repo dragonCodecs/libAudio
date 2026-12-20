@@ -351,9 +351,9 @@ impl ModuleLoader for ScreamTracker3<'_>
 					128
 				};
 			}
-			panning
+			Some(panning)
 		} else {
-			Box::default()
+			None
 		};
 
 		Ok(Header {

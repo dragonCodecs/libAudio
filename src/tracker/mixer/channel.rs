@@ -145,6 +145,11 @@ impl<'a> Channel<'a>
 		self.pattern_loop_count = 0;
 	}
 
+	pub fn set_surround_sound(&mut self)
+	{
+		self.flags |= ChannelFlags::Surround;
+	}
+
 	pub fn calculate_sample_count(&mut self, mut ramp_samples: usize) -> usize
 	{
 		// If we have no ramp samples requested, the increment speed is 0, or the sample has no length,

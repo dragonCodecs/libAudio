@@ -105,14 +105,23 @@ impl ModuleMixer for ModuleFile<'_>
 				}
 			}
 		} else if self.module_type == ModuleType::S3m || self.module_type == ModuleType::It {
-			if self.header.panning.is_empty() {
+			if let Some(panning) = &self.header.panning {
+				for (index, channel) in self.channels.iter_mut().enumerate() {
+					// Copy in the raw panning value from the initial panning array and mark the channel for
+					// surround sound as appropriate
+					channel.raw_panning = panning[index];
+					if self.header.pan_surround[index] {
+						channel.set_surround_sound();
+					}
+				}
+			} else {
 				for channel in self.channels.iter_mut() {
 					channel.raw_panning = 128;
 				}
 			}
 		} else if self.module_type == ModuleType::Stm {
 			for (index, channel) in self.channels.iter_mut().enumerate() {
-				if (index & 1) == 0 {
+				if index.is_multiple_of(2) {
 					channel.raw_panning = 192;
 				} else {
 					channel.raw_panning = 64;

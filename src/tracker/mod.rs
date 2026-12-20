@@ -114,7 +114,7 @@ pub struct Header
 	pub pattern_count: u16,
 	pub channels: u8,
 	pub orders: Box<[u8]>,
-	pub panning: Box<[u16]>,
+	pub panning: Option<Box<[u16]>>,
 	pub flags: HeaderFlags,
 	#[allow(unused)]
 	pub creation_version: u16,
@@ -532,7 +532,7 @@ impl Default for Header
 			pattern_count: 0,
 			channels: 0,
 			orders: Box::default(),
-			panning: Box::default(),
+			panning: None,
 			flags: HeaderFlags::none(),
 			creation_version: 0,
 			format_version: 0,
