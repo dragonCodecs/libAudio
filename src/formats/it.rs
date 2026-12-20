@@ -13,6 +13,7 @@ use crate::tracker::dos_charset::DOS_CHARSET;
 use crate::tracker::{
 	DecoderContext, Envelope, EnvelopeNode, EnvelopeType, Header, HeaderFlags, Instrument, InstrumentFlags,
 	InstrumentNew, InstrumentOld, LoaderError, MixerError, ModuleFile, ModuleLoader, Pattern, Sample, SampleAllocation,
+	SampleFlags, SampleNative,
 };
 
 pub struct ImpulseTracker<'a>
@@ -30,6 +31,7 @@ pub enum Error
 
 const IT_HEADER_MAGIC: [u8; 4] = *b"IMPM";
 const IT_INSTRUMENT_MAGIC: [u8; 4] = *b"IMPI";
+const IT_SAMPLE_MAGIC: [u8; 4] = *b"IMPS";
 
 impl ImpulseTracker<'_>
 {
@@ -293,6 +295,14 @@ impl ModuleLoader for ImpulseTracker<'_>
 		} else {
 			Box::default()
 		};
+		// Load the samples in using the offsets from the header and fill them out into a new Box
+		let sample_offsets = header.sample_offsets.as_ref().unwrap();
+		let mut samples = Box::new_uninit_slice(header.sample_count as usize);
+		for (index, sample) in samples.iter_mut().enumerate() {
+			file.seek(SeekFrom::Start(sample_offsets[index] as u64))?;
+			*sample = MaybeUninit::new(Self::load_sample(file, index)?);
+		}
+		let samples = unsafe { samples.assume_init() };
 
 		Err(LoaderError::InvalidFile)
 	}
@@ -479,9 +489,154 @@ impl ModuleLoader for ImpulseTracker<'_>
 		}
 	}
 
-	fn load_sample<'a>(_file: &mut File, _data_index: usize) -> Result<Rc<dyn Sample + 'a>, LoaderError>
+	fn load_sample<'a>(file: &mut File, data_index: usize) -> Result<Rc<dyn Sample + 'a>, LoaderError>
 	{
-		Err(LoaderError::InvalidFile)
+		// Read and validate the magic number for the sample
+		let mut magic = [0; 4];
+		file.read_exact(&mut magic)?;
+		if magic != IT_SAMPLE_MAGIC {
+			return Err(LoaderError::InvalidFile);
+		}
+
+		// Read the DOS filename for this sample
+		let mut file_name = [0; 12];
+		file.read_exact(&mut file_name)?;
+		let end_index = file_name.iter().position(|&chr| chr == 0).unwrap_or(file_name.len());
+		let file_name = file_name[0..end_index]
+			.iter()
+			.map(|&chr| DOS_CHARSET[chr as usize])
+			.collect();
+		// The next byte should be a constant (0)
+		let mut magic = [0];
+		file.read_exact(&mut magic)?;
+		// Then come the instrument volume, flags, and sample volume
+		let mut instrument_volume = [0];
+		file.read_exact(&mut instrument_volume)?;
+		let mut raw_flags = [0];
+		file.read_exact(&mut raw_flags)?;
+		let raw_flags = raw_flags[0];
+		let mut volume = [0];
+		file.read_exact(&mut volume)?;
+		// Next, read out the sample name and turn it into a string
+		let mut name = [0; 26];
+		file.read_exact(&mut name)?;
+		let end_index = name.iter().position(|&chr| chr == 0).unwrap_or(name.len());
+		let name = name[0..end_index]
+			.iter()
+			.map(|&chr| DOS_CHARSET[chr as usize])
+			.collect();
+		// Next comes the sample packing format byte and default panning
+		let mut packing = [0];
+		file.read_exact(&mut packing)?;
+		let mut default_panning = [0];
+		file.read_exact(&mut default_panning)?;
+		// Now read the length and loop data
+		let mut length = [0; 4];
+		file.read_exact(&mut length)?;
+		let length = u32::from_le_bytes(length);
+		let mut loop_start = [0; 4];
+		file.read_exact(&mut loop_start)?;
+		let mut loop_start = u32::from_le_bytes(loop_start);
+		let mut loop_end = [0; 4];
+		file.read_exact(&mut loop_end)?;
+		let mut loop_end = u32::from_le_bytes(loop_end);
+		// Folowed by the middle C play speed
+		let mut c4_speed = [0; 4];
+		file.read_exact(&mut c4_speed)?;
+		let mut c4_speed = u32::from_le_bytes(c4_speed);
+		// Next comes the sustain loop data
+		let mut sustain_loop_begin = [0; 4];
+		file.read_exact(&mut sustain_loop_begin)?;
+		let sustain_loop_begin = u32::from_le_bytes(sustain_loop_begin);
+		let mut sustain_loop_end = [0; 4];
+		file.read_exact(&mut sustain_loop_end)?;
+		let sustain_loop_end = u32::from_le_bytes(sustain_loop_end);
+		// The sample data file offset
+		let mut sample_offset = [0; 4];
+		file.read_exact(&mut sample_offset)?;
+		let sample_offset = u32::from_le_bytes(sample_offset);
+		// And finally the vibrato configuration for the sample
+		let mut vibrato_speed = [0];
+		file.read_exact(&mut vibrato_speed)?;
+		let mut vibrato_depth = [0];
+		file.read_exact(&mut vibrato_depth)?;
+		let mut vibrato_rate = [0];
+		file.read_exact(&mut vibrato_rate)?;
+		let mut vibrato_rate = vibrato_rate[0];
+		let mut vibrato_type = [0];
+		file.read_exact(&mut vibrato_type)?;
+
+		// Validate what's been read is sane and okay
+		// ITTECH.TXT from Impulse Tracker 2.14v5 says VibratoType can be at most 3, however
+		// we have run into several files in the wild where it is at least 4. MPT says 7 max.
+		if magic[0] != 0 ||
+			packing[0] > 63 ||
+			vibrato_speed[0] > 64 ||
+			vibrato_depth[0] > 64 ||
+			vibrato_type[0] >= 8 ||
+			// (vibrato_type[0] < 4 && vibrato_rate > 64) ||
+			instrument_volume[0] > 64
+		{
+			return Err(LoaderError::InvalidFile);
+		}
+
+		// Clamp the vibrato and play speed parameters properly
+		if vibrato_rate > 64 {
+			vibrato_rate = 64;
+		}
+		vibrato_rate <<= 1;
+		if c4_speed == 0 {
+			c4_speed = 8363;
+		} else if c4_speed < 256 {
+			c4_speed = 256;
+		}
+
+		// Unpack the sample flags
+		let mut flags = SampleFlags::none();
+		if (raw_flags & (1 << 1)) != 0 {
+			flags |= SampleFlags::Sample16Bit;
+		}
+		if (raw_flags & (1 << 2)) != 0 {
+			flags |= SampleFlags::Stereo;
+		}
+		if (raw_flags & (1 << 4)) != 0 {
+			flags |= SampleFlags::Loop;
+		} else {
+			loop_start = 0;
+			loop_end = 0;
+		}
+		if (raw_flags & (1 << 5)) != 0 {
+			flags |= SampleFlags::SustainLoop;
+		}
+		if (raw_flags & (1 << 6)) != 0 {
+			flags |= SampleFlags::PingPongLoop;
+		}
+		if (raw_flags & (1 << 7)) != 0 {
+			flags |= SampleFlags::PingPongLoop | SampleFlags::SustainLoop;
+		}
+
+		Ok(Rc::new(SampleNative {
+			data_index,
+			name,
+			length,
+			volume: volume[0].clamp(0, 64) << 1,
+			instrument_volume: instrument_volume[0],
+			loop_start,
+			loop_end,
+			file_name,
+			sample_offset,
+			packing: packing[0],
+			flags,
+			c4_speed,
+			default_panning: default_panning[0],
+			sustain_loop_begin,
+			sustain_loop_end,
+			vibrato_speed: vibrato_speed[0],
+			vibrato_depth: vibrato_depth[0],
+			vibrato_type: vibrato_type[0],
+			vibrato_rate,
+			..SampleNative::default()
+		}))
 	}
 
 	fn load_pattern(_file: &mut File, _channels: u8) -> Result<Option<Pattern>, LoaderError>

@@ -323,7 +323,6 @@ pub struct SampleNative
 	pub loop_end: u32,
 	#[allow(unused)]
 	pub file_name: String,
-	#[allow(unused)]
 	pub sample_offset: u32,
 	#[allow(unused)]
 	pub packing: u8,
@@ -332,6 +331,14 @@ pub struct SampleNative
 	pub default_panning: u8,
 	pub sustain_loop_begin: u32,
 	pub sustain_loop_end: u32,
+	#[allow(unused)]
+	pub vibrato_speed: u8,
+	#[allow(unused)]
+	pub vibrato_depth: u8,
+	#[allow(unused)]
+	pub vibrato_type: u8,
+	#[allow(unused)]
+	pub vibrato_rate: u8,
 }
 
 #[bitmask(u8)]
@@ -840,6 +847,10 @@ impl Default for SampleNative
 			default_panning: 0,
 			sustain_loop_begin: 0,
 			sustain_loop_end: 0,
+			vibrato_speed: 0,
+			vibrato_depth: 0,
+			vibrato_type: 0,
+			vibrato_rate: 0,
 		}
 	}
 }
