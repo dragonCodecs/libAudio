@@ -384,13 +384,24 @@ public:
 	int64_t fillBuffer(void *buffer, uint32_t length) final;
 };
 
-struct modIT_t final : public moduleFile_t
+struct ImpulseTracker;
+
+struct modIT_t final : public audioFile_t
 {
+private:
+	ImpulseTracker *self{nullptr};
+
+	void ensurePlayable() noexcept override;
+
 public:
-	modIT_t(fd_t &&fd) noexcept;
+	modIT_t() noexcept;
+	~modIT_t() noexcept final;
 	static modIT_t *openR(const char *fileName) noexcept;
 	static bool isIT(const char *fileName) noexcept;
 	static bool isIT(int32_t fd) noexcept;
+	bool valid() const noexcept { return self != nullptr; }
+
+	int64_t fillBuffer(void *buffer, uint32_t length) final;
 };
 
 #ifdef ENABLE_AON
