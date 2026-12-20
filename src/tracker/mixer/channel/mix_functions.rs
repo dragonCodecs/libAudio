@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
-use std::mem;
+use std::slice;
 
 use super::Channel;
 
@@ -147,7 +147,8 @@ impl MixHelpers for Channel<'_>
 	fn mono_8bit_sample(&self, sample_offset: u32, position: u32) -> (i16, i16)
 	{
 		// Convert the sample data to be interpreted as i8's
-		let sample_data = unsafe { mem::transmute::<&[u8], &[i8]>(self.sample_data.as_ref().unwrap_unchecked()) };
+		let sample_data = unsafe { self.sample_data.as_ref().unwrap_unchecked() };
+		let sample_data = unsafe { slice::from_raw_parts(sample_data.as_ptr() as *const i8, sample_data.len()) };
 		// Extract the sample and convert it to 16-bit for mixing, returning the result
 		let sample = (sample_data[(sample_offset + (position >> 16)) as usize] as i16) << 8;
 		(sample, sample)
@@ -156,7 +157,8 @@ impl MixHelpers for Channel<'_>
 	fn mono_16bit_sample(&self, sample_offset: u32, position: u32) -> (i16, i16)
 	{
 		// Convert the sample data to be interpeted as i16's
-		let sample_data = unsafe { mem::transmute::<&[u8], &[i16]>(self.sample_data.as_ref().unwrap_unchecked()) };
+		let sample_data = unsafe { self.sample_data.as_ref().unwrap_unchecked() };
+		let sample_data = unsafe { slice::from_raw_parts(sample_data.as_ptr() as *const i16, sample_data.len() >> 1) };
 		// Extract the sample, returning the result
 		let sample = sample_data[(sample_offset + (position >> 16)) as usize];
 		(sample, sample)
@@ -165,7 +167,8 @@ impl MixHelpers for Channel<'_>
 	fn stereo_8bit_sample(&self, sample_offset: u32, position: u32) -> (i16, i16)
 	{
 		// Convert the sample data to be interpreted as i8's
-		let sample_data = unsafe { mem::transmute::<&[u8], &[i8]>(self.sample_data.as_ref().unwrap_unchecked()) };
+		let sample_data = unsafe { self.sample_data.as_ref().unwrap_unchecked() };
+		let sample_data = unsafe { slice::from_raw_parts(sample_data.as_ptr() as *const i8, sample_data.len()) };
 		// Calculate the stereo position for the sample pair
 		let offset = (sample_offset + ((position >> 16) << 1)) as usize;
 		// Extract the sample pair and convert them to 16-bit for mixing, returning the result
@@ -175,7 +178,8 @@ impl MixHelpers for Channel<'_>
 	fn stereo_16bit_sample(&self, sample_offset: u32, position: u32) -> (i16, i16)
 	{
 		// Convert the sample data to be interpeted as i16's
-		let sample_data = unsafe { mem::transmute::<&[u8], &[i16]>(self.sample_data.as_ref().unwrap_unchecked()) };
+		let sample_data = unsafe { self.sample_data.as_ref().unwrap_unchecked() };
+		let sample_data = unsafe { slice::from_raw_parts(sample_data.as_ptr() as *const i16, sample_data.len() >> 1) };
 		// Calculate the stereo position for the sample pair
 		let offset = (sample_offset + ((position >> 16) << 1)) as usize;
 		// Extract the sample pair and return the result
