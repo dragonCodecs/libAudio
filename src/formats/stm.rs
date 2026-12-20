@@ -266,7 +266,7 @@ impl ModuleLoader for ScreamTracker<'_>
 				let mut params = [0; 3];
 				file.read_exact(&mut params)?;
 				// Dispatch to Command to decode those into something sensible and make a Command
-				commands[channel as usize][row] = MaybeUninit::new(Command::from_stm(note[0], params));
+				commands[channel as usize][row] = MaybeUninit::new(Command::from_stm_data(note[0], params));
 			}
 		}
 

@@ -467,7 +467,7 @@ impl ModuleLoader for ScreamTracker3<'_>
 			// If the channel is a valid channel, store the results of that
 			if channel < channels {
 				commands[channel as usize][row] =
-					MaybeUninit::new(Command::from_s3m(note, sample, volume, effect, param));
+					MaybeUninit::new(Command::from_s3m_data(note, sample, volume, effect, param));
 			}
 		}
 

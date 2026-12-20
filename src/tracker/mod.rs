@@ -871,7 +871,7 @@ impl Command
 		}
 	}
 
-	pub fn from_stm(note: u8, params: [u8; 3]) -> Self
+	pub fn from_stm_data(note: u8, params: [u8; 3]) -> Self
 	{
 		// Convert the note to our internal representation
 		let note = Self::translate_stm_note(note);
@@ -898,7 +898,7 @@ impl Command
 		}
 	}
 
-	pub fn from_s3m(note: u8, sample: u8, volume: Option<u8>, effect: u8, param: u8) -> Self
+	pub fn from_s3m_data(note: u8, sample: u8, volume: Option<u8>, effect: u8, param: u8) -> Self
 	{
 		// Decode the S3M style note into our internal representation
 		let note = Self::translate_s3m_note(note);
