@@ -140,7 +140,7 @@ impl ModuleLoader for Protracker<'_>
 		}
 		let patterns = unsafe { patterns.assume_init() };
 		// Finally load in the sample data for the samples, and set up the resulting ModuleFile
-		let sample_data = Self::load_sample_data(file, samples.as_ref())?;
+		let sample_data = Self::load_sample_data(file, &header, samples.as_ref())?;
 		Ok(ModuleFile::new(
 			ModuleType::Mod,
 			header,
@@ -312,7 +312,11 @@ impl ModuleLoader for Protracker<'_>
 		}))
 	}
 
-	fn load_sample_data(file: &mut File, samples: &[Rc<dyn Sample>]) -> Result<Box<[SampleAllocation]>, LoaderError>
+	fn load_sample_data(
+		file: &mut File,
+		_header: &Header,
+		samples: &[Rc<dyn Sample>],
+	) -> Result<Box<[SampleAllocation]>, LoaderError>
 	{
 		// Allocate storage for the sample data
 		let mut sample_data = Box::new_uninit_slice(samples.len());

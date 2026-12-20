@@ -7,6 +7,7 @@ use std::io::{self, Read, Seek, SeekFrom};
 use std::mem::MaybeUninit;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::slice;
 
 use crate::FileInfo;
 use crate::tracker::dos_charset::DOS_CHARSET;
@@ -225,7 +226,7 @@ impl ModuleLoader for ScreamTracker3<'_>
 		}
 		let patterns = unsafe { patterns.assume_init() };
 		// Finally load in the sample data for the samples, and set up the resulting ModuleFile
-		let sample_data = Self::load_sample_data(file, samples.as_ref())?;
+		let sample_data = Self::load_sample_data(file, &header, samples.as_ref())?;
 
 		Ok(ModuleFile::new(
 			ModuleType::S3m,
@@ -480,13 +481,18 @@ impl ModuleLoader for ScreamTracker3<'_>
 		}))
 	}
 
-	fn load_sample_data(file: &mut File, samples: &[Rc<dyn Sample>]) -> Result<Box<[SampleAllocation]>, LoaderError>
+	fn load_sample_data(
+		file: &mut File,
+		header: &Header,
+		samples: &[Rc<dyn Sample>],
+	) -> Result<Box<[SampleAllocation]>, LoaderError>
 	{
 		// Allocate storage for the sample data
 		let mut sample_data = Box::new_uninit_slice(samples.len());
 		for (sample, sample_data) in samples.iter().zip(sample_data.iter_mut()) {
 			// Compute the total sample length (16-bit samples have twice as much data as indicated by this)
-			let length = sample.length() << sample.is_16_bit() as usize;
+			let is16Bit = sample.is_16_bit();
+			let length = sample.length() << is16Bit as usize;
 			// If the length is valid and this is a native sample
 			if length != 0 && sample.sample_type() == SampleType::Native(1) {
 				// The offset is stored in the file divided by 16, so we have to undo that before using it
@@ -496,24 +502,25 @@ impl ModuleLoader for ScreamTracker3<'_>
 				let mut sample = Rc::new_zeroed_slice(length);
 				let pcm_data = unsafe { Rc::make_mut(&mut sample).assume_init_mut() };
 				file.read_exact(pcm_data)?;
-				// XXX: Need to do some conversions if header.format_verison == 2
-				/*
-				if (p_Header->FormatVersion == 2)
-				{
-					if (p_Samples[i]->Get16Bit())
-					{
-						auto *pcm = reinterpret_cast<uint16_t *>(p_PCM[i]);
-						for (uint32_t j = 0; j < (length >> 1); j++)
-							pcm[j] ^= 0x8000U;
-					}
-					else
-					{
-						auto *pcm = reinterpret_cast<uint8_t *>(p_PCM[i]);
-						for (uint32_t j = 0; j < length; j++)
-							pcm[j] ^= 0x80U;
+				// If this is a v2 S3M file, samples are stored in the wrong sign system for our mixer
+				// Simply xor'ing the sign bit will correct the samples to be the right kind of signed
+				// as this operation is identical to subtracting i8::MIN or i16::MIN from the sample
+				if header.format_version == 2 {
+					// Is this a 16- or 8-bit sample?
+					if is16Bit {
+						// Convert the PCM data to a buffer of u16's to loop through
+						let pcm_data =
+							unsafe { slice::from_raw_parts_mut(pcm_data.as_mut_ptr() as *mut u16, pcm_data.len() / 2) };
+						for sample in pcm_data.iter_mut() {
+							*sample ^= 1 << 15;
+						}
+					} else {
+						// Samples are already as u8's, so just loop through them
+						for sample in pcm_data.iter_mut() {
+							*sample ^= 1 << 7;
+						}
 					}
 				}
-				*/
 				*sample_data = MaybeUninit::new(Some(sample));
 			} else {
 				// Otherwise fill the slot with a lack of sample

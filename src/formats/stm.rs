@@ -104,7 +104,7 @@ impl ModuleLoader for ScreamTracker<'_>
 		// Seek to where the sample data actually is, which is not necessarily the end of the patterns exactly
 		file.seek(SeekFrom::Start(1104 + (1024 * patterns.len() as u64)))?;
 		// Finally load in the sample data for the samples, and set up the resulting ModuleFile
-		let sample_data = Self::load_sample_data(file, samples.as_ref())?;
+		let sample_data = Self::load_sample_data(file, &header, samples.as_ref())?;
 
 		Ok(ModuleFile::new(
 			ModuleType::Stm,
@@ -280,7 +280,11 @@ impl ModuleLoader for ScreamTracker<'_>
 		}))
 	}
 
-	fn load_sample_data(file: &mut File, samples: &[Rc<dyn Sample>]) -> Result<Box<[SampleAllocation]>, LoaderError>
+	fn load_sample_data(
+		file: &mut File,
+		_header: &Header,
+		samples: &[Rc<dyn Sample>],
+	) -> Result<Box<[SampleAllocation]>, LoaderError>
 	{
 		// Allocate storage for the sample data
 		let mut sample_data = Box::new_uninit_slice(samples.len());

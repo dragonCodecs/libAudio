@@ -35,7 +35,11 @@ pub trait ModuleLoader
 	fn load_header(file: &mut File) -> Result<Header, LoaderError>;
 	fn load_sample<'a>(file: &mut File, data_index: usize) -> Result<Rc<dyn Sample + 'a>, LoaderError>;
 	fn load_pattern(file: &mut File, channels: u8) -> Result<Option<Pattern>, LoaderError>;
-	fn load_sample_data(file: &mut File, samples: &[Rc<dyn Sample>]) -> Result<Box<[SampleAllocation]>, LoaderError>;
+	fn load_sample_data(
+		file: &mut File,
+		header: &Header,
+		samples: &[Rc<dyn Sample>],
+	) -> Result<Box<[SampleAllocation]>, LoaderError>;
 }
 
 pub struct ModuleFile<'a>
