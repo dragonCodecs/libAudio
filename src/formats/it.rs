@@ -12,7 +12,7 @@ use crate::FileInfo;
 use crate::tracker::dos_charset::DOS_CHARSET;
 use crate::tracker::{
 	DecoderContext, Envelope, EnvelopeNode, EnvelopeType, Header, HeaderFlags, Instrument, InstrumentFlags,
-	InstrumentOld, LoaderError, MixerError, ModuleFile, ModuleLoader, Pattern, Sample, SampleAllocation,
+	InstrumentNew, InstrumentOld, LoaderError, MixerError, ModuleFile, ModuleLoader, Pattern, Sample, SampleAllocation,
 };
 
 pub struct ImpulseTracker<'a>
@@ -179,7 +179,97 @@ impl ImpulseTracker<'_>
 	// Loads a new format instrument
 	fn load_instrument_new<'a>(file: &mut File, data_index: usize) -> Result<Rc<dyn Instrument + 'a>, LoaderError>
 	{
-		Err(LoaderError::InvalidFile)
+		// Read the DOS filename for this instrument
+		let mut file_name = [0; 12];
+		file.read_exact(&mut file_name)?;
+		let end_index = file_name.iter().position(|&chr| chr == 0).unwrap_or(file_name.len());
+		let file_name = str::from_utf8(&file_name[0..end_index])?;
+		// The next byte should be a constant (0)
+		let mut magic = [0];
+		file.read_exact(&mut magic)?;
+		// We now have the New Note Action
+		let mut nna = [0];
+		file.read_exact(&mut nna)?;
+		// Next comes the duplicate check type and action
+		let mut dct = [0];
+		file.read_exact(&mut dct)?;
+		let mut dca = [0];
+		file.read_exact(&mut dca)?;
+		// Next comes the fade out parameter
+		let mut fade_out = [0; 2];
+		file.read_exact(&mut fade_out)?;
+		// Scale it so it's between 0 and 1024, isntead of 0 and 128
+		let fade_out = u16::from_le_bytes(fade_out) << 6;
+		// Followed by pitch-pan parameters - seperation and center note
+		let mut pps = [0];
+		file.read_exact(&mut pps)?;
+		let mut ppc = [0];
+		file.read_exact(&mut ppc)?;
+		// Next is instrument volume and default panning
+		let mut volume = [0];
+		file.read_exact(&mut volume)?;
+		let mut panning = [0];
+		file.read_exact(&mut panning)?;
+		// And the random variation factors for those
+		let mut random_volume = [0];
+		file.read_exact(&mut random_volume)?;
+		let mut random_panning = [0];
+		file.read_exact(&mut random_panning)?;
+		// Next comes the tracker version used to write this instrument
+		let mut tracker_version = [0; 2];
+		file.read_exact(&mut tracker_version)?;
+		let tracker_version = u16::from_le_bytes(tracker_version);
+		// Then how many samples are associated with this instrument
+		let mut sample_count = [0];
+		file.read_exact(&mut sample_count)?;
+		// Then we get an alignment byte followed by the instrument's name
+		let mut dont_care = [0];
+		file.read_exact(&mut dont_care)?;
+		let mut name = [0; 26];
+		file.read_exact(&mut name)?;
+		let end_index = name.iter().position(|&chr| chr == 0).unwrap_or(name.len());
+		// Map the name from a DOS charset name into a string
+		let name = name[0..end_index]
+			.iter()
+			.map(|&chr| DOS_CHARSET[chr as usize])
+			.collect();
+		// Finally, there are then 6 don't care bytes, and the mapping table
+		let mut dont_care = [0; 6];
+		file.read_exact(&mut dont_care)?;
+		let mut sample_mapping = [0; 240];
+		file.read_exact(&mut sample_mapping)?;
+
+		// Validate what's been read is sane and okay
+		if magic[0] != 0 || nna[0] > 3 || dct[0] > 3 || dca[0] > 2 || volume[0] > 128 {
+			return Err(LoaderError::InvalidFile);
+		}
+
+		// Now try reading the 3 envelopes that follow
+		let envelopes = [
+			Envelope::read_new(file, EnvelopeType::Volume)?,
+			Envelope::read_new(file, EnvelopeType::Panning)?,
+			Envelope::read_new(file, EnvelopeType::Pitch)?,
+		];
+
+		Ok(Rc::new(InstrumentNew {
+			data_index,
+			file_name: file_name.to_owned(),
+			nna: nna[0],
+			dct: dct[0],
+			dca: dca[0],
+			fade_out,
+			pps: pps[0],
+			ppc: ppc[0],
+			volume: volume[0],
+			panning: panning[0],
+			random_volume: random_volume[0],
+			random_panning: random_panning[0],
+			tracker_version,
+			sample_count: sample_count[0],
+			name,
+			sample_mapping,
+			envelopes,
+		}))
 	}
 }
 
@@ -442,6 +532,75 @@ impl Envelope
 			loop_end,
 			sustain_loop_begin,
 			sustain_loop_end,
+			nodes,
+		})
+	}
+
+	fn read_new(file: &mut File, envelope_type: EnvelopeType) -> Result<Self, LoaderError>
+	{
+		// Read out the instrument flags, node count and loop information
+		let mut raw_flags = [0];
+		file.read_exact(&mut raw_flags)?;
+		let raw_flags = raw_flags[0];
+		let mut node_count = [0];
+		file.read_exact(&mut node_count)?;
+		let node_count = node_count[0];
+		let mut loop_begin = [0];
+		file.read_exact(&mut loop_begin)?;
+		let loop_begin = loop_begin[0];
+		let mut loop_end = [0];
+		file.read_exact(&mut loop_end)?;
+		let loop_end = loop_end[0];
+		let mut sustain_loop_begin = [0];
+		file.read_exact(&mut sustain_loop_begin)?;
+		let mut sustain_loop_end = [0];
+		file.read_exact(&mut sustain_loop_end)?;
+
+		// Then the node data which we store for use later when applying the envelope
+		let mut nodes = [EnvelopeNode::default(); 25];
+		for node in nodes.iter_mut() {
+			// Read out the 3 bytes of node data for this node
+			let mut node_data = [0; 3];
+			file.read_exact(&mut node_data)?;
+			// Store the resulting tick this happens on, and what value to apply
+			if envelope_type == EnvelopeType::Volume {
+				node.value = node_data[0];
+			} else {
+				// Non-volume envelope nodes need signed-unsigned conversion on the value
+				node.value = node_data[0] ^ 0x80;
+			}
+			node.tick = u16::from_le_bytes(*node_data[1..3].as_array::<2>().unwrap());
+		}
+
+		// Following this is a single alignment byte we don't care about
+		let mut dont_care = [0];
+		file.read_exact(&mut dont_care)?;
+
+		// Verify the bounds on the loops
+		if loop_begin > node_count || loop_end > node_count {
+			return Err(LoaderError::InvalidFile);
+		}
+
+		// Map the instrument flags to our internal representation
+		let mut flags = InstrumentFlags::none();
+		if (raw_flags & (1 << 0)) != 0 {
+			flags |= InstrumentFlags::VolumeEnvelope;
+		}
+		if (raw_flags & (1 << 1)) != 0 {
+			flags |= InstrumentFlags::VolumeLoop;
+		}
+		if (raw_flags & (1 << 2)) != 0 {
+			flags |= InstrumentFlags::SustainLoop;
+		}
+
+		Ok(Envelope {
+			envelope_type,
+			flags,
+			node_count,
+			loop_begin,
+			loop_end,
+			sustain_loop_begin: sustain_loop_begin[0],
+			sustain_loop_end: sustain_loop_end[0],
 			nodes,
 		})
 	}

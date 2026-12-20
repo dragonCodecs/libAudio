@@ -195,6 +195,21 @@ pub struct InstrumentNew
 	pub data_index: usize,
 	#[allow(unused)]
 	pub file_name: String,
+	pub nna: u8,
+	pub dct: u8,
+	pub dca: u8,
+	pub fade_out: u16,
+	pub pps: u8,
+	pub ppc: u8,
+	pub volume: u8,
+	pub panning: u8,
+	pub random_volume: u8,
+	pub random_panning: u8,
+	pub tracker_version: u16,
+	pub sample_count: u8,
+	pub name: String,
+	pub sample_mapping: [u8; 240],
+	pub envelopes: [Envelope; 3],
 }
 
 #[bitmask(u8)]
@@ -218,12 +233,12 @@ pub struct Envelope
 	pub nodes: [EnvelopeNode; 25],
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[repr(usize)]
 pub enum EnvelopeType
 {
 	Volume,
-	#[allow(unused)]
 	Panning,
-	#[allow(unused)]
 	Pitch,
 }
 
@@ -633,6 +648,14 @@ impl Default for Header
 }
 
 impl Instrument for InstrumentOld
+{
+	fn data_index(&self) -> usize
+	{
+		self.data_index
+	}
+}
+
+impl Instrument for InstrumentNew
 {
 	fn data_index(&self) -> usize
 	{
