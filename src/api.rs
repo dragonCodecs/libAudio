@@ -10,6 +10,7 @@ use std::os::fd::{FromRawFd, IntoRawFd};
 use std::os::windows::io::{FromRawHandle, IntoRawHandle, RawHandle};
 use std::ptr::{NonNull, null_mut};
 
+use crate::formats::it::ImpulseTracker;
 use crate::formats::protracker::Protracker;
 use crate::formats::s3m::ScreamTracker3;
 use crate::formats::sndh::{self, Sndh};
@@ -500,6 +501,25 @@ pub fn is_sndh(fd: i32) -> bool
 	#[cfg(not(target_family = "windows"))]
 	let mut file = unsafe { File::from_raw_fd(fd) };
 	let result = Sndh::is_sndh(&mut file);
+	#[cfg(target_family = "windows")]
+	let _handle = file.into_raw_handle();
+	#[cfg(not(target_family = "windows"))]
+	let _fd = file.into_raw_fd();
+	result
+}
+
+/// With a file descriptor from C++ land, determine if a file is a valid Impulse Tracker module file
+#[unsafe(no_mangle)]
+pub fn is_it(fd: i32) -> bool
+{
+	#[cfg(target_family = "windows")]
+	let mut file = {
+		let handle = unsafe { _get_osfhandle(fd) as RawHandle };
+		unsafe { File::from_raw_handle(handle) }
+	};
+	#[cfg(not(target_family = "windows"))]
+	let mut file = unsafe { File::from_raw_fd(fd) };
+	let result = ImpulseTracker::is_it(&mut file);
 	#[cfg(target_family = "windows")]
 	let _handle = file.into_raw_handle();
 	#[cfg(not(target_family = "windows"))]

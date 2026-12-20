@@ -6,9 +6,9 @@
 
 using substrate::make_unique_nothrow;
 
-namespace libAudio::it
+extern "C"
 {
-	constexpr static std::array<char, 4> magic{{'I', 'M', 'P', 'M'}};
+	bool is_it(int32_t fd);
 }
 
 modIT_t::modIT_t(fd_t &&fd) noexcept : moduleFile_t{audioType_t::moduleIT, std::move(fd)} { }
@@ -38,16 +38,7 @@ modIT_t *modIT_t::openR(const char *const fileName) noexcept
 
 void *itOpenR(const char *fileName) { return modIT_t::openR(fileName); }
 bool isIT(const char *fileName) { return modIT_t::isIT(fileName); }
-
-bool modIT_t::isIT(const int32_t fd) noexcept
-{
-	std::array<char, 4> itMagic{};
-	return
-		fd != -1 &&
-		static_cast<size_t>(read(fd, itMagic.data(), itMagic.size())) == itMagic.size() &&
-		lseek(fd, 0, SEEK_SET) == 0 &&
-		itMagic == libAudio::it::magic;
-}
+bool modIT_t::isIT(const int32_t fd) noexcept { return is_it(fd); }
 
 bool modIT_t::isIT(const char *const fileName) noexcept
 {
