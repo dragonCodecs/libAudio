@@ -11,7 +11,7 @@ use std::rc::Rc;
 use crate::FileInfo;
 use crate::tracker::dos_charset::DOS_CHARSET;
 use crate::tracker::{
-	DecoderContext, Envelope, EnvelopeNode, EnvelopeType, Header, HeaderFlags, Instrument, InstrumentFlags,
+	Command, DecoderContext, Envelope, EnvelopeNode, EnvelopeType, Header, HeaderFlags, Instrument, InstrumentFlags,
 	InstrumentNew, InstrumentOld, LoaderError, MixerError, ModuleFile, ModuleLoader, Pattern, Sample, SampleAllocation,
 	SampleFlags, SampleNative,
 };
@@ -325,6 +325,20 @@ impl ModuleLoader for ImpulseTracker<'_>
 				return Err(LoaderError::InvalidFile);
 			}
 		}
+
+		// Load the patterns in using the offsets from the header and fill them out into a new Box
+		let pattern_offsets = header.pattern_offsets.as_ref().unwrap();
+		let mut patterns = Box::new_uninit_slice(header.pattern_count as usize);
+		for (index, pattern) in patterns.iter_mut().enumerate() {
+			// If the pattern offset's not valid, translate it to a missing pattern
+			if pattern_offsets[index] == 0 {
+				*pattern = MaybeUninit::new(None);
+			} else {
+				file.seek(SeekFrom::Start(pattern_offsets[index] as u64))?;
+				*pattern = MaybeUninit::new(Self::load_pattern(file, header.channels)?);
+			}
+		}
+		let patterns = unsafe { patterns.assume_init() };
 
 		Err(LoaderError::InvalidFile)
 	}
@@ -661,9 +675,108 @@ impl ModuleLoader for ImpulseTracker<'_>
 		}))
 	}
 
-	fn load_pattern(_file: &mut File, _channels: u8) -> Result<Option<Pattern>, LoaderError>
+	fn load_pattern(file: &mut File, channels: u8) -> Result<Option<Pattern>, LoaderError>
 	{
-		Err(LoaderError::InvalidFile)
+		// Read out the packed length of the pattern and the number of rows it unpacks to
+		let mut count = [0; 2];
+		file.read_exact(&mut count)?;
+		let length = u16::from_le_bytes(count);
+		file.read_exact(&mut count)?;
+		let rows = u16::from_le_bytes(count);
+		// Then blast past the 4 padding bytes
+		let mut dont_care = [0; 4];
+		file.read_exact(&mut dont_care)?;
+
+		// Allocate all the storage needed for this pattern, and mark the outer box as initialised
+		let mut commands = Box::new_uninit_slice(channels as usize);
+		for channel in commands.iter_mut() {
+			*channel = MaybeUninit::new(Box::new_uninit_slice(rows as usize));
+		}
+		let mut commands = unsafe { commands.assume_init() };
+
+		// Helper for reading bytes from the compressed pattern, without blowing past the end
+		let mut read_byte = |offset: &mut u16| {
+			if *offset >= length {
+				Err(LoaderError::InvalidFile)
+			} else {
+				let mut value = [0];
+				file.read_exact(&mut value)?;
+				*offset += 1;
+				Ok(value[0])
+			}
+		};
+
+		// Now start working through the packed data, making sure not to read more than `length` bytes
+		let mut offset = 0;
+		let mut row = 0;
+		let mut channel_mask = [0; 64];
+		let mut last_command = [Command::default(); 64];
+		while row < rows && offset < length {
+			// Read the channel byte
+			let channel_byte = read_byte(&mut offset)?;
+			// If it's 0, that's the end of the row
+			if channel_byte == 0 {
+				row += 1;
+				continue;
+			}
+			// Otherwise, unapck the channel number
+			let channel = channel_byte & 0x7f;
+			// Validate it and translate it to an index
+			let channel = if channel != 0 {
+				(channel as usize - 1) & 0x3f
+			} else {
+				0
+			};
+			// If the channel byte indicates there's a new mask value, grab that and store it
+			if (channel_byte & 0x80) != 0 {
+				channel_mask[channel] = read_byte(&mut offset)?;
+			}
+			let control_mask = channel_mask[channel];
+			// Now for each of the mask bits, check what we need to read out starting with a note value
+			let note = if (control_mask & (1 << 0)) != 0 {
+				read_byte(&mut offset)?
+			} else {
+				0
+			};
+			// Then the instrument/sample to use
+			let sample = if (control_mask & (1 << 1)) != 0 {
+				read_byte(&mut offset)?
+			} else {
+				0
+			};
+			// Then volume/panning effect command and parameter
+			let volume_effect = if (control_mask & (1 << 2)) != 0 {
+				read_byte(&mut offset)?
+			} else {
+				0
+			};
+			// Finally any effect and its parameter
+			let (effect, param) = if (control_mask & (1 << 3)) != 0 {
+				(read_byte(&mut offset)?, read_byte(&mut offset)?)
+			} else {
+				(0, 0)
+			};
+			// Now put that all together and generate a command from all this
+			commands[channel][row as usize] = MaybeUninit::new(Command::from_it_data(
+				control_mask,
+				note,
+				sample,
+				volume_effect,
+				effect,
+				param,
+				&mut last_command[channel],
+			));
+		}
+
+		let commands = commands
+			.into_iter()
+			.map(|channel| unsafe { channel.assume_init() })
+			.collect();
+
+		Ok(Some(Pattern {
+			commands,
+			rows,
+		}))
 	}
 
 	fn load_sample_data(

@@ -358,6 +358,7 @@ pub struct Pattern
 	pub rows: u16,
 }
 
+#[derive(Default, Clone, Copy)]
 #[cfg_attr(test, derive(Debug, PartialEq, Eq))]
 pub struct Command
 {
@@ -371,30 +372,29 @@ pub struct Command
 	arpeggio_index: u8,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(test, derive(Debug))]
 pub enum VolumeEffect
 {
+	#[default]
 	None,
 	Volume,
 	Panning,
-	#[allow(unused)]
 	FineVolumeUp,
-	#[allow(unused)]
 	FineVolumeDown,
-	#[allow(unused)]
+	VolumeSlideUp,
+	VolumeSlideDown,
 	PortamentoUp,
-	#[allow(unused)]
 	PortamentoDown,
 	Portamento,
-	#[allow(unused)]
 	Vibrato,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(test, derive(Debug))]
 pub enum Effect
 {
+	#[default]
 	None,
 	Arpeggio,
 	PortamentoUp,
@@ -926,6 +926,32 @@ impl Command
 		}
 	}
 
+	pub fn from_it_data(
+		control_mask: u8,
+		note: u8,
+		sample: u8,
+		volume_effect: u8,
+		effect: u8,
+		param: u8,
+		last_command: &mut Self,
+	) -> Self
+	{
+		let note = Self::translate_it_note(control_mask, note, last_command);
+		let sample = Self::translate_it_sample(control_mask, sample, last_command);
+		let (volume_effect, volume_param) = Self::translate_it_volume_effect(control_mask, volume_effect, last_command);
+		let (effect, param) = Self::translate_it_effect(control_mask, effect, param, last_command);
+
+		Self {
+			sample,
+			note,
+			volume_effect,
+			volume_param,
+			effect,
+			param,
+			arpeggio_index: 0,
+		}
+	}
+
 	fn mod_period_to_note_index(period: u16) -> u8
 	{
 		// Simple case - if there is no note duration, return the nothing "note"
@@ -1008,6 +1034,74 @@ impl Command
 		// Otherwise it'll be a special such as Key Off, keep as-is
 		} else {
 			note
+		}
+	}
+
+	fn translate_it_note(control_mask: u8, note: u8, last_command: &mut Self) -> u8
+	{
+		// Select if we are being given a new note
+		if (control_mask & (1 << 0)) != 0 {
+			// Convert the note parameter to our internal representation
+			let note = if note < 0x80 {
+				note + 1
+			} else {
+				note
+			};
+
+			last_command.note = note;
+			note
+		// Have an existing one to re-use
+		} else if (control_mask & (1 << 4)) != 0 {
+			last_command.note
+		// Or don't have any note at all to play
+		} else {
+			0
+		}
+	}
+
+	fn translate_it_sample(control_mask: u8, sample: u8, last_command: &mut Self) -> u8
+	{
+		// Select if we are being given a new sample
+		if (control_mask & (1 << 1)) != 0 {
+			last_command.sample = sample;
+			sample
+		// Have an existing one to re-use
+		} else if (control_mask & (1 << 5)) != 0 {
+			last_command.sample
+		// Or don't have sample note at all to play
+		} else {
+			0
+		}
+	}
+
+	fn translate_it_volume_effect(control_mask: u8, volume_effect: u8, last_command: &mut Self) -> (VolumeEffect, u8)
+	{
+		// Select if we are being given a new volume/panning effect command
+		if (control_mask & (1 << 2)) != 0 {
+			// Convert the effect value to our internal representation
+			let (volume_effect, volume_param) = match volume_effect {
+				0..=64 => (VolumeEffect::Volume, volume_effect),
+				65..=74 => (VolumeEffect::FineVolumeUp, volume_effect - 65),
+				75..=84 => (VolumeEffect::FineVolumeDown, volume_effect - 75),
+				85..=94 => (VolumeEffect::VolumeSlideUp, volume_effect - 85),
+				95..=104 => (VolumeEffect::VolumeSlideDown, volume_effect - 95),
+				105..=114 => (VolumeEffect::PortamentoDown, volume_effect - 105),
+				115..=124 => (VolumeEffect::PortamentoUp, volume_effect - 115),
+				128..=192 => (VolumeEffect::Panning, volume_effect - 128),
+				193..=202 => (VolumeEffect::Portamento, volume_effect - 193),
+				203..=212 => (VolumeEffect::Vibrato, volume_effect - 203),
+				_ => (VolumeEffect::None, volume_effect),
+			};
+
+			last_command.volume_effect = volume_effect;
+			last_command.volume_param = volume_param;
+			(volume_effect, volume_param)
+		// Have an existing one to re-use
+		} else if (control_mask & (1 << 6)) != 0 {
+			(last_command.volume_effect, last_command.volume_param)
+		// Or have no effect to apply at all
+		} else {
+			(VolumeEffect::None, 0)
 		}
 	}
 
@@ -1098,6 +1192,35 @@ impl Command
 			24 => (Effect::Panning, param),
 			25 => (Effect::Panbrello, param),
 			_ => (Effect::None, 0),
+		}
+	}
+
+	fn translate_it_effect(control_mask: u8, command: u8, param: u8, last_command: &mut Self) -> (Effect, u8)
+	{
+		// Select if we are being given a new effect command
+		if (control_mask & (1 << 3)) != 0 {
+			// Translate the effect to our internal representation
+			let (effect, param) = if command < 26 {
+				let (effect, new_param) = Self::translate_s3m_effect(command, param);
+				// Unlike in S3M, pattern breaks have their target encoded raw
+				if effect == Effect::PatternBreak {
+					(effect, param)
+				} else {
+					(effect, new_param)
+				}
+			} else {
+				(Effect::None, 0)
+			};
+
+			last_command.effect = effect;
+			last_command.param = param;
+			(effect, param)
+		// Have an existing one to re-use
+		} else if (control_mask & (1 << 5)) != 0 {
+			(last_command.effect, last_command.param)
+		// Or don't have sample note at all to play
+		} else {
+			(Effect::None, 0)
 		}
 	}
 
