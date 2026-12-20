@@ -256,7 +256,7 @@ impl ModuleLoader for ScreamTracker3<'_>
 		// Read the file type field next
 		let mut file_type = [0];
 		file.read_exact(&mut file_type)?;
-		// Read a bunch of data we don't care about next
+		// Read a couple bytes we don't care about next
 		let mut dont_care = [0; 2];
 		file.read_exact(&mut dont_care)?;
 		// Now read in the counts for the number of orders, samples and patterns

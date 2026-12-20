@@ -11,8 +11,8 @@ use std::rc::Rc;
 use crate::FileInfo;
 use crate::tracker::dos_charset::DOS_CHARSET;
 use crate::tracker::{
-	DecoderContext, Header, HeaderFlags, Instrument, LoaderError, MixerError, ModuleFile, ModuleLoader, Pattern,
-	Sample, SampleAllocation,
+	DecoderContext, Header, HeaderFlags, Instrument, InstrumentFlags, InstrumentOld, LoaderError, MixerError,
+	ModuleFile, ModuleLoader, Pattern, Sample, SampleAllocation,
 };
 
 pub struct ImpulseTracker<'a>
@@ -29,6 +29,7 @@ pub enum Error
 }
 
 const IT_HEADER_MAGIC: [u8; 4] = *b"IMPM";
+const IT_INSTRUMENT_MAGIC: [u8; 4] = *b"IMPI";
 
 impl ImpulseTracker<'_>
 {
@@ -77,18 +78,98 @@ impl ImpulseTracker<'_>
 		self.decoder_ctx.playback_buffer()
 	}
 
-	fn load_instrument_old<'a>(
-		file: &mut File,
-		header: &Header,
-		data_index: usize,
-	) -> Result<Rc<dyn Instrument + 'a>, LoaderError>
+	// Loads an old format instrument
+	fn load_instrument_old<'a>(file: &mut File, data_index: usize) -> Result<Rc<dyn Instrument + 'a>, LoaderError>
 	{
-		Err(LoaderError::InvalidFile)
+		// Read the DOS filename for this instrument
+		let mut file_name = [0; 12];
+		file.read_exact(&mut file_name)?;
+		let end_index = file_name.iter().position(|&chr| chr == 0).unwrap_or(file_name.len());
+		let file_name = str::from_utf8(&file_name[0..end_index])?;
+		// The next byte should be a constant (0)
+		let mut magic = [0];
+		file.read_exact(&mut magic)?;
+		// Now read out the instrument flags and loop information
+		let mut raw_flags = [0];
+		file.read_exact(&mut raw_flags)?;
+		let raw_flags = raw_flags[0];
+		let mut loop_begin = [0];
+		file.read_exact(&mut loop_begin)?;
+		let mut loop_end = [0];
+		file.read_exact(&mut loop_end)?;
+		let mut sustain_loop_begin = [0];
+		file.read_exact(&mut sustain_loop_begin)?;
+		let mut sustain_loop_end = [0];
+		file.read_exact(&mut sustain_loop_end)?;
+		// Read a couple bytes we don't care about next
+		let mut dont_care = [0; 2];
+		file.read_exact(&mut dont_care)?;
+		// Next comes the fade out parameter
+		let mut fade_out = [0; 2];
+		file.read_exact(&mut fade_out)?;
+		let fade_out = u16::from_le_bytes(fade_out);
+		// Then the new note action and duplicate note check data
+		let mut nna = [0];
+		file.read_exact(&mut nna)?;
+		let mut dnc = [0];
+		file.read_exact(&mut dnc)?;
+		// Next comes the tracker version used to write this instrument
+		let mut tracker_version = [0; 2];
+		file.read_exact(&mut tracker_version)?;
+		let tracker_version = u16::from_le_bytes(tracker_version);
+		// Then how many samples are associated with this instrument
+		let mut sample_count = [0];
+		file.read_exact(&mut sample_count)?;
+		// Then we get an alignment byte followed by the instrument's name
+		let mut dont_care = [0];
+		file.read_exact(&mut dont_care)?;
+		let mut name = [0; 26];
+		file.read_exact(&mut name)?;
+		let end_index = name.iter().position(|&chr| chr == 0).unwrap_or(name.len());
+		// Map the name from a DOS charset name into a string
+		let name = name[0..end_index]
+			.iter()
+			.map(|&chr| DOS_CHARSET[chr as usize])
+			.collect();
+		// Finally, there are then 6 don't care bytes, and the mapping table
+		let mut dont_care = [0; 6];
+		file.read_exact(&mut dont_care)?;
+		let mut sample_mapping = [0; 240];
+		file.read_exact(&mut sample_mapping)?;
+
+		// Validate what's been read is sane and okay
+		if magic[0] != 0 || nna[0] > 3 || dnc[0] > 1 {
+			return Err(LoaderError::InvalidFile);
+		}
+
+		// Map the instrument flags to our internal representation
+		let mut flags = InstrumentFlags::none();
+		if (raw_flags & (1 << 0)) != 0 {
+			flags |= InstrumentFlags::VolumeEnvelope;
+		}
+		if (raw_flags & (1 << 1)) != 0 {
+			flags |= InstrumentFlags::VolumeLoop;
+		}
+		if (raw_flags & (1 << 2)) != 0 {
+			flags |= InstrumentFlags::SustainLoop;
+		}
+
+		Ok(Rc::new(InstrumentOld {
+			data_index,
+			file_name: file_name.to_owned(),
+			flags,
+			fade_out,
+			nna: nna[0],
+			dnc: dnc[0],
+			tracker_version,
+			sample_count: sample_count[0],
+			name,
+		}))
 	}
 
+	// Loads a new format instrument
 	fn load_instrument_new<'a>(
 		file: &mut File,
-		header: &Header,
 		data_index: usize,
 	) -> Result<Rc<dyn Instrument + 'a>, LoaderError>
 	{
@@ -288,10 +369,17 @@ impl ModuleLoader for ImpulseTracker<'_>
 		data_index: usize,
 	) -> Result<Rc<dyn Instrument + 'a>, LoaderError>
 	{
+		// Read and validate the magic number for the instrument
+		let mut magic = [0; 4];
+		file.read_exact(&mut magic)?;
+		if magic != IT_INSTRUMENT_MAGIC {
+			return Err(LoaderError::InvalidFile);
+		}
+
 		if header.format_version < 0x0200 {
-			Self::load_instrument_old(file, header, data_index)
+			Self::load_instrument_old(file, data_index)
 		} else {
-			Self::load_instrument_new(file, header, data_index)
+			Self::load_instrument_new(file, data_index)
 		}
 	}
 

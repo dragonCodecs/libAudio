@@ -179,6 +179,14 @@ pub struct InstrumentOld
 	pub data_index: usize,
 	#[allow(unused)]
 	pub file_name: String,
+	pub flags: InstrumentFlags,
+	pub fade_out: u16,
+	pub nna: u8,
+	pub dnc: u8,
+	pub tracker_version: u16,
+	pub sample_count: u8,
+	pub name: String,
+	// pub envelope: Envelope,
 }
 
 pub struct InstrumentNew
@@ -186,6 +194,14 @@ pub struct InstrumentNew
 	pub data_index: usize,
 	#[allow(unused)]
 	pub file_name: String,
+}
+
+#[bitmask(u8)]
+pub enum InstrumentFlags
+{
+	VolumeEnvelope = 1 << 0,
+	VolumeLoop = 1 << 1,
+	SustainLoop = 1 << 2,
 }
 
 pub trait Sample
@@ -583,6 +599,14 @@ impl Default for Header
 			volumes: [64; 64],
 			pan_surround: [false; 64],
 		}
+	}
+}
+
+impl Instrument for InstrumentOld
+{
+	fn data_index(&self) -> usize
+	{
+		self.data_index
 	}
 }
 
