@@ -414,6 +414,7 @@ impl ModuleMixer for ModuleFile<'_>
 			channel.process_effects(
 				&mut mix_state,
 				&self.samples,
+				&self.instruments,
 				&self.sample_data,
 				&mut position_jump,
 				&mut break_row,
@@ -481,7 +482,7 @@ impl MixState
 		Self {
 			module_type: module.module_type,
 			header_flags: module.header.flags,
-			has_instruments: false, // XXX: Reserved for when we introduce instruments
+			has_instruments: !module.instruments.is_empty(),
 			sample_rate: module.mix_sample_rate,
 			tick_count: module.tick_count,
 			start_tick: module.start_tick,

@@ -82,6 +82,7 @@ fn apply_modex_delay_sample()
 		&mut mix_state,
 		&[],
 		&[],
+		&[],
 		&mut position_jump,
 		&mut break_row,
 		&mut pattern_loop_row,
@@ -92,6 +93,7 @@ fn apply_modex_delay_sample()
 	channel.row_param = 0;
 	channel.process_effects(
 		&mut mix_state,
+		&[],
 		&[],
 		&[],
 		&mut position_jump,
@@ -121,6 +123,7 @@ fn apply_modex_loop()
 		&mut mix_state,
 		&[],
 		&[],
+		&[],
 		&mut position_jump,
 		&mut break_row,
 		&mut pattern_loop_row,
@@ -134,6 +137,7 @@ fn apply_modex_loop()
 	channel.row_param = 3;
 	channel.process_effects(
 		&mut mix_state,
+		&[],
 		&[],
 		&[],
 		&mut position_jump,
@@ -150,6 +154,7 @@ fn apply_modex_loop()
 			&mut mix_state,
 			&[],
 			&[],
+			&[],
 			&mut position_jump,
 			&mut break_row,
 			&mut pattern_loop_row,
@@ -162,6 +167,7 @@ fn apply_modex_loop()
 	// Apply the loop once more and check we can cancel it with the reset function
 	channel.process_effects(
 		&mut mix_state,
+		&[],
 		&[],
 		&[],
 		&mut position_jump,
@@ -192,6 +198,7 @@ fn apply_modex_delay_pattern()
 		&mut mix_state,
 		&[],
 		&[],
+		&[],
 		&mut position_jump,
 		&mut break_row,
 		&mut pattern_loop_row,
@@ -202,6 +209,7 @@ fn apply_modex_delay_pattern()
 	channel.row_param = 0;
 	channel.process_effects(
 		&mut mix_state,
+		&[],
 		&[],
 		&[],
 		&mut position_jump,
@@ -1589,6 +1597,7 @@ fn sample_change_no_note()
 	channel.process_effects(
 		&mut mix_state,
 		slice::from_ref(&sample),
+		&[],
 		&[Some(sample_data.clone())],
 		&mut position_jump,
 		&mut break_row,
@@ -1602,6 +1611,7 @@ fn sample_change_no_note()
 	channel.process_effects(
 		&mut mix_state,
 		slice::from_ref(&sample),
+		&[],
 		&[Some(sample_data.clone())],
 		&mut position_jump,
 		&mut break_row,
@@ -1622,6 +1632,7 @@ fn sample_change_no_note()
 	channel.process_effects(
 		&mut mix_state,
 		slice::from_ref(&sample),
+		&[],
 		&[Some(sample_data.clone())],
 		&mut position_jump,
 		&mut break_row,
@@ -1658,6 +1669,7 @@ fn note_change()
 	channel.process_effects(
 		&mut mix_state,
 		slice::from_ref(&sample),
+		&[],
 		&[Some(sample_data.clone())],
 		&mut position_jump,
 		&mut break_row,
@@ -1671,6 +1683,7 @@ fn note_change()
 	channel.process_effects(
 		&mut mix_state,
 		slice::from_ref(&sample),
+		&[],
 		&[Some(sample_data.clone())],
 		&mut position_jump,
 		&mut break_row,
@@ -1706,6 +1719,7 @@ fn key_off()
 	channel.process_effects(
 		&mut mix_state,
 		slice::from_ref(&sample),
+		&[],
 		&[Some(sample_data.clone())],
 		&mut position_jump,
 		&mut break_row,
@@ -1744,6 +1758,7 @@ fn note_off()
 	channel.process_effects(
 		&mut mix_state,
 		slice::from_ref(&sample),
+		&[],
 		&[Some(sample_data.clone())],
 		&mut position_jump,
 		&mut break_row,
@@ -1784,6 +1799,7 @@ fn note_cut()
 	channel.process_effects(
 		&mut mix_state,
 		slice::from_ref(&sample),
+		&[],
 		&[Some(sample_data.clone())],
 		&mut position_jump,
 		&mut break_row,
@@ -1807,6 +1823,7 @@ fn note_cut()
 	channel.process_effects(
 		&mut mix_state,
 		slice::from_ref(&sample),
+		&[],
 		&[Some(sample_data.clone())],
 		&mut position_jump,
 		&mut break_row,
@@ -1843,6 +1860,7 @@ fn change_note_only()
 	channel.process_effects(
 		&mut mix_state,
 		slice::from_ref(&sample),
+		&[],
 		&[Some(sample_data.clone())],
 		&mut position_jump,
 		&mut break_row,
@@ -1878,6 +1896,7 @@ fn change_note_only()
 	channel.process_effects(
 		&mut mix_state,
 		slice::from_ref(&sample),
+		&[],
 		&[Some(sample_data.clone())],
 		&mut position_jump,
 		&mut break_row,

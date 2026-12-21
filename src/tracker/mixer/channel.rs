@@ -14,8 +14,8 @@ use super::{
 };
 use crate::console;
 use crate::tracker::{
-	Command, Effect, EffectMod, EffectS3m, Header, HeaderFlags, MixKind, ModuleType, Sample, SampleAllocation,
-	VolumeEffect,
+	Command, Effect, EffectMod, EffectS3m, Header, HeaderFlags, Instrument, MixKind, ModuleType, Sample,
+	SampleAllocation, VolumeEffect,
 };
 
 pub(crate) mod frequency_tables;
@@ -614,10 +614,12 @@ impl<'a> Channel<'a>
 		self.sample_data.is_some()
 	}
 
+	#[allow(clippy::too_many_arguments)]
 	pub(super) fn process_effects(
 		&mut self,
 		mix_state: &mut MixState,
 		samples: &[Rc<dyn Sample + 'a>],
+		instruments: &[Rc<dyn Instrument + 'a>],
 		sample_data: &[SampleAllocation],
 		position_jump: &mut Option<u8>,
 		break_row: &mut Option<u16>,
@@ -711,7 +713,7 @@ impl<'a> Channel<'a>
 			// If we have a valid sample still
 			if sample != 0 {
 				let current_sample = self.sample.clone();
-				self.sample_change(mix_state, samples, sample_data, sample as usize - 1, do_portamento);
+				self.sample_change(mix_state, samples, instruments, sample_data, sample as usize - 1, do_portamento);
 				// Special case - if an Impulse Tracker or Scream Tracker 3 module tries to change note
 				// and also do a portamento simultaneously, ignore the portamento
 				if matches!(mix_state.module_type, ModuleType::S3m | ModuleType::It) &&
@@ -726,7 +728,14 @@ impl<'a> Channel<'a>
 				// Do we need to do a sample change?
 				if sample == 0 && self.new_sample != 0 && note < 128 {
 					// Run the sample change
-					self.sample_change(mix_state, samples, sample_data, self.new_sample as usize - 1, do_portamento);
+					self.sample_change(
+						mix_state,
+						samples,
+						instruments,
+						sample_data,
+						self.new_sample as usize - 1,
+						do_portamento,
+					);
 				}
 				// Followed by a note change
 				self.note_change(mix_state, sample_data, note, do_portamento);
@@ -1969,6 +1978,7 @@ impl<'a> Channel<'a>
 		&mut self,
 		mix_state: &MixState,
 		samples: &[Rc<dyn Sample + 'a>],
+		instruments: &[Rc<dyn Instrument + 'a>],
 		sample_data: &[SampleAllocation],
 		sample_index: usize,
 		do_portamento: bool,
@@ -1977,14 +1987,40 @@ impl<'a> Channel<'a>
 		// Clear the new sample value
 		self.new_sample = 0;
 		// Bounds check the sample index
-		if !mix_state.has_instruments && sample_index > samples.len() {
+		if (mix_state.has_instruments && sample_index > instruments.len()) ||
+			(!mix_state.has_instruments && sample_index > samples.len())
+		{
 			return;
 		}
-		// Lookup the instrument and sample
-		let _note = self.note;
+		// If the module uses instruments, use them
+		let instrument = if mix_state.has_instruments {
+			Some(instruments[sample_index].clone())
+		} else {
+			None
+		};
 		// If we have an instrument, and a valid note, look up its sample
-		// Otherwise grab the sample normally
-		let sample = Some(samples[sample_index].clone());
+		let sample = if let Some(instrument) = &instrument &&
+			(1..=128).contains(&self.note)
+		{
+			// Ask the instrument what acutal note and sample should be played
+			let (note, sample_index) = instrument.map_note(self.note);
+			// If the note is a note cut or note off, we're done
+			if note >= 0xfe {
+				return;
+			}
+			// Otherwise use the sample index to look up the sample to use
+			if sample_index == 0 {
+				None
+			} else {
+				Some(samples[sample_index - 1].clone())
+			}
+		// Otherwise if we have instruments, and this is a note cut or note cut, we're done
+		} else if mix_state.has_instruments && self.note >= 0xfe {
+			return;
+		// Otherwise look up the sample to use normally
+		} else {
+			Some(samples[sample_index].clone())
+		};
 		// Grab the sample's volume, if it's a valid sample
 		self.raw_volume = sample.as_ref().map(|sample| sample.volume()).unwrap_or_default();
 		// If the instrument is different, mark the instrument change
