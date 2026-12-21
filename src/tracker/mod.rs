@@ -695,6 +695,18 @@ impl Default for Header
 	}
 }
 
+impl<'a> PartialEq for dyn Instrument + 'a
+{
+	fn eq(&self, other: &Self) -> bool
+	{
+		let this = self as *const Self;
+		let other = other as *const Self;
+		std::ptr::addr_eq(this, other)
+	}
+}
+
+impl Eq for dyn Instrument {}
+
 impl Instrument for InstrumentOld
 {
 	fn data_index(&self) -> usize

@@ -43,7 +43,7 @@ pub struct Channel<'a>
 	auto_vibrato_depth: u16,
 	auto_vibrato_position: u8,
 	sample: Option<Rc<dyn Sample + 'a>>,
-	// instrument
+	instrument: Option<Rc<dyn Instrument + 'a>>,
 	fine_tune: u8,
 	panning_slide: u8,
 	pub raw_panning: u16,
@@ -2023,8 +2023,11 @@ impl<'a> Channel<'a>
 		};
 		// Grab the sample's volume, if it's a valid sample
 		self.raw_volume = sample.as_ref().map(|sample| sample.volume()).unwrap_or_default();
-		// If the instrument is different, mark the instrument change
-		let _instrument_changed = false;
+		// Take note if the instrument changed because of the above
+		let instrument_changed = self.instrument != instrument;
+		if instrument_changed {
+			self.instrument = instrument.clone();
+		}
 		// If we've a valid sample, extract the sample volume and panning from it
 		if let Some(sample) = sample.as_ref() {
 			// If we have a valid instrument
@@ -2214,6 +2217,7 @@ impl Default for Channel<'_>
 			auto_vibrato_depth: 0,
 			auto_vibrato_position: 0,
 			sample: None,
+			instrument: None,
 			fine_tune: 0,
 			panning_slide: 0,
 			raw_panning: 0,
