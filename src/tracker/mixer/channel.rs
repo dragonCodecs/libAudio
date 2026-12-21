@@ -738,7 +738,7 @@ impl<'a> Channel<'a>
 					);
 				}
 				// Followed by a note change
-				self.note_change(mix_state, sample_data, note, do_portamento);
+				self.note_change(mix_state, samples, sample_data, note, do_portamento);
 			}
 			// Handle volume change volume effects
 			if self.row_volume_effect == VolumeEffect::Volume {
@@ -751,12 +751,13 @@ impl<'a> Channel<'a>
 				self.flags |= ChannelFlags::FastVolumeRamp;
 			}
 		}
-		self.apply_effects(mix_state, sample_data, self.row_param, break_row, position_jump)
+		self.apply_effects(mix_state, samples, sample_data, self.row_param, break_row, position_jump)
 	}
 
 	fn apply_effects(
 		&mut self,
 		mix_state: &mut MixState,
+		samples: &[Rc<dyn Sample + 'a>],
 		sample_data: &[SampleAllocation],
 		param: u8,
 		break_row: &mut Option<u16>,
@@ -823,10 +824,10 @@ impl<'a> Channel<'a>
 			Effect::PatternBreak => *break_row = Some(param as u16),
 			// If this is the first tick on the row, apply the speed change
 			Effect::Speed if mix_state.is_first_tick() => mix_state.apply_speed(param),
-			Effect::ModExtended(effect) => self.apply_mod_extended(mix_state, sample_data, effect),
+			Effect::ModExtended(effect) => self.apply_mod_extended(mix_state, samples, sample_data, effect),
 			// If the parameter's not 0 and the tick count's a multiple of the parameter, apply retrigger
 			Effect::Retrigger if param != 0 && mix_state.tick_count.is_multiple_of(param as u32) => {
-				self.note_change(mix_state, sample_data, self.new_note, false);
+				self.note_change(mix_state, samples, sample_data, self.new_note, false);
 			},
 			// If this is the first tick on the row, apply the tempo change
 			Effect::Tempo if mix_state.is_first_tick() => mix_state.apply_tempo(param),
@@ -871,7 +872,13 @@ impl<'a> Channel<'a>
 		}
 	}
 
-	fn apply_mod_extended(&mut self, mix_state: &MixState, sample_data: &[SampleAllocation], effect: EffectMod)
+	fn apply_mod_extended(
+		&mut self,
+		mix_state: &MixState,
+		samples: &[Rc<dyn Sample + 'a>],
+		sample_data: &[SampleAllocation],
+		effect: EffectMod,
+	)
 	{
 		let param = self.row_param;
 
@@ -915,7 +922,7 @@ impl<'a> Channel<'a>
 			EffectMod::TremeloWaveform => self.tremolo_type = param & 0x07,
 			// If the parameter is valid and htis tick is a multiple of it
 			EffectMod::Retrigger if param != 0 && mix_state.tick_count.is_multiple_of(param as u32) => {
-				self.note_change(mix_state, sample_data, self.new_note, false);
+				self.note_change(mix_state, samples, sample_data, self.new_note, false);
 			},
 			// If the parameter is valid and this is the start tick for the effect, apply a fine volume up adjustment
 			EffectMod::FineVolumeUp if param != 0 && mix_state.is_start_tick() => {
@@ -1855,18 +1862,37 @@ impl<'a> Channel<'a>
 	fn note_change(
 		&mut self,
 		mix_state: &MixState,
+		samples: &[Rc<dyn Sample + 'a>],
 		sample_data: &[SampleAllocation],
-		note: u8,
+		mut note: u8,
 		mut handle_portamento: bool,
 	)
 	{
 		// If the note's not valid, we're already done
-		if note == 0 {
+		let sample = if note == 0 {
 			return;
-		}
 		// Otherwise if an instrument is involved on the channel
+		} else if let Some(instrument) = &self.instrument {
+			// Map the note to change to based on the instrument's mapping table
+			let (mapped_note, sample_index) = instrument.map_note(note);
+			// If the sample given back from that is valid, use that in the note change
+			let sample = if (1..=samples.len()).contains(&sample_index) {
+				Some(samples[sample_index - 1].clone())
+			} else {
+				self.sample.clone()
+			};
+			// If that resulted in a valid sample, grab and apply its fine tune and play speed
+			if let Some(sample) = &sample {
+				self.fine_tune = sample.fine_tune();
+				self.c4_speed = sample.c4_speed();
+			}
+			// Update the note to play with the mapped note, and make use of the sample selected
+			note = mapped_note;
+			sample
 		// Otherwise clone the current sample for the channel
-		let sample = self.sample.clone();
+		} else {
+			self.sample.clone()
+		};
 		// If the note is one of the specials
 		let sample = if note >= 128 {
 			// If it's note off or this is not an Impulse Tracker module
@@ -1882,7 +1908,7 @@ impl<'a> Channel<'a>
 				// Apply a note fade to ramp the volume to 0
 				self.flags |= ChannelFlags::NoteFade | ChannelFlags::FastVolumeRamp;
 				// If this is not an Impulse Tracker module or there are instruments
-				if mix_state.module_type != ModuleType::It {
+				if mix_state.module_type != ModuleType::It || mix_state.has_instruments {
 					self.raw_volume = 0;
 				}
 				self.fade_out_volume = 0;
