@@ -164,7 +164,7 @@ impl ImpulseTracker<'_>
 			flags |= EnvelopeFlags::Enabled;
 		}
 		if (raw_flags & (1 << 1)) != 0 {
-			flags |= EnvelopeFlags::VolumeLoop;
+			flags |= EnvelopeFlags::Loop;
 		}
 		if (raw_flags & (1 << 2)) != 0 {
 			flags |= EnvelopeFlags::SustainLoop;
@@ -1016,7 +1016,7 @@ impl Envelope
 			flags |= EnvelopeFlags::Enabled;
 		}
 		if (raw_flags & (1 << 1)) != 0 {
-			flags |= EnvelopeFlags::VolumeLoop;
+			flags |= EnvelopeFlags::Loop;
 		}
 		if (raw_flags & (1 << 2)) != 0 {
 			flags |= EnvelopeFlags::SustainLoop;

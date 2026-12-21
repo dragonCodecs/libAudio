@@ -178,6 +178,8 @@ pub trait Instrument
 	#[must_use]
 	fn envelope_carried(&self, kind: EnvelopeKind) -> bool;
 	#[must_use]
+	fn envelope_for(&self, kind: EnvelopeKind) -> &Envelope;
+	#[must_use]
 	fn is_panned(&self) -> bool;
 	#[must_use]
 	fn has_volume(&self) -> bool;
@@ -281,7 +283,7 @@ pub enum EnvelopeKind
 pub enum EnvelopeFlags
 {
 	Enabled = 1 << 0,
-	VolumeLoop = 1 << 1,
+	Loop = 1 << 1,
 	SustainLoop = 1 << 2,
 	Carried = 1 << 3,
 	AsFilterEnvelope = 1 << 7,
@@ -743,6 +745,14 @@ impl Instrument for InstrumentOld
 		}
 	}
 
+	fn envelope_for(&self, kind: EnvelopeKind) -> &Envelope
+	{
+		match kind {
+			EnvelopeKind::Volume => &self.envelope,
+			_ => panic!("Instrument doesn't support non-volume envelopes"),
+		}
+	}
+
 	fn is_panned(&self) -> bool
 	{
 		false
@@ -786,6 +796,11 @@ impl Instrument for InstrumentNew
 		self.envelopes[kind as usize].is_carried()
 	}
 
+	fn envelope_for(&self, kind: EnvelopeKind) -> &Envelope
+	{
+		&self.envelopes[kind as usize]
+	}
+
 	fn is_panned(&self) -> bool
 	{
 		(self.panning & 128) == 0
@@ -814,16 +829,79 @@ impl Instrument for InstrumentNew
 
 impl Envelope
 {
+	#[must_use]
 	fn is_enabled(&self) -> bool
 	{
 		self.flags.contains(EnvelopeFlags::Enabled)
 	}
 
+	#[must_use]
+	fn is_looped(&self) -> bool
+	{
+		self.flags.contains(EnvelopeFlags::Loop)
+	}
+
+	#[must_use]
+	fn is_sustain_looped(&self) -> bool
+	{
+		self.flags.contains(EnvelopeFlags::SustainLoop)
+	}
+
+	#[must_use]
 	fn is_carried(&self) -> bool
 	{
 		self.flags.contains(EnvelopeFlags::Carried)
 	}
 
+	#[must_use]
+	fn has_nodes(&self) -> bool
+	{
+		self.node_count != 0
+	}
+
+	#[must_use]
+	fn is_at_end(&self, current_tick: u16) -> bool
+	{
+		current_tick > self.last_tick()
+	}
+
+	#[must_use]
+	fn is_zero_loop(&self) -> bool
+	{
+		self.loop_begin == self.loop_end
+	}
+
+	#[must_use]
+	fn loop_begin(&self) -> u16
+	{
+		self.nodes[self.loop_begin as usize].tick
+	}
+
+	#[must_use]
+	fn loop_end(&self) -> u16
+	{
+		self.nodes[self.loop_end as usize].tick
+	}
+
+	#[must_use]
+	fn sustain_loop_begin(&self) -> u16
+	{
+		self.nodes[self.sustain_loop_begin as usize].tick
+	}
+
+	#[must_use]
+	fn sustain_loop_end(&self) -> u16
+	{
+		self.nodes[self.sustain_loop_end as usize].tick
+	}
+
+	#[must_use]
+	fn last_tick(&self) -> u16
+	{
+		self.nodes[self.node_count as usize - 1].tick
+	}
+
+	#[must_use]
 	fn apply(&self, current_tick: u16) -> u8
 	{
 		// Find the first node who's tick value is less than or equal the current tick,

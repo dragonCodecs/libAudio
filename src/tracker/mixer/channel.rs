@@ -1173,13 +1173,63 @@ impl<'a> Channel<'a>
 		}
 	}
 
-	fn apply_volume_envelope(&mut self, _mix_state: &MixState, volume: u16) -> u16
+	fn apply_volume_envelope(&mut self, mix_state: &MixState, volume: u16) -> u16
 	{
 		// If this channel doesn't have an assigned instrument, there's nothing to do
-		if true {
+		let envelope = if let Some(instrument) = &self.instrument {
+			// Grab the volume envelope as we have a valid instrument
+			instrument.envelope_for(EnvelopeKind::Volume)
+		} else {
+			return volume;
+		};
+		// Otherwise, if the volume envelope isn't enabled or doesn't have nodes, we can't do much else
+		if !envelope.is_enabled() || !envelope.has_nodes() {
 			return volume;
 		}
-		todo!()
+		// Apply the volume envelope and get a new multiplier value
+		let value = envelope.apply(self.envelop_volume_position);
+		// Calculate the resulting volume to use and step the envelope position
+		let volume = muldiv_u32(volume as u32, value as u32, 1 << 6) as u16;
+		let volume = volume.clip(0, 128);
+		self.envelop_volume_position += 1;
+		// If the envelope is looped, check and see if we need to handle that
+		if envelope.is_looped() {
+			// Check if the position is at the loop end
+			let end_tick = envelope.loop_end() + 1;
+			if self.envelop_volume_position == end_tick {
+				// It is, so reset back to the loop start and check if this was for a 0-length loop
+				self.envelop_volume_position = envelope.loop_begin();
+				if envelope.is_zero_loop() && envelope.apply(self.envelop_volume_position) == 0 {
+					// Mark the note to be faded out to 0
+					self.flags |= ChannelFlags::NoteFade;
+					self.fade_out_volume = 0;
+				}
+			}
+		}
+		// Next if this envelope has a sustain loop, and the node is not yet released
+		if envelope.is_sustain_looped() && !self.flags.contains(ChannelFlags::NoteOff) {
+			// Check if the position is at the sustain loop end
+			let end_tick = envelope.sustain_loop_end() + 1;
+			if self.envelop_volume_position == end_tick {
+				// It is, so reset back to the loop start
+				self.envelop_volume_position = envelope.sustain_loop_begin();
+			}
+		// Otherwise if we're at the end of the envelope
+		} else if envelope.is_at_end(self.envelop_volume_position) {
+			// If this is an Impulse Tracker module or a Note Off has been triggered, fade the note out
+			if mix_state.module_type == ModuleType::It || self.flags.contains(ChannelFlags::NoteOff) {
+				self.flags |= ChannelFlags::NoteFade;
+			}
+			// Grab the position of the final tick and check if it also marks the note for fade
+			self.envelop_volume_position = envelope.last_tick();
+			if envelope.apply(self.envelop_volume_position) == 0 {
+				self.flags |= ChannelFlags::NoteFade;
+				self.fade_out_volume = 0;
+				return 0;
+			}
+		}
+		// Having adjusted envelope processing state, return the volume calculated
+		volume
 	}
 
 	fn apply_panning_envelope(&mut self)
@@ -1971,7 +2021,8 @@ impl<'a> Channel<'a>
 				return;
 			}
 		}
-		todo!()
+		// XXX: Actually need to flesh this out..
+		return;
 	}
 
 	fn sample_change(
@@ -2121,6 +2172,7 @@ impl<'a> Channel<'a>
 				ChannelFlags::Loop |
 				ChannelFlags::SustainLoop |
 				ChannelFlags::PingPongLoop);
+			// TODO: Handle volume and panning swing..
 		}
 		// Mark if this sample has a loop of some kind
 		if sample.is_sustain_looped() || sample.is_looped() {
