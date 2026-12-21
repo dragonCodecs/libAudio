@@ -236,18 +236,18 @@ fn apply_arpeggio()
 	assert_eq!(channel.arpeggio, 0);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Check that applying an arpeggio with a 0 parameter, on a Protracker module, doens't work
-	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x00, &mut break_row, &mut position_jump);
 	assert_eq!(channel.arpeggio, 0);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Now switch to Scream Tracker 3 mode and retry with the parameter preset
 	mix_state.module_type = ModuleType::S3m;
 	channel.arpeggio = 0x35;
-	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x00, &mut break_row, &mut position_jump);
 	assert_eq!(channel.arpeggio, 0x35);
 	assert_eq!(channel.flags, ChannelFlags::Arpeggio);
 	// Now try actually setting the arpeggio normally
 	channel.flags = ChannelFlags::none();
-	channel.apply_effects(&mut mix_state, &[], 0x16, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x16, &mut break_row, &mut position_jump);
 	assert_eq!(channel.arpeggio, 0x16);
 	assert_eq!(channel.flags, ChannelFlags::Arpeggio);
 }
@@ -267,27 +267,27 @@ fn apply_portamento_up()
 	let mut break_row = None;
 	let mut position_jump = None;
 	// Verify that a portamento up with a 0 parameter is ignored in Protracker module mode
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 1);
 	// Verify that the effect parameter is stored but not acted on when on-or-before the starting tick for the effect
-	channel.apply_effects(&mut mix_state, &[], 10, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 10, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 10);
 	assert_eq!(channel.period, 1024);
 	// Now try applying it again, but this time after the starting tick
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 10, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 10, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 10);
 	assert_eq!(channel.period, 984);
 	// Now try applying another, but this time that will take us below the minimum period allowed
 	channel.period = 60;
-	channel.apply_effects(&mut mix_state, &[], 5, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 5, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 5);
 	assert_eq!(channel.period, 56);
 	// And another in Impulse Tracker mode which should also cause note fade
 	mix_state.module_type = ModuleType::It;
 	assert_eq!(channel.flags, ChannelFlags::none());
 	assert_eq!(channel.fade_out_volume, 64);
-	channel.apply_effects(&mut mix_state, &[], 5, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 5, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 5);
 	assert_eq!(channel.period, 56);
 	assert_eq!(channel.flags, ChannelFlags::NoteFade);
@@ -296,48 +296,48 @@ fn apply_portamento_up()
 	mix_state.header_flags = HeaderFlags::LinearSlides;
 	channel.period = 4000;
 	channel.flags = ChannelFlags::none();
-	channel.apply_effects(&mut mix_state, &[], 2, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 2, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 2);
 	assert_eq!(channel.period, 3972);
 	// Switch over into Impulse Tracker mode and apply a fine portamento slide
 	mix_state.header_flags = HeaderFlags::none();
 	mix_state.tick_count = 0;
-	channel.apply_effects(&mut mix_state, &[], 0xf0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xf0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xf0);
 	assert_eq!(channel.period, 3972);
 	// And another that actually does something
-	channel.apply_effects(&mut mix_state, &[], 0xf1, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xf1, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xf1);
 	assert_eq!(channel.period, 3968);
 	// Now with linear slides, re-using the effects parameters from before
 	mix_state.header_flags = HeaderFlags::LinearSlides;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xf1);
 	assert_eq!(channel.period, 3954);
 	// Now try that again with an extra fine portamento slide
 	mix_state.header_flags = HeaderFlags::none();
-	channel.apply_effects(&mut mix_state, &[], 0xe0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xe0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xe0);
 	assert_eq!(channel.period, 3954);
 	// And another that actually does something
-	channel.apply_effects(&mut mix_state, &[], 0xe1, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xe1, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xe1);
 	assert_eq!(channel.period, 3953);
 	// Now with linear slides, re-using the effects parameters from before
 	mix_state.header_flags = HeaderFlags::LinearSlides;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xe1);
 	assert_eq!(channel.period, 3950);
 	// Apply a fine portamento that takes us below minimum and validate bounding works
 	mix_state.header_flags = HeaderFlags::none();
 	channel.period = 60;
-	channel.apply_effects(&mut mix_state, &[], 0xf8, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xf8, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xf8);
 	assert_eq!(channel.period, 56);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Same again, but for extra fine
 	channel.period = 60;
-	channel.apply_effects(&mut mix_state, &[], 0xe8, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xe8, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xe8);
 	assert_eq!(channel.period, 56);
 	assert_eq!(channel.flags, ChannelFlags::none());
@@ -358,27 +358,27 @@ fn apply_portamento_down()
 	let mut break_row = None;
 	let mut position_jump = None;
 	// Verify that a portamento up with a 0 parameter is ignored in Protracker module mode
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 1);
 	// Verify that the effect parameter is stored but not acted on when on-or-before the starting tick for the effect
-	channel.apply_effects(&mut mix_state, &[], 10, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 10, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 10);
 	assert_eq!(channel.period, 1024);
 	// Now try applying it again, but this time after the starting tick
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 10, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 10, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 10);
 	assert_eq!(channel.period, 1064);
 	// Now try applying another, but this time that will take us above the maximum period allowed
 	channel.period = 7036;
-	channel.apply_effects(&mut mix_state, &[], 5, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 5, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 5);
 	assert_eq!(channel.period, 7040);
 	// And another in Impulse Tracker mode which should also cause note fade
 	mix_state.module_type = ModuleType::It;
 	assert_eq!(channel.flags, ChannelFlags::none());
 	assert_eq!(channel.fade_out_volume, 64);
-	channel.apply_effects(&mut mix_state, &[], 5, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 5, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 5);
 	assert_eq!(channel.period, 7040);
 	assert_eq!(channel.flags, ChannelFlags::NoteFade);
@@ -387,48 +387,48 @@ fn apply_portamento_down()
 	mix_state.header_flags = HeaderFlags::LinearSlides;
 	channel.period = 4000;
 	channel.flags = ChannelFlags::none();
-	channel.apply_effects(&mut mix_state, &[], 2, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 2, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 2);
 	assert_eq!(channel.period, 4029);
 	// Switch over into Impulse Tracker mode and apply a fine portamento slide
 	mix_state.header_flags = HeaderFlags::none();
 	mix_state.tick_count = 0;
-	channel.apply_effects(&mut mix_state, &[], 0xf0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xf0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xf0);
 	assert_eq!(channel.period, 4029);
 	// And another that actually does something
-	channel.apply_effects(&mut mix_state, &[], 0xf1, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xf1, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xf1);
 	assert_eq!(channel.period, 4033);
 	// Now with linear slides, re-using the effects parameters from before
 	mix_state.header_flags = HeaderFlags::LinearSlides;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xf1);
 	assert_eq!(channel.period, 4048);
 	// Now try that again with an extra fine portamento slide
 	mix_state.header_flags = HeaderFlags::none();
-	channel.apply_effects(&mut mix_state, &[], 0xe0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xe0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xe0);
 	assert_eq!(channel.period, 4048);
 	// And another that actually does something
-	channel.apply_effects(&mut mix_state, &[], 0xe1, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xe1, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xe1);
 	assert_eq!(channel.period, 4049);
 	// Now with linear slides, re-using the effects parameters from before
 	mix_state.header_flags = HeaderFlags::LinearSlides;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xe1);
 	assert_eq!(channel.period, 4053);
 	// Apply a fine portamento that takes us above maximum and validate bounding works
 	mix_state.header_flags = HeaderFlags::none();
 	channel.period = 7036;
-	channel.apply_effects(&mut mix_state, &[], 0xf8, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xf8, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xf8);
 	assert_eq!(channel.period, 7040);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Same again, but for extra fine
 	channel.period = 7036;
-	channel.apply_effects(&mut mix_state, &[], 0xe8, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xe8, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento, 0xe8);
 	assert_eq!(channel.period, 7040);
 	assert_eq!(channel.flags, ChannelFlags::none());
@@ -449,43 +449,43 @@ fn apply_tone_portamento()
 	let mut position_jump = None;
 	// With the channel set to portamento down, run one on the start tick and check flags are right
 	assert_eq!(channel.flags, ChannelFlags::none());
-	channel.apply_effects(&mut mix_state, &[], 10, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 10, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento_slide, 10);
 	assert_eq!(channel.period, 4000);
 	assert_eq!(channel.flags, ChannelFlags::Portamento);
 	// Now try again with the parameter set to 0 and check we re-use the last one's parameter,
 	// but actually do it as we run on a later tick
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento_slide, 10);
 	assert_eq!(channel.period, 4040);
 	// Try one more but this time with fine slides enabled
 	mix_state.header_flags = HeaderFlags::LinearSlides;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento_slide, 10);
 	assert_eq!(channel.period, 4189);
 	// Re-disable fine slides and set the target for a little less than the distance traversed
 	mix_state.header_flags = HeaderFlags::none();
 	channel.portamento_target = 4200;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento_slide, 10);
 	assert_eq!(channel.period, 4200);
 	// Now setup for portamento up, using exactly the same slide parameters as before
 	mix_state.header_flags = HeaderFlags::none();
 	channel.period = 4000;
 	channel.portamento_target = 3000;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento_slide, 10);
 	assert_eq!(channel.period, 3960);
 	// Try one more but this time with fine slides enabled
 	mix_state.header_flags = HeaderFlags::LinearSlides;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento_slide, 10);
 	assert_eq!(channel.period, 3820);
 	// Re-disable fine slides and set the target for a little less than the distance traversed
 	mix_state.header_flags = HeaderFlags::none();
 	channel.portamento_target = 3800;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.portamento_slide, 10);
 	assert_eq!(channel.period, 3800);
 }
@@ -505,13 +505,13 @@ fn apply_vibrato()
 	assert_eq!(channel.vibrato_speed, 0);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Check to see if applying vibrato works
-	channel.apply_effects(&mut mix_state, &[], 0x63, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x63, &mut break_row, &mut position_jump);
 	assert_eq!(channel.vibrato_depth, 12);
 	assert_eq!(channel.vibrato_speed, 6);
 	assert_eq!(channel.flags, ChannelFlags::Vibrato);
 	// And check to see that trying to re-use the effect settings works
 	channel.flags = ChannelFlags::none();
-	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x00, &mut break_row, &mut position_jump);
 	assert_eq!(channel.vibrato_depth, 12);
 	assert_eq!(channel.vibrato_speed, 6);
 	assert_eq!(channel.flags, ChannelFlags::Vibrato);
@@ -534,14 +534,14 @@ fn apply_tone_portamento_volume()
 	let mut position_jump = None;
 	// Run a pure tone portamento first
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x00, &mut break_row, &mut position_jump);
 	assert_eq!(channel.sample_volume_slide, 0x00);
 	assert_eq!(channel.portamento_slide, 0x01);
 	assert_eq!(channel.raw_volume, 64);
 	assert_eq!(channel.period, 3996);
 	assert_eq!(channel.flags, ChannelFlags::Portamento);
 	// Now do a volume slide one
-	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x01, &mut break_row, &mut position_jump);
 	assert_eq!(channel.sample_volume_slide, 0x01);
 	assert_eq!(channel.portamento_slide, 0x01);
 	assert_eq!(channel.raw_volume, 62);
@@ -564,7 +564,7 @@ fn apply_tone_portamento_volume_up()
 	let mut break_row = None;
 	let mut position_jump = None;
 	// Try running a slide w/ volume up on the starting tick and make sure it does nothing than save parameters
-	channel.apply_effects(&mut mix_state, &[], 0x11, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x11, &mut break_row, &mut position_jump);
 	assert_eq!(channel.sample_volume_slide, 0x10);
 	assert_eq!(channel.portamento_slide, 0x01);
 	assert_eq!(channel.raw_volume, 64);
@@ -572,7 +572,7 @@ fn apply_tone_portamento_volume_up()
 	assert_eq!(channel.flags, ChannelFlags::Portamento);
 	// Now re-run the command with a 0 parameter to make sure it does recall and applies everything properly
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.sample_volume_slide, 0x10);
 	assert_eq!(channel.portamento_slide, 0x01);
 	assert_eq!(channel.raw_volume, 66);
@@ -595,7 +595,7 @@ fn apply_tone_portamento_volume_down()
 	let mut break_row = None;
 	let mut position_jump = None;
 	// Try running a slide w/ volume up on the starting tick and make sure it does nothing than save parameters
-	channel.apply_effects(&mut mix_state, &[], 0x11, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x11, &mut break_row, &mut position_jump);
 	assert_eq!(channel.sample_volume_slide, 0x01);
 	assert_eq!(channel.portamento_slide, 0x01);
 	assert_eq!(channel.raw_volume, 64);
@@ -603,7 +603,7 @@ fn apply_tone_portamento_volume_down()
 	assert_eq!(channel.flags, ChannelFlags::Portamento);
 	// Now re-run the command with a 0 parameter to make sure it does recall and applies everything properly
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.sample_volume_slide, 0x01);
 	assert_eq!(channel.portamento_slide, 0x01);
 	assert_eq!(channel.raw_volume, 62);
@@ -625,20 +625,20 @@ fn apply_vibrato_volume()
 	let mut position_jump = None;
 	// Check that applying vibrato volume on a tick after the start tick only marks for vibrato for a 0 parameter
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 64);
 	assert_eq!(channel.flags, ChannelFlags::Vibrato);
 	// And that it does nothing more on the starting tick with a valid parameter
 	mix_state.tick_count = 0;
-	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x01, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 64);
 	assert_eq!(channel.flags, ChannelFlags::Vibrato);
 	// But that it applies properly otherwise
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x01, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 62);
 	assert_eq!(channel.flags, ChannelFlags::Vibrato | ChannelFlags::FastVolumeRamp);
-	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x10, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 64);
 	assert_eq!(channel.flags, ChannelFlags::Vibrato | ChannelFlags::FastVolumeRamp);
 }
@@ -658,13 +658,13 @@ fn apply_tremolo()
 	assert_eq!(channel.tremolo_speed, 0);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Check to see if applying tremolo works
-	channel.apply_effects(&mut mix_state, &[], 0x63, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x63, &mut break_row, &mut position_jump);
 	assert_eq!(channel.tremolo_depth, 3);
 	assert_eq!(channel.tremolo_speed, 6);
 	assert_eq!(channel.flags, ChannelFlags::Tremolo);
 	// And check to see that trying to re-use the effect settings works
 	channel.flags = ChannelFlags::none();
-	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x00, &mut break_row, &mut position_jump);
 	assert_eq!(channel.tremolo_depth, 3);
 	assert_eq!(channel.tremolo_speed, 6);
 	assert_eq!(channel.flags, ChannelFlags::Tremolo);
@@ -684,23 +684,23 @@ fn apply_offset()
 	assert_eq!(channel.position_high, 0);
 	assert_eq!(channel.position_low, 0);
 	// Start by trying to apply the effect with the channel not having a valid length
-	channel.apply_effects(&mut mix_state, &[], 0x1c, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x1c, &mut break_row, &mut position_jump);
 	assert_eq!(channel.position_high, 0);
 	assert_eq!(channel.position_low, 0);
 	// Now try with the length set to something less than the offset
 	channel.length = 0x00000ca7;
-	channel.apply_effects(&mut mix_state, &[], 0x1c, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x1c, &mut break_row, &mut position_jump);
 	assert_eq!(channel.position_high, 0x00000ca7);
 	assert_eq!(channel.position_low, 0);
 	// Try again with the length more but with the current tick not the start tick
 	channel.length = 0xcafef00d;
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0x1c, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x1c, &mut break_row, &mut position_jump);
 	assert_eq!(channel.position_high, 0x00000ca7);
 	assert_eq!(channel.position_low, 0);
 	// And finally again but this time with the length more than the offset on the start tick
 	mix_state.tick_count = 0;
-	channel.apply_effects(&mut mix_state, &[], 0x1c, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x1c, &mut break_row, &mut position_jump);
 	assert_eq!(channel.position_high, 0x00001c00);
 	assert_eq!(channel.position_low, 0);
 }
@@ -718,72 +718,72 @@ fn apply_sample_volume_slide()
 	let mut break_row = None;
 	let mut position_jump = None;
 	// Apply a volume slide down and validate it gets ignored because we're on the start tick
-	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x01, &mut break_row, &mut position_jump);
 	assert_eq!(channel.sample_volume_slide, 0x01);
 	assert_eq!(channel.raw_volume, 64);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Try again on the second tick of the row
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x01, &mut break_row, &mut position_jump);
 	assert_eq!(channel.sample_volume_slide, 0x01);
 	assert_eq!(channel.raw_volume, 62);
 	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
 	// Now do a slide up for the same
-	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x10, &mut break_row, &mut position_jump);
 	assert_eq!(channel.sample_volume_slide, 0x10);
 	assert_eq!(channel.raw_volume, 64);
 	// Next, switch into Impulse Tracker mode and apply a fine slide up
 	mix_state.module_type = ModuleType::It;
 	mix_state.tick_count = 0;
 	channel.flags = ChannelFlags::none();
-	channel.apply_effects(&mut mix_state, &[], 0x1f, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x1f, &mut break_row, &mut position_jump);
 	assert_eq!(channel.sample_volume_slide, 0x1f);
 	assert_eq!(channel.fine_sample_volume_slide, 0x01);
 	assert_eq!(channel.raw_volume, 66);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Then back down
-	channel.apply_effects(&mut mix_state, &[], 0xf1, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xf1, &mut break_row, &mut position_jump);
 	assert_eq!(channel.sample_volume_slide, 0xf1);
 	assert_eq!(channel.fine_sample_volume_slide, 0x01);
 	assert_eq!(channel.raw_volume, 64);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Check those both get ignored after the start tick
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0x1f, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x1f, &mut break_row, &mut position_jump);
 	assert_eq!(channel.sample_volume_slide, 0x1f);
 	assert_eq!(channel.fine_sample_volume_slide, 0x01);
 	assert_eq!(channel.raw_volume, 64);
-	channel.apply_effects(&mut mix_state, &[], 0xf1, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xf1, &mut break_row, &mut position_jump);
 	assert_eq!(channel.sample_volume_slide, 0xf1);
 	assert_eq!(channel.fine_sample_volume_slide, 0x01);
 	assert_eq!(channel.raw_volume, 64);
 	// Try to apply a 0 amount fine slide down without fast slides
 	mix_state.tick_count = 0;
-	channel.apply_effects(&mut mix_state, &[], 0x0f, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x0f, &mut break_row, &mut position_jump);
 	assert_eq!(channel.sample_volume_slide, 0x0f);
 	assert_eq!(channel.raw_volume, 34);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Then re-apply it via a 0 parameter on the second tick and validate it steps by 30
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x00, &mut break_row, &mut position_jump);
 	assert_eq!(channel.sample_volume_slide, 0x0f);
 	assert_eq!(channel.raw_volume, 4);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Try to apply a 0 amount fine slide up without fast slides
 	mix_state.tick_count = 0;
-	channel.apply_effects(&mut mix_state, &[], 0xf0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xf0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.sample_volume_slide, 0xf0);
 	assert_eq!(channel.raw_volume, 34);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Then re-apply it via a 0 parameter on the second tick and validate it steps by 30
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x00, &mut break_row, &mut position_jump);
 	assert_eq!(channel.sample_volume_slide, 0xf0);
 	assert_eq!(channel.raw_volume, 64);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Finally, switch back to Protracker mode and validate applying a neither-up-nor-down slide does nothing
 	mix_state.module_type = ModuleType::Mod;
-	channel.apply_effects(&mut mix_state, &[], 0x11, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x11, &mut break_row, &mut position_jump);
 	assert_eq!(channel.sample_volume_slide, 0x11);
 	assert_eq!(channel.raw_volume, 64);
 	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
@@ -801,46 +801,46 @@ fn apply_channel_volume_slide()
 	let mut break_row = None;
 	let mut position_jump = None;
 	// Start by trying to apply a slide down on the first tick
-	channel.apply_effects(&mut mix_state, &[], 0xf1, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xf1, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume_slide, 0xf1);
 	assert_eq!(channel.channel_volume, 63);
 	// Then on the second tick using parameter recall, validating it does nothing
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x00, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume_slide, 0xf1);
 	assert_eq!(channel.channel_volume, 63);
 	// Then back up, same setup
 	mix_state.tick_count = 0;
-	channel.apply_effects(&mut mix_state, &[], 0x1f, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x1f, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume_slide, 0x1f);
 	assert_eq!(channel.channel_volume, 64);
 	// And second tick using parameter recall, validating it does nothing
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x00, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume_slide, 0x1f);
 	assert_eq!(channel.channel_volume, 64);
 	// Check normal slides work - does nothing on first tick, works after
 	mix_state.tick_count = 0;
-	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x01, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume_slide, 0x01);
 	assert_eq!(channel.channel_volume, 64);
-	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x10, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume_slide, 0x10);
 	assert_eq!(channel.channel_volume, 64);
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x01, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume_slide, 0x01);
 	assert_eq!(channel.channel_volume, 63);
-	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x10, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume_slide, 0x10);
 	assert_eq!(channel.channel_volume, 64);
 	// Test what happens if we try to go over the max channel volume
-	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x10, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume_slide, 0x10);
 	assert_eq!(channel.channel_volume, 64);
 	// And below the minimum
 	channel.channel_volume = 0;
-	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x01, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume_slide, 0x01);
 	assert_eq!(channel.channel_volume, 0);
 }
@@ -857,47 +857,47 @@ fn apply_global_volume_slide()
 	let mut break_row = None;
 	let mut position_jump = None;
 	// Start by trying to apply a slide down on the first tick
-	channel.apply_effects(&mut mix_state, &[], 0xf1, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xf1, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.global_volume_slide, 0xf1);
 	assert_eq!(mix_state.global_volume, 63);
 	// Then on the second tick using parameter recall, validating it does nothing
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x00, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.global_volume_slide, 0xf1);
 	assert_eq!(mix_state.global_volume, 63);
 	// Then back up, same setup
 	mix_state.tick_count = 0;
-	channel.apply_effects(&mut mix_state, &[], 0x1f, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x1f, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.global_volume_slide, 0x1f);
 	assert_eq!(mix_state.global_volume, 64);
 	// And second tick using parameter recall, validating it does nothing
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x00, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.global_volume_slide, 0x1f);
 	assert_eq!(mix_state.global_volume, 64);
 	// Check normal slides work - does nothing on first tick, works after
 	mix_state.tick_count = 0;
-	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x01, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.global_volume_slide, 0x01);
 	assert_eq!(mix_state.global_volume, 64);
-	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x10, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.global_volume_slide, 0x10);
 	assert_eq!(mix_state.global_volume, 64);
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x01, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.global_volume_slide, 0x01);
 	assert_eq!(mix_state.global_volume, 63);
-	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x10, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.global_volume_slide, 0x10);
 	assert_eq!(mix_state.global_volume, 64);
 	// Test what happens if we try to go over the max channel volume
 	mix_state.global_volume = 128;
-	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x10, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.global_volume_slide, 0x10);
 	assert_eq!(mix_state.global_volume, 128);
 	// And below the minimum
 	mix_state.global_volume = 0;
-	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x01, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.global_volume_slide, 0x01);
 	assert_eq!(mix_state.global_volume, 0);
 }
@@ -914,7 +914,7 @@ fn apply_position_jump()
 	let mut break_row = None;
 	let mut position_jump = None;
 	// Start by trying to apply the effect with the channel not having a valid length
-	channel.apply_effects(&mut mix_state, &[], 0x5a, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x5a, &mut break_row, &mut position_jump);
 	assert_eq!(position_jump, Some(0x5a));
 }
 
@@ -930,7 +930,7 @@ fn apply_pattern_break()
 	let mut break_row = None;
 	let mut position_jump = None;
 	// Start by trying to apply the effect with the channel not having a valid length
-	channel.apply_effects(&mut mix_state, &[], 0x0f, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x0f, &mut break_row, &mut position_jump);
 	assert_eq!(break_row, Some(0x0f));
 }
 
@@ -947,21 +947,21 @@ fn apply_speed()
 	let mut position_jump = None;
 	assert_eq!(mix_state.speed, 6);
 	// Start by trying to set the speed to 0
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.speed, 6);
 	// Now adjust it up to 8
-	channel.apply_effects(&mut mix_state, &[], 8, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 8, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.speed, 8);
 	// Try and set it to more than the max for a Protracker module
-	channel.apply_effects(&mut mix_state, &[], 128, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 128, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.speed, 8);
 	// Now switch to Impulse Tracker mode and try again
 	mix_state.module_type = ModuleType::It;
-	channel.apply_effects(&mut mix_state, &[], 128, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 128, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.speed, 128);
 	// Scream Tracker 3 should also apply the same hightened limits
 	mix_state.module_type = ModuleType::S3m;
-	channel.apply_effects(&mut mix_state, &[], 192, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 192, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.speed, 192);
 }
 
@@ -978,25 +978,25 @@ fn apply_modex_fine_portamento_up()
 	let mut position_jump = None;
 	// Start by checking that a portamento up on a 0 period note is ignored
 	channel.row_param = 1;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.period, 0);
 	// Then check that a portamento up of 0 is ignored
 	channel.period = 4000;
 	channel.row_param = 0;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.period, 4000);
 	// Next check that a non-zero portamento works but only on the first tick
 	channel.row_param = 1;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.period, 3996);
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.period, 3996);
 	// And that trying to go below the minimum period clamps
 	mix_state.tick_count = 0;
 	channel.period = 60;
 	channel.row_param = 15;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.period, 56);
 }
 
@@ -1013,25 +1013,25 @@ fn apply_modex_fine_portamento_down()
 	let mut position_jump = None;
 	// Start by checking that a portamento up on a 0 period note is ignored
 	channel.row_param = 1;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.period, 0);
 	// Then check that a portamento up of 0 is ignored
 	channel.period = 4000;
 	channel.row_param = 0;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.period, 4000);
 	// Next check that a non-zero portamento works but only on the first tick
 	channel.row_param = 1;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.period, 4004);
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.period, 4004);
 	// And that trying to go below the minimum period clamps
 	mix_state.tick_count = 0;
 	channel.period = 7036;
 	channel.row_param = 15;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.period, 7040);
 }
 
@@ -1048,19 +1048,19 @@ fn apply_modex_glissando()
 	let mut position_jump = None;
 	// Enable the glissando effect
 	channel.row_param = 1;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.flags, ChannelFlags::Glissando);
 	// Provide something that's not 0 or 1 and check it's a no-op
 	channel.row_param = 2;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.flags, ChannelFlags::Glissando);
 	// Disable the glissando effect
 	channel.row_param = 0;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Provide something that's not 0 or 1 and check it's a no-op
 	channel.row_param = 2;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.flags, ChannelFlags::none());
 }
 
@@ -1077,15 +1077,15 @@ fn apply_modex_vibrato_waveform()
 	let mut position_jump = None;
 	// Try setting the waveform to something higher than the max, checking it's set modulo
 	channel.row_param = 15;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.vibrato_type, 7);
 	// Try setting a normal wavform value
 	channel.row_param = 4;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.vibrato_type, 4);
 	// And that setting 0 works
 	channel.row_param = 0;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.vibrato_type, 0);
 }
 
@@ -1104,7 +1104,7 @@ fn apply_modex_finetune()
 	let mut position_jump = None;
 	// Try to set the fine tuning on the start tick and verify it works even for a 0 period note
 	channel.row_param = 3;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.c4_speed, 8046);
 	assert_eq!(channel.fine_tune, 3);
 	assert_eq!(channel.period, 0);
@@ -1112,7 +1112,7 @@ fn apply_modex_finetune()
 	channel.period = 4000;
 	channel.note = 60;
 	channel.row_param = 6;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.c4_speed, 8232);
 	assert_eq!(channel.fine_tune, 6);
 	assert_eq!(channel.period, 1736);
@@ -1131,15 +1131,15 @@ fn apply_modex_tremolo_waveform()
 	let mut position_jump = None;
 	// Try setting the waveform to something higher than the max, checking it's set modulo
 	channel.row_param = 15;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.tremolo_type, 7);
 	// Try setting a normal wavform value
 	channel.row_param = 4;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.tremolo_type, 4);
 	// And that setting 0 works
 	channel.row_param = 0;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.tremolo_type, 0);
 }
 
@@ -1157,14 +1157,14 @@ fn apply_modex_fine_volume_up()
 	let mut position_jump = None;
 	// Check that applying no change results in.. no change..
 	channel.row_param = 0;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 116);
 	// Test that applying a fine volume tweak works below the max volume
 	channel.row_param = 4;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 124);
 	// And that it properly saturates at max volume
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 128);
 }
 
@@ -1182,14 +1182,14 @@ fn apply_modex_fine_volume_down()
 	let mut position_jump = None;
 	// Check that applying no change results in.. no change..
 	channel.row_param = 0;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 12);
 	// Test that applying a fine volume tweak works below the max volume
 	channel.row_param = 4;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 4);
 	// And that it properly saturates at max volume
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 0);
 }
 
@@ -1207,17 +1207,17 @@ fn apply_modex_cut()
 	let mut position_jump = None;
 	// Set the cut to apply on tick 2, and verify it doesn't apply before then
 	channel.row_param = 2;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 64);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Now set the tick to past it and verify it doesn't apply after
 	mix_state.tick_count = 4;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 64);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Now verify it applies on the correct tick
 	mix_state.tick_count = 2;
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 0);
 	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
 }
@@ -1235,10 +1235,10 @@ fn apply_modex_invert_loop()
 	let mut break_row = None;
 	let mut position_jump = None;
 	// Try to invert the loop once, make sure it's now negative
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.increment.as_i32(), -65536);
 	// And again and make sure it's now positive
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.increment.as_i32(), 65536);
 }
 
@@ -1255,28 +1255,28 @@ fn apply_tempo()
 	let mut position_jump = None;
 	assert_eq!(mix_state.tempo, 125);
 	// Start by trying to reduce the tempo by nothing
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.tempo, 125);
 	// Now by 10
-	channel.apply_effects(&mut mix_state, &[], 5, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 5, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.tempo, 115);
 	// Try and increase it by nothing
-	channel.apply_effects(&mut mix_state, &[], 16, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 16, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.tempo, 115);
 	// And again but this time by 4
-	channel.apply_effects(&mut mix_state, &[], 18, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 18, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.tempo, 119);
 	// Directly set the tempo to 32
-	channel.apply_effects(&mut mix_state, &[], 32, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 32, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.tempo, 32);
 	// Try and reduce it by 2 (should ping back to 32)
-	channel.apply_effects(&mut mix_state, &[], 2, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 2, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.tempo, 32);
 	// Now directly set it to the max
-	channel.apply_effects(&mut mix_state, &[], 255, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 255, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.tempo, 255);
 	// And try to increase it by 2 (should stay stuck at 255)
-	channel.apply_effects(&mut mix_state, &[], 17, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 17, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.tempo, 255);
 }
 
@@ -1295,22 +1295,22 @@ fn apply_volume()
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// First try and change the volume to something more than the max on the wrong tick
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], u8::MAX, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], u8::MAX, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 0);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Then again the same, but on the right tick
 	mix_state.tick_count = 0;
-	channel.apply_effects(&mut mix_state, &[], u8::MAX, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], u8::MAX, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 128);
 	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
 	// Now to something a bit more reasonable
-	channel.apply_effects(&mut mix_state, &[], 32, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 32, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 64);
 	// Then the max
-	channel.apply_effects(&mut mix_state, &[], 64, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 64, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 128);
 	// And finally back to 0
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_volume, 0);
 }
 
@@ -1329,24 +1329,24 @@ fn apply_channel_volume()
 	assert_eq!(channel.channel_volume, 0);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// First try and change the volume to something more than the max
-	channel.apply_effects(&mut mix_state, &[], u8::MAX, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], u8::MAX, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume, 0);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Then the max on the wrong tick
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 64, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 64, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume, 0);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// And again, but on the right tick
 	mix_state.tick_count = 0;
-	channel.apply_effects(&mut mix_state, &[], 64, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 64, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume, 64);
 	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
 	// Now to something a bit more reasonable
-	channel.apply_effects(&mut mix_state, &[], 32, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 32, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume, 32);
 	// And finally back to 0
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.channel_volume, 0);
 }
 
@@ -1362,17 +1362,17 @@ fn apply_global_volume()
 	let mut break_row = None;
 	let mut position_jump = None;
 	// Start by validating that non Impulse Tracker mode requests get doubled
-	channel.apply_effects(&mut mix_state, &[], 32, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 32, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.global_volume, 64);
 	// Now go into Impulse Tracker mode and verify they *aren't* doubled
 	mix_state.module_type = ModuleType::It;
-	channel.apply_effects(&mut mix_state, &[], 32, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 32, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.global_volume, 32);
 	// Now check that asking for more than the max, in either mode, clamps properly
-	channel.apply_effects(&mut mix_state, &[], 192, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 192, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.global_volume, 128);
 	mix_state.module_type = ModuleType::Mod;
-	channel.apply_effects(&mut mix_state, &[], 96, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 96, &mut break_row, &mut position_jump);
 	assert_eq!(mix_state.global_volume, 128);
 }
 
@@ -1389,22 +1389,22 @@ fn apply_panning()
 	let mut position_jump = None;
 	// Try to pan to about mid-way left first in Impulse Tracker mode
 	mix_state.module_type = ModuleType::It;
-	channel.apply_effects(&mut mix_state, &[], 64, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 64, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_panning, 64);
 	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
 	// Try again to mid-way right but on the second tick of the row
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 192, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 192, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_panning, 64);
 	// Now switch to Scream Tracker 3 mode and try again going to mid-way right
 	mix_state.module_type = ModuleType::S3m;
 	mix_state.tick_count = 0;
-	channel.apply_effects(&mut mix_state, &[], 96, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 96, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_panning, 192);
 	// Finally check that > 128 is ignored except for the special marker for surround sound
-	channel.apply_effects(&mut mix_state, &[], 160, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 160, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_panning, 192);
-	channel.apply_effects(&mut mix_state, &[], 164, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 164, &mut break_row, &mut position_jump);
 	assert_eq!(channel.raw_panning, 128);
 	assert_eq!(channel.flags, ChannelFlags::Surround | ChannelFlags::FastVolumeRamp);
 }
@@ -1421,62 +1421,62 @@ fn apply_panning_slide()
 	let mut break_row = None;
 	let mut position_jump = None;
 	// Try to slide panning a little left first on the first tick - this should do nothing
-	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x01, &mut break_row, &mut position_jump);
 	assert_eq!(channel.panning_slide, 0x01);
 	assert_eq!(channel.raw_panning, 128);
 	// Then back right on the first tick
-	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x10, &mut break_row, &mut position_jump);
 	assert_eq!(channel.panning_slide, 0x10);
 	assert_eq!(channel.raw_panning, 128);
 	// Now switch to the second tick and try all that again
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x01, &mut break_row, &mut position_jump);
 	assert_eq!(channel.panning_slide, 0x01);
 	assert_eq!(channel.raw_panning, 124);
-	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x10, &mut break_row, &mut position_jump);
 	assert_eq!(channel.panning_slide, 0x10);
 	assert_eq!(channel.raw_panning, 128);
 	// Now switch into Impulse tracker mode and do a repeat as non-first-tick slides should behave identically
 	mix_state.module_type = ModuleType::It;
 	mix_state.tick_count = 0;
-	channel.apply_effects(&mut mix_state, &[], 0x01, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x01, &mut break_row, &mut position_jump);
 	assert_eq!(channel.panning_slide, 0x01);
 	assert_eq!(channel.raw_panning, 128);
 	mix_state.tick_count = 1;
 	// Check too that parameter recall works properly
-	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x00, &mut break_row, &mut position_jump);
 	assert_eq!(channel.panning_slide, 0x01);
 	assert_eq!(channel.raw_panning, 124);
 	mix_state.tick_count = 0;
-	channel.apply_effects(&mut mix_state, &[], 0x10, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x10, &mut break_row, &mut position_jump);
 	assert_eq!(channel.panning_slide, 0x10);
 	assert_eq!(channel.raw_panning, 124);
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x00, &mut break_row, &mut position_jump);
 	assert_eq!(channel.panning_slide, 0x10);
 	assert_eq!(channel.raw_panning, 128);
 	// Now check first tick slides do nothing after the first tick
-	channel.apply_effects(&mut mix_state, &[], 0x1f, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x1f, &mut break_row, &mut position_jump);
 	assert_eq!(channel.panning_slide, 0x1f);
 	assert_eq!(channel.raw_panning, 128);
-	channel.apply_effects(&mut mix_state, &[], 0xf1, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xf1, &mut break_row, &mut position_jump);
 	assert_eq!(channel.panning_slide, 0xf1);
 	assert_eq!(channel.raw_panning, 128);
 	// And work on the first tick
 	mix_state.tick_count = 0;
-	channel.apply_effects(&mut mix_state, &[], 0x1f, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x1f, &mut break_row, &mut position_jump);
 	assert_eq!(channel.panning_slide, 0x1f);
 	assert_eq!(channel.raw_panning, 132);
-	channel.apply_effects(&mut mix_state, &[], 0xf1, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xf1, &mut break_row, &mut position_jump);
 	assert_eq!(channel.panning_slide, 0xf1);
 	assert_eq!(channel.raw_panning, 128);
 	// Finally, check that bounding works properly
 	channel.raw_panning = 256;
-	channel.apply_effects(&mut mix_state, &[], 0x1f, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x1f, &mut break_row, &mut position_jump);
 	assert_eq!(channel.panning_slide, 0x1f);
 	assert_eq!(channel.raw_panning, 256);
 	channel.raw_panning = 0;
-	channel.apply_effects(&mut mix_state, &[], 0xf1, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0xf1, &mut break_row, &mut position_jump);
 	assert_eq!(channel.panning_slide, 0xf1);
 	assert_eq!(channel.raw_panning, 0);
 }
@@ -1496,13 +1496,13 @@ fn apply_fine_vibrato()
 	assert_eq!(channel.vibrato_speed, 0);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Check to see if applying fine vibrato works
-	channel.apply_effects(&mut mix_state, &[], 0x63, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x63, &mut break_row, &mut position_jump);
 	assert_eq!(channel.vibrato_depth, 3);
 	assert_eq!(channel.vibrato_speed, 6);
 	assert_eq!(channel.flags, ChannelFlags::Vibrato);
 	// And check to see that trying to re-use the effect settings works
 	channel.flags = ChannelFlags::none();
-	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x00, &mut break_row, &mut position_jump);
 	assert_eq!(channel.vibrato_depth, 3);
 	assert_eq!(channel.vibrato_speed, 6);
 	assert_eq!(channel.flags, ChannelFlags::Vibrato);
@@ -1521,17 +1521,17 @@ fn apply_tremor()
 	let mut position_jump = None;
 	// Check that setting a tremor after the first tick fails
 	mix_state.tick_count = 1;
-	channel.apply_effects(&mut mix_state, &[], 1, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 1, &mut break_row, &mut position_jump);
 	assert_eq!(channel.tremor, 0);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// But that setting one on the first tick does
 	mix_state.tick_count = 0;
-	channel.apply_effects(&mut mix_state, &[], 4, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 4, &mut break_row, &mut position_jump);
 	assert_eq!(channel.tremor, 4);
 	assert_eq!(channel.flags, ChannelFlags::Tremor);
 	// Check that a tremor with no parameter uses what's already there and sets the flag
 	channel.flags = ChannelFlags::none();
-	channel.apply_effects(&mut mix_state, &[], 0, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.tremor, 4);
 	assert_eq!(channel.flags, ChannelFlags::Tremor);
 }
@@ -1551,13 +1551,13 @@ fn apply_panbrello()
 	assert_eq!(channel.panbrello_speed, 0);
 	assert_eq!(channel.flags, ChannelFlags::none());
 	// Check to see if applying panbrello works
-	channel.apply_effects(&mut mix_state, &[], 0x63, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x63, &mut break_row, &mut position_jump);
 	assert_eq!(channel.panbrello_depth, 3);
 	assert_eq!(channel.panbrello_speed, 6);
 	assert_eq!(channel.flags, ChannelFlags::Panbrello);
 	// And check to see that trying to re-use the effect settings works
 	channel.flags = ChannelFlags::none();
-	channel.apply_effects(&mut mix_state, &[], 0x00, &mut break_row, &mut position_jump);
+	channel.apply_effects(&mut mix_state, &[], &[], 0x00, &mut break_row, &mut position_jump);
 	assert_eq!(channel.panbrello_depth, 3);
 	assert_eq!(channel.panbrello_speed, 6);
 	assert_eq!(channel.flags, ChannelFlags::Panbrello);
