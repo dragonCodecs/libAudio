@@ -823,6 +823,42 @@ impl Envelope
 	{
 		self.flags.contains(EnvelopeFlags::Carried)
 	}
+
+	fn apply(&self, current_tick: u16) -> u8
+	{
+		// Find the first node who's tick value is less than or equal the current tick,
+		// falling back to the final node in the envelope otherwise
+		let mut index = self.node_count as usize - 1;
+		for node in 0..self.node_count as usize - 1 {
+			if current_tick < self.nodes[node].tick {
+				index = node;
+				break;
+			}
+		}
+		// If the current tick winds up being past the last node inspected's tick value, return its value as-is
+		if current_tick >= self.nodes[index].tick {
+			return self.nodes[index].value;
+		}
+		// Otherwise if the index is non-zero, grab the previous node to set up a LERP
+		let node1 = if index != 0 {
+			self.nodes[index - 1]
+		} else {
+			// When the index is 0, fabricate a node to use that's all 0'd
+			EnvelopeNode::default()
+		};
+		let node2 = self.nodes[index];
+		// If the second node comes after the first time-wise and the currrent tick comes after the first node
+		if node2.tick > node1.tick && current_tick > node1.tick {
+			// Calculate the distance between the current tick and the nodes to apply as a LERP
+			let mut value = current_tick as i32 - node1.tick as i32;
+			value *= (node2.value as i16 - node1.value as i16) as i32;
+			let tick_distance = node2.tick - node1.tick;
+			node1.value + (value / tick_distance as i32) as u8
+		// Otherwise just use the first node's value
+		} else {
+			node1.value
+		}
+	}
 }
 
 impl<'a> PartialEq for dyn Sample + 'a
