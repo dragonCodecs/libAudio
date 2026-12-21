@@ -854,6 +854,12 @@ impl Envelope
 	}
 
 	#[must_use]
+	fn use_as_filter(&self) -> bool
+	{
+		self.flags.contains(EnvelopeFlags::AsFilterEnvelope)
+	}
+
+	#[must_use]
 	fn has_nodes(&self) -> bool
 	{
 		self.node_count != 0

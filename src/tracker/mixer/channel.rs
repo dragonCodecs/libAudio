@@ -1296,10 +1296,78 @@ impl<'a> Channel<'a>
 	fn apply_pitch_envelope(&mut self, period: u32) -> u32
 	{
 		// If this channel doesn't have an assigned instrument, there's nothing to do
-		if true {
+		let envelope = if let Some(instrument) = &self.instrument {
+			// Grab the pitch envelope as we have a valid instrument
+			instrument.envelope_for(EnvelopeKind::Pitch)
+		} else {
+			return period;
+		};
+		// Otherwise, if the pitch envelope isn't enabled or doesn't have nodes, we can't do much else
+		if !envelope.is_enabled() || !envelope.has_nodes() {
 			return period;
 		}
-		todo!()
+		// Apply the pitch envelope and get a new multiplier value, converting it to a signed value
+		let value = (envelope.apply(self.envelop_pitch_position) - 128)
+			.cast_signed()
+			.clamp(-32, 32);
+		// If this envelope should be being applied to the filter rather than pitch
+		let period = if envelope.use_as_filter() {
+			// XXX: Actually handle this
+			period
+		} else {
+			// If this is a pitch up adjustment
+			if value < 0 {
+				// Convert the value from the envelope into the actual pitch adjustment amount
+				let slide = {
+					let value = (-value as u16) << 3;
+					if value > 255 {
+						255
+					} else {
+						value as u8
+					}
+				};
+				linear_slide_up_period(period, slide)
+			// Otherwise if it's a pitch down
+			} else if value > 0 {
+				// Convert the value from the envelope into the actual pitch adjustment amount
+				let slide = {
+					let value = (value as u16) << 3;
+					if value > 255 {
+						255
+					} else {
+						value as u8
+					}
+				};
+				linear_slide_down_period(period, slide)
+			// No modification? okie, just return the period unchanged
+			} else {
+				period
+			}
+		};
+		self.envelop_pitch_position += 1;
+		// If the envelope is looped, check and see if we need to handle that
+		if envelope.is_looped() {
+			// Check if the position is at the loop end
+			let end_tick = envelope.loop_end() + 1;
+			if self.envelop_pitch_position == end_tick {
+				// It is, so reset back to the loop start
+				self.envelop_pitch_position = envelope.loop_begin();
+			}
+		}
+		// Next if this envelope has a sustain loop, and the node is not yet released
+		if envelope.is_sustain_looped() && !self.flags.contains(ChannelFlags::NoteOff) {
+			// Check if the position is at the sustain loop end
+			let end_tick = envelope.sustain_loop_end() + 1;
+			if self.envelop_pitch_position == end_tick {
+				// It is, so reset back to the loop start
+				self.envelop_pitch_position = envelope.sustain_loop_begin();
+			}
+		// Otherwise if we're at the end of the envelope
+		} else if envelope.is_at_end(self.envelop_pitch_position) {
+			// Grab the position of the final tick
+			self.envelop_pitch_position = envelope.last_tick();
+		}
+		period
 	}
 
 	fn note_off(&mut self)
