@@ -341,6 +341,35 @@ impl ImpulseTracker<'_>
 		}
 		Ok(Some(sample_data.into()))
 	}
+
+	fn bitstream_read(
+		file: &mut File,
+		scratch_pad: &mut [u8; 1],
+		scratch_bits: &mut u8,
+		bits: usize,
+	) -> Result<u32, LoaderError>
+	{
+		// If we've been asked to read more than 0 bits, actually do so
+		if bits > 0 {
+			// Set up storage for the result, and loop for the number of bits requested
+			let mut data = 0;
+			for bit in 0..bits {
+				// If we've exhausted our scratch pad, read some more data
+				if *scratch_bits == 0 {
+					file.read_exact(scratch_pad)?;
+					*scratch_bits = 8;
+				}
+				// Extract out the next bit and shift it into place
+				data |= ((scratch_pad[0] & 1) as u32) << bit;
+				// Update the scratch tracking
+				scratch_pad[0] >>= 1;
+				*scratch_bits -= 1;
+			}
+			Ok(data)
+		} else {
+			Ok(0)
+		}
+	}
 }
 
 impl ModuleLoader for ImpulseTracker<'_>
@@ -998,6 +1027,105 @@ impl SampleData for u8
 	) -> Result<(), LoaderError>
 	{
 		// Set up decompression state
+		let mut scratch_pad = [0];
+		let mut scratch_bits = 0;
+		let mut bit_count = 9;
+		let mut delta = 0;
+		let mut adjusted_delta = 0;
+		let mut block_length = 0;
+		let mut offset = 0;
+
+		// Loop through while we've still sample data needed
+		while offset < sample_data.len() {
+			// If we've consumed all the data in this block
+			if block_length == 0 {
+				// Set up for a new block and ignore the first 16 bits
+				block_length = 0x8000;
+				ImpulseTracker::bitstream_read(file, &mut scratch_pad, &mut scratch_bits, 16)?;
+				bit_count = 9;
+				delta = 0;
+				adjusted_delta = 0;
+			}
+
+			// Calculate how much more data we can consume with this iteration
+			let bytes_remaining = block_length.clamp(0, sample_data.len() - offset);
+			let mut block_offset = 0;
+			while block_offset < bytes_remaining {
+				// Read another up-to-16-bit chunk of data
+				let value =
+					ImpulseTracker::bitstream_read(file, &mut scratch_pad, &mut scratch_bits, bit_count)? as u16;
+				// Handle a bunch of special cases - starting with if the bit count is under 7
+				if bit_count < 7 {
+					// Convert the count into a value with just the high bit for the count set
+					let match_value = 1 << (bit_count - 1);
+					// If the value just read matches, we found a marker to load a new bit count
+					if value == match_value {
+						// The new bit count will be 3 bits and stored less 1
+						let new_bit_count =
+							ImpulseTracker::bitstream_read(file, &mut scratch_pad, &mut scratch_bits, 3)? as usize + 1;
+						// If the new bit count is less than the current, use it as-is
+						if new_bit_count < bit_count {
+							bit_count = new_bit_count;
+						} else {
+							// Otherwise add 1 more to the count as an adjustment
+							bit_count = new_bit_count + 1;
+						}
+					}
+				// If the bit count is >= 7 but < 9
+				} else if bit_count < 9 {
+					// Calculate a couple bounds for checking against the read value
+					let upper_bound = (0xff >> (9 - bit_count)) + 4;
+					let lower_bound = upper_bound - 8;
+					// If the value is between those bounds, then it's a new encoded bit count
+					if value > lower_bound && value <= upper_bound {
+						// Strip the encoding and bound the value
+						let new_bit_count = (value - lower_bound) as usize & 0xff;
+						// If the new count is less than the old, take it as-is
+						if new_bit_count < bit_count {
+							bit_count = new_bit_count;
+						} else {
+							// Otherwise add 1 more to the count as an adjustment
+							bit_count = new_bit_count + 1;
+						}
+					}
+				// If the bit count is more than 9 then we have to start skipping samples
+				} else if bit_count > 9 {
+					block_offset += 1;
+					continue;
+				// Finally, if the value read is more than a u8, it must be a new bit width
+				} else if value > u8::MAX as u16 {
+					bit_count = value as usize + 1;
+					continue;
+				}
+				// If the number of bits read was less than 8, convert the value from compressed form with
+				// a couple shifts to re-constitute the sign bits of the value
+				let value = if bit_count < 8 {
+					let shift = 8 - bit_count;
+					(value << shift) as i8 >> shift
+				} else {
+					value as i8
+				};
+				// Calculate the next sample delta
+				delta += value;
+				adjusted_delta += delta;
+				// If we're at or past the end as a result, return
+				if block_offset >= sample_data.len() - offset {
+					return Ok(());
+				}
+				// Write the new sample into the buffer
+				sample_data[offset + block_offset] = if uses_delta_compression {
+					adjusted_delta
+				} else {
+					delta
+				}
+				.cast_unsigned();
+				block_offset += 1;
+			}
+
+			// Mark the data just consumed and continue
+			offset += bytes_remaining;
+			block_length -= bytes_remaining;
+		}
 		Ok(())
 	}
 
