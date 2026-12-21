@@ -14,7 +14,7 @@ use super::{
 };
 use crate::console;
 use crate::tracker::{
-	Command, Effect, EffectMod, EffectS3m, Header, HeaderFlags, Instrument, MixKind, ModuleType, Sample,
+	Command, Effect, EffectMod, EffectS3m, EnvelopeType, Header, HeaderFlags, Instrument, MixKind, ModuleType, Sample,
 	SampleAllocation, VolumeEffect,
 };
 
@@ -2059,10 +2059,26 @@ impl<'a> Channel<'a>
 			self.flags |= ChannelFlags::FastVolumeRamp;
 			// If this is an Impulse Tracker module that hasn't had an instrument change, has a valid instrument,
 			// and isn't running a note off or note fade
-			// Otherwise
-			self.envelop_volume_position = 0;
-			self.envelop_panning_position = 0;
-			self.envelop_pitch_position = 0;
+			if mix_state.module_type == ModuleType::It &&
+				!instrument_changed &&
+				let Some(instrument) = &instrument &&
+				(self.flags & (ChannelFlags::NoteOff | ChannelFlags::NoteFade)) == ChannelFlags::none()
+			{
+				if !instrument.envelope_carried(EnvelopeType::Volume) {
+					self.envelop_volume_position = 0;
+				}
+				if !instrument.envelope_carried(EnvelopeType::Panning) {
+					self.envelop_panning_position = 0;
+				}
+				if !instrument.envelope_carried(EnvelopeType::Pitch) {
+					self.envelop_pitch_position = 0;
+				}
+			// Otherwise just reset the positions fully
+			} else {
+				self.envelop_volume_position = 0;
+				self.envelop_panning_position = 0;
+				self.envelop_pitch_position = 0;
+			}
 			// Also reset the auto vibrato parameters
 			self.auto_vibrato_depth = 0;
 			self.auto_vibrato_position = 0;

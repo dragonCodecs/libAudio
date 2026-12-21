@@ -161,7 +161,7 @@ impl ImpulseTracker<'_>
 		// Map the instrument flags to our internal representation
 		let mut flags = InstrumentFlags::none();
 		if (raw_flags & (1 << 0)) != 0 {
-			flags |= InstrumentFlags::VolumeEnvelope;
+			flags |= InstrumentFlags::Enabled;
 		}
 		if (raw_flags & (1 << 1)) != 0 {
 			flags |= InstrumentFlags::VolumeLoop;
@@ -1014,13 +1014,19 @@ impl Envelope
 		// Map the instrument flags to our internal representation
 		let mut flags = InstrumentFlags::none();
 		if (raw_flags & (1 << 0)) != 0 {
-			flags |= InstrumentFlags::VolumeEnvelope;
+			flags |= InstrumentFlags::Enabled;
 		}
 		if (raw_flags & (1 << 1)) != 0 {
 			flags |= InstrumentFlags::VolumeLoop;
 		}
 		if (raw_flags & (1 << 2)) != 0 {
 			flags |= InstrumentFlags::SustainLoop;
+		}
+		if (raw_flags & (1 << 3)) != 0 {
+			flags |= InstrumentFlags::Carried;
+		}
+		if envelope_type == EnvelopeType::Pitch && (raw_flags & (1 << 7)) != 0 {
+			flags |= InstrumentFlags::AsFilterEnvelope;
 		}
 
 		Ok(Envelope {

@@ -174,6 +174,8 @@ pub trait Instrument
 	#[must_use]
 	fn data_index(&self) -> usize;
 	#[must_use]
+	fn envelope_carried(&self, kind: EnvelopeType) -> bool;
+	#[must_use]
 	fn is_panned(&self) -> bool;
 	#[must_use]
 	fn has_volume(&self) -> bool;
@@ -255,9 +257,11 @@ pub struct InstrumentNew
 #[bitmask(u8)]
 pub enum InstrumentFlags
 {
-	VolumeEnvelope = 1 << 0,
+	Enabled = 1 << 0,
 	VolumeLoop = 1 << 1,
 	SustainLoop = 1 << 2,
+	Carried = 1 << 3,
+	AsFilterEnvelope = 1 << 7,
 }
 
 #[allow(unused)]
@@ -722,6 +726,14 @@ impl Instrument for InstrumentOld
 		self.data_index
 	}
 
+	fn envelope_carried(&self, kind: EnvelopeType) -> bool
+	{
+		match kind {
+			EnvelopeType::Volume => self.envelope.is_carried(),
+			_ => false,
+		}
+	}
+
 	fn is_panned(&self) -> bool
 	{
 		false
@@ -755,6 +767,11 @@ impl Instrument for InstrumentNew
 		self.data_index
 	}
 
+	fn envelope_carried(&self, kind: EnvelopeType) -> bool
+	{
+		self.envelopes[kind as usize].is_carried()
+	}
+
 	fn is_panned(&self) -> bool
 	{
 		(self.panning & 128) == 0
@@ -778,6 +795,14 @@ impl Instrument for InstrumentNew
 	fn sample_mapping(&self) -> &[u8; 240]
 	{
 		&self.sample_mapping
+	}
+}
+
+impl Envelope
+{
+	fn is_carried(&self) -> bool
+	{
+		self.flags.contains(InstrumentFlags::Carried)
 	}
 }
 
