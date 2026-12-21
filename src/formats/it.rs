@@ -322,7 +322,7 @@ impl ImpulseTracker<'_>
 			}
 		// Otherwise, simpler route
 		} else {
-			file.read_exact(&mut sample_data)?;
+			maximal_read_from(file, &mut sample_data)?;
 		}
 		let pcm_data = unsafe { slice::from_raw_parts_mut(sample_data.as_mut_ptr() as *mut T, length) };
 		// Endian convert the samples as they're stored LE on disk
@@ -370,6 +370,21 @@ impl ImpulseTracker<'_>
 			Ok(0)
 		}
 	}
+}
+
+fn maximal_read_from<R: Read + ?Sized>(this: &mut R, mut buf: &mut [u8]) -> Result<(), io::Error>
+{
+	while !buf.is_empty() {
+		match this.read(buf) {
+			Ok(0) => break,
+			Ok(n) => {
+				buf = &mut buf[n..];
+			},
+			Err(ref error) if error.kind() == io::ErrorKind::Interrupted => {},
+			Err(error) => return Err(error),
+		}
+	}
+	Ok(())
 }
 
 impl ModuleLoader for ImpulseTracker<'_>
