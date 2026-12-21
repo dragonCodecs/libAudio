@@ -1020,10 +1020,29 @@ impl<'a> Channel<'a>
 	fn apply_note_fade(&mut self, volume: u16) -> u16
 	{
 		// If this channel doesn't have an assigned instrument, there's nothing to do
-		if true {
+		let fade_out = if let Some(instrument) = &self.instrument {
+			// Grab the fade out step rate as we have a valid instrument
+			instrument.fade_out()
+		} else {
 			return volume;
+		};
+		// If the fade out step rate is non-zero
+		if fade_out != 0 {
+			// Apply a step, making sure we don't go past 0
+			if self.fade_out_volume < (fade_out << 1) {
+				self.fade_out_volume = 0;
+			} else {
+				self.fade_out_volume -= fade_out << 1;
+			}
+			// The new volume is scaled by the fade out level
+			((volume as u32 * self.fade_out_volume as u32) >> 16) as u16
+		// Otherwise if the volume to fade to is 0, give 0
+		} else if self.fade_out_volume == 0 {
+			0
+		// Otherwise return the voume un-changed
+		} else {
+			volume
 		}
-		todo!()
 	}
 
 	fn apply_vibrato(&mut self, mix_state: &MixState, period: u32) -> i16
