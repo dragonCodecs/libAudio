@@ -507,9 +507,9 @@ impl ModuleLoader for ImpulseTracker<'_>
 		let mut dont_care = [0];
 		file.read_exact(&mut dont_care)?;
 		// Now comes the "message length" and its offset, along with a bunch of reserved bytes
-		let mut message_length = [0];
+		let mut message_length = [0; 2];
 		file.read_exact(&mut message_length)?;
-		let message_length = message_length[0] as usize;
+		let message_length = u16::from_le_bytes(message_length) as usize;
 		let mut message_offset = [0; 4];
 		file.read_exact(&mut message_offset)?;
 		let message_offset = u32::from_le_bytes(message_offset);
