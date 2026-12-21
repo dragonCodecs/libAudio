@@ -688,6 +688,9 @@ impl<'a> Channel<'a>
 				// If this track has instruments
 				if mix_state.has_instruments {
 					// If the channel has an active instrument assignment, look up the instrument's volume
+					if let Some(instrument) = &self.instrument {
+						self.raw_volume = instrument.volume();
+					}
 					// If it's an XM or MT2 module, apply a cut to the old note
 				} else {
 					// Otherwise look up the sample and extract its volume
@@ -2048,7 +2051,6 @@ impl<'a> Channel<'a>
 			}
 		}
 		// XXX: Actually need to flesh this out..
-		return;
 	}
 
 	fn sample_change(
