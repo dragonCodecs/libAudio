@@ -560,7 +560,7 @@ impl ModuleLoader for ImpulseTracker<'_>
 		// if (raw_flags & (1 << 0)) != 0 {
 		// 	flags |= HeaderFlags::Stereo;
 		// }
-		if (raw_flags & (1 << 2)) != 0 {
+		if (raw_flags & (1 << 2)) == 0 {
 			instrument_count = 0;
 		}
 		if (raw_flags & (1 << 3)) != 0 {
