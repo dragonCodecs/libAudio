@@ -1245,10 +1245,52 @@ impl<'a> Channel<'a>
 	fn apply_panning_envelope(&mut self)
 	{
 		// If this channel doesn't have an assigned instrument, there's nothing to do
-		if true {
+		let envelope = if let Some(instrument) = &self.instrument {
+			// Grab the panning envelope as we have a valid instrument
+			instrument.envelope_for(EnvelopeKind::Panning)
+		} else {
+			return;
+		};
+		// Otherwise, if the panning envelope isn't enabled or doesn't have nodes, we can't do much else
+		if !envelope.is_enabled() || !envelope.has_nodes() {
 			return;
 		}
-		todo!()
+		// Apply the panning envelope and get a new multiplier value, converting it to a signed value
+		let value = (envelope.apply(self.envelop_panning_position) - 128)
+			.cast_signed()
+			.clamp(-32, 32);
+		// Calculate the resulting panning to use and step the envelope position
+		// If we're center-or-right panned, convert to apply the adjustment
+		let panning = self.raw_panning +
+			if self.raw_panning >= 128 {
+				(value as i16 * (256 - self.raw_panning) as i16) as u16 / 32
+			} else {
+				(value as i16 * self.raw_panning as i16) as u16 / 32
+			};
+		self.panning = panning.clip(0, 256);
+		self.envelop_panning_position += 1;
+		// If the envelope is looped, check and see if we need to handle that
+		if envelope.is_looped() {
+			// Check if the position is at the loop end
+			let end_tick = envelope.loop_end() + 1;
+			if self.envelop_panning_position == end_tick {
+				// It is, so reset back to the loop start
+				self.envelop_panning_position = envelope.loop_begin();
+			}
+		}
+		// Next if this envelope has a sustain loop, and the node is not yet released
+		if envelope.is_sustain_looped() && !self.flags.contains(ChannelFlags::NoteOff) {
+			// Check if the position is at the sustain loop end
+			let end_tick = envelope.sustain_loop_end() + 1;
+			if self.envelop_panning_position == end_tick {
+				// It is, so reset back to the loop start
+				self.envelop_panning_position = envelope.sustain_loop_begin();
+			}
+		// Otherwise if we're at the end of the envelope
+		} else if envelope.is_at_end(self.envelop_panning_position) {
+			// Grab the position of the final tick
+			self.envelop_panning_position = envelope.last_tick();
+		}
 	}
 
 	fn apply_pitch_envelope(&mut self, period: u32) -> u32
