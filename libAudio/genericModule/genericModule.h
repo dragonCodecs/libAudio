@@ -457,6 +457,7 @@ private:
 	friend struct channel_t;
 
 public:
+	void setSample(const uint8_t _sample) noexcept { Sample = _sample; }
 	void setAONNote(const uint8_t note) noexcept { Note = note; }
 	void setAONArpIndex(const uint8_t index) noexcept { ArpIndex = index; }
 	void setAONEffect(uint8_t effect, uint8_t param);
