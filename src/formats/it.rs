@@ -737,6 +737,9 @@ impl ModuleLoader for ImpulseTracker<'_>
 
 		// Unpack the sample flags
 		let mut flags = SampleFlags::none();
+		if (raw_flags & (1 << 0)) != 0 {
+			flags |= SampleFlags::Present;
+		}
 		if (raw_flags & (1 << 1)) != 0 {
 			flags |= SampleFlags::Sample16Bit;
 		}
