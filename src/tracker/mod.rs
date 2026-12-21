@@ -173,6 +173,14 @@ pub trait Instrument
 	#[allow(unused)]
 	#[must_use]
 	fn data_index(&self) -> usize;
+	#[must_use]
+	fn is_panned(&self) -> bool;
+	#[must_use]
+	fn has_volume(&self) -> bool;
+	#[must_use]
+	fn panning(&self) -> u16;
+	#[must_use]
+	fn volume(&self) -> u8;
 
 	#[must_use]
 	fn sample_mapping(&self) -> &[u8; 240];
@@ -714,6 +722,26 @@ impl Instrument for InstrumentOld
 		self.data_index
 	}
 
+	fn is_panned(&self) -> bool
+	{
+		false
+	}
+
+	fn has_volume(&self) -> bool
+	{
+		false
+	}
+
+	fn panning(&self) -> u16
+	{
+		0
+	}
+
+	fn volume(&self) -> u8
+	{
+		0
+	}
+
 	fn sample_mapping(&self) -> &[u8; 240]
 	{
 		&self.sample_mapping
@@ -725,6 +753,26 @@ impl Instrument for InstrumentNew
 	fn data_index(&self) -> usize
 	{
 		self.data_index
+	}
+
+	fn is_panned(&self) -> bool
+	{
+		(self.panning & 128) == 0
+	}
+
+	fn has_volume(&self) -> bool
+	{
+		true
+	}
+
+	fn panning(&self) -> u16
+	{
+		(self.panning as u16).clamp(0, 64) << 2
+	}
+
+	fn volume(&self) -> u8
+	{
+		self.volume
 	}
 
 	fn sample_mapping(&self) -> &[u8; 240]

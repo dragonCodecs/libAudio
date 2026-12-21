@@ -276,7 +276,7 @@ impl ImpulseTracker<'_>
 			fade_out,
 			pps: pps[0],
 			ppc: ppc[0],
-			volume: volume[0],
+			volume: volume[0].clamp(0, 128),
 			panning: panning[0],
 			random_volume: random_volume[0],
 			random_panning: random_panning[0],

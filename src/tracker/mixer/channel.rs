@@ -2030,9 +2030,19 @@ impl<'a> Channel<'a>
 		}
 		// If we've a valid sample, extract the sample volume and panning from it
 		if let Some(sample) = sample.as_ref() {
-			// If we have a valid instrument
-			// Otherwise just grab the sample volume
+			// Grab the sample's volume
 			self.sample_volume = sample.sample_volume();
+			// If we have a valid instrument
+			if let Some(instrument) = &instrument {
+				// If the instrument has a volume setting, make use of it to scale the sample volume
+				if instrument.has_volume() {
+					self.sample_volume = (instrument.volume() * self.sample_volume) >> 6;
+				}
+				// And if the instrument has panning, unpack and apply that
+				if instrument.is_panned() {
+					self.raw_panning = instrument.panning();
+				}
+			}
 			// If the sample itself is panned, grab that
 			if sample.is_panned() {
 				self.raw_panning = sample.panning();
