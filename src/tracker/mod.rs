@@ -174,7 +174,11 @@ pub trait Instrument
 	#[must_use]
 	fn data_index(&self) -> usize;
 	#[must_use]
+	fn fade_out(&self) -> u16;
+	#[must_use]
 	fn envelope_enabled(&self, kind: EnvelopeKind) -> bool;
+	#[must_use]
+	fn envelope_looped(&self, kind: EnvelopeKind) -> bool;
 	#[must_use]
 	fn envelope_carried(&self, kind: EnvelopeKind) -> bool;
 	#[must_use]
@@ -230,6 +234,7 @@ pub struct InstrumentOld
 	pub dnc: u8,
 	pub tracker_version: u16,
 	pub sample_count: u8,
+	#[allow(unused)]
 	pub name: String,
 	pub sample_mapping: [u8; 240],
 	pub envelope: Envelope,
@@ -252,6 +257,7 @@ pub struct InstrumentNew
 	pub random_panning: u8,
 	pub tracker_version: u16,
 	pub sample_count: u8,
+	#[allow(unused)]
 	pub name: String,
 	pub sample_mapping: [u8; 240],
 	pub envelopes: [Envelope; 3],
@@ -729,10 +735,23 @@ impl Instrument for InstrumentOld
 		self.data_index
 	}
 
+	fn fade_out(&self) -> u16
+	{
+		self.fade_out
+	}
+
 	fn envelope_enabled(&self, kind: EnvelopeKind) -> bool
 	{
 		match kind {
 			EnvelopeKind::Volume => self.envelope.is_enabled(),
+			_ => false,
+		}
+	}
+
+	fn envelope_looped(&self, kind: EnvelopeKind) -> bool
+	{
+		match kind {
+			EnvelopeKind::Volume => self.envelope.is_looped(),
 			_ => false,
 		}
 	}
@@ -786,9 +805,19 @@ impl Instrument for InstrumentNew
 		self.data_index
 	}
 
+	fn fade_out(&self) -> u16
+	{
+		self.fade_out
+	}
+
 	fn envelope_enabled(&self, kind: EnvelopeKind) -> bool
 	{
 		self.envelopes[kind as usize].is_enabled()
+	}
+
+	fn envelope_looped(&self, kind: EnvelopeKind) -> bool
+	{
+		self.envelopes[kind as usize].is_looped()
 	}
 
 	fn envelope_carried(&self, kind: EnvelopeKind) -> bool

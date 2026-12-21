@@ -1376,6 +1376,11 @@ impl<'a> Channel<'a>
 		let note_on = !self.flags.contains(ChannelFlags::NoteOff);
 		self.flags |= ChannelFlags::NoteOff;
 		// If the channel is using an instrument without a volume envelope, enable a note fade
+		if let Some(instrument) = &self.instrument &&
+			!instrument.envelope_enabled(EnvelopeKind::Volume)
+		{
+			self.flags |= ChannelFlags::NoteFade;
+		}
 		// If the sample's length is 0, we're done
 		if self.length == 0 {
 			return;
@@ -1412,6 +1417,12 @@ impl<'a> Channel<'a>
 			}
 		}
 		// If an instrument is involved and has a volume envelope that should fade out
+		if let Some(instrument) = &self.instrument &&
+			instrument.envelope_looped(EnvelopeKind::Volume) &&
+			instrument.fade_out() != 0
+		{
+			self.flags |= ChannelFlags::NoteFade;
+		}
 	}
 
 	fn pattern_loop(&mut self, param: u8, row: u16) -> Option<u16>
