@@ -170,8 +170,40 @@ pub enum HeaderFlags
 
 pub trait Instrument
 {
+	#[allow(unused)]
 	#[must_use]
 	fn data_index(&self) -> usize;
+
+	#[must_use]
+	fn sample_mapping(&self) -> &[u8; 240];
+
+	#[must_use]
+	fn map_note(&self, note: u8) -> (u8, usize)
+	{
+		// If the note is a note off or note cut, they have special meaning, return already
+		if note >= 254 {
+			(note, 0)
+		// Else if the note is out of range, return an invalid note and sample
+		} else if !(1..=120).contains(&note) {
+			(250, 0)
+		// Otherwise map the note based on the mapping data
+		} else {
+			let entry = (note as usize - 1) << 1;
+			let sample_mapping = self.sample_mapping();
+			let mapped_note = sample_mapping[entry];
+			let mapped_sample = sample_mapping[entry + 1] as usize;
+			// If the resulting note is out of bounds, map it to the invalid note
+			if (128..254).contains(&mapped_note) {
+				(250, mapped_sample)
+			// Otherwise if we got a valid mapping, turn the note into our internal format
+			} else if mapped_note < 128 {
+				(mapped_note + 1, mapped_sample)
+			// Note off and note cut need to be returned as-is
+			} else {
+				(mapped_note, mapped_sample)
+			}
+		}
+	}
 }
 
 pub struct InstrumentOld
@@ -669,6 +701,11 @@ impl Instrument for InstrumentOld
 	{
 		self.data_index
 	}
+
+	fn sample_mapping(&self) -> &[u8; 240]
+	{
+		&self.sample_mapping
+	}
 }
 
 impl Instrument for InstrumentNew
@@ -676,6 +713,11 @@ impl Instrument for InstrumentNew
 	fn data_index(&self) -> usize
 	{
 		self.data_index
+	}
+
+	fn sample_mapping(&self) -> &[u8; 240]
+	{
+		&self.sample_mapping
 	}
 }
 
