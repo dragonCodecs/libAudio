@@ -75,11 +75,15 @@ impl ModuleMixer for ModuleFile<'_>
 			self.global_volume = (self.header.global_volume as u16) << 1;
 		}
 		self.samples_per_tick = (self.mix_sample_rate * 640) / ((self.tempo as u32) << 8);
-		// If we have the possibility of NNAs, allocate a full set of channels.
-		// if !self.instruments.is_empty() {}
-		// else
-		self.channels = Vec::from_iter((0..self.header.channels).map(|_| Channel::default())).into_boxed_slice();
-		self.mixer_channels = unsafe { Box::new_zeroed_slice(self.header.channels as usize).assume_init() };
+		// If we have the possibility of NNAs, allocate a full set of channels
+		if !self.instruments.is_empty() {
+			self.channels = Vec::from_iter((0..128).map(|_| Channel::default())).into_boxed_slice();
+			self.mixer_channels = unsafe { Box::new_zeroed_slice(128).assume_init() };
+		// Otherwise just allocate the number in the song as that's all we can process in this case
+		} else {
+			self.channels = Vec::from_iter((0..self.header.channels).map(|_| Channel::default())).into_boxed_slice();
+			self.mixer_channels = unsafe { Box::new_zeroed_slice(self.header.channels as usize).assume_init() };
+		}
 
 		for channel in 0..self.header.channels as usize {
 			if channel >= 64 {
@@ -108,7 +112,7 @@ impl ModuleMixer for ModuleFile<'_>
 			},
 			ModuleType::S3m | ModuleType::It => {
 				if let Some(panning) = &self.header.panning {
-					for (index, channel) in self.channels.iter_mut().enumerate() {
+					for (index, channel) in self.channels[0..self.header.channels as usize].iter_mut().enumerate() {
 						// Copy in the raw panning value from the initial panning array and mark the channel for
 						// surround sound as appropriate
 						channel.raw_panning = panning[index];
@@ -117,7 +121,7 @@ impl ModuleMixer for ModuleFile<'_>
 						}
 					}
 				} else {
-					for channel in self.channels.iter_mut() {
+					for channel in self.channels[0..self.header.channels as usize].iter_mut() {
 						channel.raw_panning = 128;
 					}
 				}
