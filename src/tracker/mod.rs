@@ -533,6 +533,7 @@ impl DecoderContext<'_>
 
 impl<'a> ModuleFile<'a>
 {
+	#[allow(clippy::too_many_arguments)]
 	pub fn new(
 		module_type: ModuleType,
 		header: Header,
