@@ -447,7 +447,7 @@ impl<'a> Channel<'a>
 			if self.flags.contains(ChannelFlags::NoteFade) {
 				volume = self.apply_note_fade(volume);
 				// If the channel is not using an instrument, reset fade state
-				if true {
+				if self.instrument.is_none() {
 					self.fade_out_volume = 0;
 					volume = 0;
 				}
