@@ -42,12 +42,9 @@ constexpr static inline uint8_t MODULE_AON{4U};
 constexpr static inline uint8_t MODULE_FC1x{5U};
 constexpr static inline uint8_t MODULE_IT{6U};
 
-constexpr static inline uint32_t E_BAD_MOD{1U};
 constexpr static inline uint32_t E_BAD_S3M{2U};
-constexpr static inline uint32_t E_BAD_STM{3U};
 constexpr static inline uint32_t E_BAD_AON{4U};
 constexpr static inline uint32_t E_BAD_FC1x{5U};
-constexpr static inline uint32_t E_BAD_IT{6U};
 
 constexpr static inline uint16_t FILE_FLAGS_AMIGA_SLIDES{0x01U};
 constexpr static inline uint16_t FILE_FLAGS_AMIGA_LIMITS{0x02U};
@@ -152,7 +149,6 @@ public:
 #ifdef ENABLE_FC1x
 	ModuleHeader(const modFC1x_t &file);
 #endif
-	ModuleHeader(const modIT_t &file);
 	~ModuleHeader() noexcept = default;
 };
 
@@ -173,7 +169,6 @@ public:
 	static ModuleSample *LoadSample(const modAON_t &file, uint32_t i,
 		char *Name, const uint32_t *const pcmLengths);
 #endif
-	static ModuleSample *LoadSample(const modIT_t &file, uint32_t i);
 
 	virtual ~ModuleSample() noexcept = default;
 	[[nodiscard]] uint8_t GetType() const noexcept { return _type; }
@@ -231,7 +226,6 @@ public:
 #ifdef ENABLE_AON
 	ModuleSampleNative(const modAON_t &file, uint32_t i, char *Name, const uint32_t *pcmLengths);
 #endif
-	ModuleSampleNative(const modIT_t &file, uint32_t i);
 	~ModuleSampleNative() noexcept = default;
 
 	[[nodiscard]] uint32_t GetLength() final { return Length; }
@@ -324,9 +318,6 @@ private:
 	std::array<envelopeNode_t, 25> Nodes;
 
 public:
-	ModuleEnvelope(const modIT_t &file, envelopeType_t env);
-	ModuleEnvelope(const modIT_t &file, uint8_t Flags, uint8_t LoopBegin, uint8_t LoopEnd,
-		uint8_t SusLoopBegin, uint8_t SusLoopEnd) noexcept;
 	[[nodiscard]] uint8_t Apply(uint16_t Tick) noexcept;
 	[[nodiscard]] bool GetEnabled() const noexcept { return Flags & 0x01U; }
 	[[nodiscard]] bool GetLooped() const noexcept { return Flags & 0x02U; }
@@ -360,9 +351,6 @@ public:
 	ModuleInstrument &operator =(const ModuleInstrument &) noexcept = delete;
 	ModuleInstrument &operator =(ModuleInstrument &&) noexcept = default;
 
-	[[nodiscard]] static std::unique_ptr<ModuleInstrument>
-		LoadInstrument(const modIT_t &file, uint32_t i, uint16_t FormatVersion);
-
 	[[nodiscard]] std::pair<uint8_t, uint8_t> mapNote(uint8_t note) noexcept;
 	[[nodiscard]] virtual ~ModuleInstrument() noexcept = default;
 	[[nodiscard]] virtual uint16_t GetFadeOut() const noexcept = 0;
@@ -393,7 +381,6 @@ private:
 	std::unique_ptr<ModuleEnvelope> Envelope{};
 
 public:
-	ModuleOldInstrument(const modIT_t &file, uint32_t i);
 	ModuleOldInstrument(const ModuleOldInstrument &) noexcept = delete;
 	ModuleOldInstrument(ModuleOldInstrument &&) noexcept = default;
 	~ModuleOldInstrument() final = default;
@@ -434,7 +421,6 @@ private:
 	std::array<std::unique_ptr<ModuleEnvelope>, static_cast<size_t>(envelopeType_t::count)> Envelopes{};
 
 public:
-	ModuleNewInstrument(const modIT_t &file, uint32_t i);
 	ModuleNewInstrument(const ModuleNewInstrument &) noexcept = delete;
 	ModuleNewInstrument(ModuleNewInstrument &&) noexcept = default;
 	~ModuleNewInstrument() final = default;
@@ -471,17 +457,9 @@ private:
 	friend struct channel_t;
 
 public:
-	void setSample(const uint8_t _sample) noexcept { Sample = _sample; }
-	void setVolume(uint8_t volume) noexcept;
-	void setS3MEffect(uint8_t effect, uint8_t param);
-	void setSTMEffect(uint8_t effect, uint8_t param);
 	void setAONNote(const uint8_t note) noexcept { Note = note; }
 	void setAONArpIndex(const uint8_t index) noexcept { ArpIndex = index; }
 	void setAONEffect(uint8_t effect, uint8_t param);
-	void setITRepVal(uint8_t channelMask, const command_t &lastCommand) noexcept;
-	void setITNote(uint8_t note) noexcept;
-	void setITVolume(uint8_t volume) noexcept;
-	void setITEffect(uint8_t effect, uint8_t param);
 	void disableEffect() noexcept;
 
 	std::tuple<uint8_t, uint8_t> effect() const noexcept { return {Effect, Param}; }
@@ -503,7 +481,6 @@ public:
 #ifdef ENABLE_AON
 	pattern_t(const modAON_t &file, uint32_t channels);
 #endif
-	pattern_t(const modIT_t &file, uint32_t channels);
 
 	[[nodiscard]] const fixedVector_t<commandPtr_t> &commands() const { return _commands; }
 	[[nodiscard]] uint16_t rows() const noexcept { return _rows; }
@@ -671,15 +648,12 @@ private:
 
 private:
 	void aonLoadPCM(const fd_t &fd);
-	void itLoadPCM(const fd_t &fd);
 	friend struct channel_t;
 
 	// Scans through the track looking for loops, and makes the position jump/pattern break instructions
 	// that cause them disabled, so they don't play a role in the played tune. Additionally calculates track
 	// run length because why not while we're already doing all that work?
 	void loopScanPatterns(fileInfo_t &info);
-
-	template<typename T> void itLoadPCMSample(const fd_t &fd, uint32_t i);
 
 public:
 #ifdef ENABLE_AON
@@ -688,7 +662,6 @@ public:
 #ifdef ENABLE_FC1x
 	ModuleFile(const modFC1x_t &file);
 #endif
-	ModuleFile(const modIT_t &file);
 	ModuleFile(const ModuleFile &) noexcept = delete;
 	ModuleFile(ModuleFile &&) noexcept = default;
 	virtual ~ModuleFile();

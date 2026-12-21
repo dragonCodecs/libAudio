@@ -11,9 +11,6 @@ ModuleSample *ModuleSample::LoadSample(const modAON_t &file, const uint32_t i, c
 	{ return new ModuleSampleNative(file, i, Name, pcmLengths); }
 #endif
 
-ModuleSample *ModuleSample::LoadSample(const modIT_t &file, const uint32_t i)
-	{ return new ModuleSampleNative(file, i); }
-
 bool readLE24b(const fd_t &fd, uint32_t &dest) noexcept
 {
 	std::array<uint8_t, 3> data{};
@@ -141,74 +138,6 @@ ModuleSampleNative::ModuleSampleNative(const modAON_t &file, const uint32_t i, c
 	InstrVol = 64;
 }
 #endif
-
-ModuleSampleNative::ModuleSampleNative(const modIT_t &file, const uint32_t i) : ModuleSample(i, 1),
-	Name{make_unique_nothrow<char []>(27)}, FineTune{}, FileName{make_unique_nothrow<char []>(13)},
-	SampleFlags{}
-{
-	const auto &fd{file.fd()};
-	uint8_t _const{};
-	std::array<char, 4> magic{};
-
-	if (!fd.read(magic) ||
-		strncmp(magic.data(), "IMPS", 4) != 0)
-		throw ModuleLoaderError{E_BAD_IT};
-
-	if (!FileName || !Name ||
-		!fd.read(FileName, 12) ||
-		!fd.read(_const) ||
-		!fd.read(InstrVol) ||
-		!fd.read(Flags) ||
-		!fd.read(Volume) ||
-		!fd.read(Name, 26) ||
-		!fd.read(Packing) ||
-		!fd.read(DefaultPan) ||
-		!fd.readLE(Length) ||
-		!fd.readLE(LoopStart) ||
-		!fd.readLE(LoopEnd) ||
-		!fd.readLE(C4Speed) ||
-		!fd.readLE(SusLoopBegin) ||
-		!fd.readLE(SusLoopEnd) ||
-		!fd.readLE(SamplePos) ||
-		!fd.read(VibratoSpeed) ||
-		!fd.read(VibratoDepth) ||
-		!fd.read(VibratoRate) ||
-		!fd.read(VibratoType))
-		throw ModuleLoaderError(E_BAD_IT);
-
-	if (FileName[11])
-		FileName[12] = 0;
-	if (Volume > 64)
-		Volume = 64;
-	if (Name[25])
-		Name[26] = 0;
-
-	// ITTECH.TXT from Impulse Tracker 2.14v5 says VibratoType can be at most 3, however
-	// we have run into several files in the wild where it is at least 4. MPT says 7 max.
-	if (_const || Packing > 63U || VibratoSpeed > 64U || VibratoDepth > 64U ||
-		VibratoType >= 8U || /*(VibratoType < 4U && VibratoRate > 64U) ||*/ InstrVol > 64U)
-		throw ModuleLoaderError{E_BAD_IT};
-	else if (VibratoRate > 64)
-		VibratoRate = 64;
-
-	if (C4Speed == 0U)
-		C4Speed = 8363U;
-	else if (C4Speed < 256U)
-		C4Speed = 256U;
-	/*else
-		C4Speed /= 2;*/
-	VibratoRate <<= 1U;
-
-	// If looping not enabled, zero the Loop fields
-	if (!(Flags & 0x10U))
-		LoopStart = LoopEnd = 0U;
-
-	SampleFlags |= (Flags & 0x10U) ? SAMPLE_FLAGS_LOOP : 0U;
-	SampleFlags |= (Flags & 0x20U) ? SAMPLE_FLAGS_SUSTAINLOOP : 0U;
-	SampleFlags |= (Flags & 0x04U) ? SAMPLE_FLAGS_STEREO : 0U;
-	SampleFlags |= (Flags & 0x02U) ? SAMPLE_FLAGS_16BIT : 0U;
-	SampleFlags |= (Flags & 0x40U) ? SAMPLE_FLAGS_LPINGPONG : 0U;
-}
 
 bool ModuleSampleNative::Get16Bit()
 	{ return SampleFlags & SAMPLE_FLAGS_16BIT; }
