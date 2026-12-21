@@ -174,7 +174,9 @@ pub trait Instrument
 	#[must_use]
 	fn data_index(&self) -> usize;
 	#[must_use]
-	fn envelope_carried(&self, kind: EnvelopeType) -> bool;
+	fn envelope_enabled(&self, kind: EnvelopeKind) -> bool;
+	#[must_use]
+	fn envelope_carried(&self, kind: EnvelopeKind) -> bool;
 	#[must_use]
 	fn is_panned(&self) -> bool;
 	#[must_use]
@@ -221,7 +223,6 @@ pub struct InstrumentOld
 	pub data_index: usize,
 	#[allow(unused)]
 	pub file_name: String,
-	pub flags: InstrumentFlags,
 	pub fade_out: u16,
 	pub nna: u8,
 	pub dnc: u8,
@@ -254,21 +255,11 @@ pub struct InstrumentNew
 	pub envelopes: [Envelope; 3],
 }
 
-#[bitmask(u8)]
-pub enum InstrumentFlags
-{
-	Enabled = 1 << 0,
-	VolumeLoop = 1 << 1,
-	SustainLoop = 1 << 2,
-	Carried = 1 << 3,
-	AsFilterEnvelope = 1 << 7,
-}
-
 #[allow(unused)]
 pub struct Envelope
 {
-	pub envelope_type: EnvelopeType,
-	pub flags: InstrumentFlags,
+	pub envelope_type: EnvelopeKind,
+	pub flags: EnvelopeFlags,
 	pub node_count: u8,
 	pub loop_begin: u8,
 	pub loop_end: u8,
@@ -279,11 +270,21 @@ pub struct Envelope
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(usize)]
-pub enum EnvelopeType
+pub enum EnvelopeKind
 {
 	Volume,
 	Panning,
 	Pitch,
+}
+
+#[bitmask(u8)]
+pub enum EnvelopeFlags
+{
+	Enabled = 1 << 0,
+	VolumeLoop = 1 << 1,
+	SustainLoop = 1 << 2,
+	Carried = 1 << 3,
+	AsFilterEnvelope = 1 << 7,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -726,10 +727,18 @@ impl Instrument for InstrumentOld
 		self.data_index
 	}
 
-	fn envelope_carried(&self, kind: EnvelopeType) -> bool
+	fn envelope_enabled(&self, kind: EnvelopeKind) -> bool
 	{
 		match kind {
-			EnvelopeType::Volume => self.envelope.is_carried(),
+			EnvelopeKind::Volume => self.envelope.is_enabled(),
+			_ => false,
+		}
+	}
+
+	fn envelope_carried(&self, kind: EnvelopeKind) -> bool
+	{
+		match kind {
+			EnvelopeKind::Volume => self.envelope.is_carried(),
 			_ => false,
 		}
 	}
@@ -767,7 +776,12 @@ impl Instrument for InstrumentNew
 		self.data_index
 	}
 
-	fn envelope_carried(&self, kind: EnvelopeType) -> bool
+	fn envelope_enabled(&self, kind: EnvelopeKind) -> bool
+	{
+		self.envelopes[kind as usize].is_enabled()
+	}
+
+	fn envelope_carried(&self, kind: EnvelopeKind) -> bool
 	{
 		self.envelopes[kind as usize].is_carried()
 	}
@@ -800,9 +814,14 @@ impl Instrument for InstrumentNew
 
 impl Envelope
 {
+	fn is_enabled(&self) -> bool
+	{
+		self.flags.contains(EnvelopeFlags::Enabled)
+	}
+
 	fn is_carried(&self) -> bool
 	{
-		self.flags.contains(InstrumentFlags::Carried)
+		self.flags.contains(EnvelopeFlags::Carried)
 	}
 }
 

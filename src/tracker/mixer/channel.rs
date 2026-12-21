@@ -14,7 +14,7 @@ use super::{
 };
 use crate::console;
 use crate::tracker::{
-	Command, Effect, EffectMod, EffectS3m, EnvelopeType, Header, HeaderFlags, Instrument, MixKind, ModuleType, Sample,
+	Command, Effect, EffectMod, EffectS3m, EnvelopeKind, Header, HeaderFlags, Instrument, MixKind, ModuleType, Sample,
 	SampleAllocation, VolumeEffect,
 };
 
@@ -2064,13 +2064,13 @@ impl<'a> Channel<'a>
 				let Some(instrument) = &instrument &&
 				(self.flags & (ChannelFlags::NoteOff | ChannelFlags::NoteFade)) == ChannelFlags::none()
 			{
-				if !instrument.envelope_carried(EnvelopeType::Volume) {
+				if !instrument.envelope_carried(EnvelopeKind::Volume) {
 					self.envelop_volume_position = 0;
 				}
-				if !instrument.envelope_carried(EnvelopeType::Panning) {
+				if !instrument.envelope_carried(EnvelopeKind::Panning) {
 					self.envelop_panning_position = 0;
 				}
-				if !instrument.envelope_carried(EnvelopeType::Pitch) {
+				if !instrument.envelope_carried(EnvelopeKind::Pitch) {
 					self.envelop_pitch_position = 0;
 				}
 			// Otherwise just reset the positions fully
@@ -2082,8 +2082,15 @@ impl<'a> Channel<'a>
 			// Also reset the auto vibrato parameters
 			self.auto_vibrato_depth = 0;
 			self.auto_vibrato_position = 0;
-		}
 		// Otherwise if we have a valid instrument with a volume envelope
+		} else if let Some(instrument) = &instrument &&
+			instrument.envelope_enabled(EnvelopeKind::Volume)
+		{
+			// Reset the volume envelope position and auto vibrato parameters
+			self.envelop_volume_position = 0;
+			self.auto_vibrato_depth = 0;
+			self.auto_vibrato_position = 0;
+		}
 		// Unpack if we have a valid sample
 		let sample = if let Some(sample) = sample {
 			sample

@@ -13,7 +13,7 @@ use std::slice;
 use crate::FileInfo;
 use crate::tracker::dos_charset::DOS_CHARSET;
 use crate::tracker::{
-	Command, DecoderContext, Envelope, EnvelopeNode, EnvelopeType, Header, HeaderFlags, Instrument, InstrumentFlags,
+	Command, DecoderContext, Envelope, EnvelopeFlags, EnvelopeKind, EnvelopeNode, Header, HeaderFlags, Instrument,
 	InstrumentNew, InstrumentOld, LoaderError, MixerError, ModuleFile, ModuleLoader, ModuleType, Pattern, Sample,
 	SampleAllocation, SampleFlags, SampleNative,
 };
@@ -159,21 +159,20 @@ impl ImpulseTracker<'_>
 		}
 
 		// Map the instrument flags to our internal representation
-		let mut flags = InstrumentFlags::none();
+		let mut flags = EnvelopeFlags::none();
 		if (raw_flags & (1 << 0)) != 0 {
-			flags |= InstrumentFlags::Enabled;
+			flags |= EnvelopeFlags::Enabled;
 		}
 		if (raw_flags & (1 << 1)) != 0 {
-			flags |= InstrumentFlags::VolumeLoop;
+			flags |= EnvelopeFlags::VolumeLoop;
 		}
 		if (raw_flags & (1 << 2)) != 0 {
-			flags |= InstrumentFlags::SustainLoop;
+			flags |= EnvelopeFlags::SustainLoop;
 		}
 
 		Ok(Rc::new(InstrumentOld {
 			data_index,
 			file_name: file_name.to_owned(),
-			flags,
 			fade_out,
 			nna: nna[0],
 			dnc: dnc[0],
@@ -262,9 +261,9 @@ impl ImpulseTracker<'_>
 
 		// Now try reading the 3 envelopes that follow
 		let envelopes = [
-			Envelope::read_new(file, EnvelopeType::Volume)?,
-			Envelope::read_new(file, EnvelopeType::Panning)?,
-			Envelope::read_new(file, EnvelopeType::Pitch)?,
+			Envelope::read_new(file, EnvelopeKind::Volume)?,
+			Envelope::read_new(file, EnvelopeKind::Panning)?,
+			Envelope::read_new(file, EnvelopeKind::Pitch)?,
 		];
 
 		Ok(Rc::new(InstrumentNew {
@@ -933,7 +932,7 @@ impl Envelope
 {
 	fn read_old(
 		file: &mut File,
-		flags: InstrumentFlags,
+		flags: EnvelopeFlags,
 		loop_begin: u8,
 		loop_end: u8,
 		sustain_loop_begin: u8,
@@ -955,7 +954,7 @@ impl Envelope
 		}
 
 		Ok(Envelope {
-			envelope_type: EnvelopeType::Volume,
+			envelope_type: EnvelopeKind::Volume,
 			flags,
 			node_count: 25,
 			loop_begin,
@@ -966,7 +965,7 @@ impl Envelope
 		})
 	}
 
-	fn read_new(file: &mut File, envelope_type: EnvelopeType) -> Result<Self, LoaderError>
+	fn read_new(file: &mut File, envelope_type: EnvelopeKind) -> Result<Self, LoaderError>
 	{
 		// Read out the instrument flags, node count and loop information
 		let mut raw_flags = [0];
@@ -993,7 +992,7 @@ impl Envelope
 			let mut node_data = [0; 3];
 			file.read_exact(&mut node_data)?;
 			// Store the resulting tick this happens on, and what value to apply
-			if envelope_type == EnvelopeType::Volume {
+			if envelope_type == EnvelopeKind::Volume {
 				node.value = node_data[0];
 			} else {
 				// Non-volume envelope nodes need signed-unsigned conversion on the value
@@ -1012,21 +1011,21 @@ impl Envelope
 		}
 
 		// Map the instrument flags to our internal representation
-		let mut flags = InstrumentFlags::none();
+		let mut flags = EnvelopeFlags::none();
 		if (raw_flags & (1 << 0)) != 0 {
-			flags |= InstrumentFlags::Enabled;
+			flags |= EnvelopeFlags::Enabled;
 		}
 		if (raw_flags & (1 << 1)) != 0 {
-			flags |= InstrumentFlags::VolumeLoop;
+			flags |= EnvelopeFlags::VolumeLoop;
 		}
 		if (raw_flags & (1 << 2)) != 0 {
-			flags |= InstrumentFlags::SustainLoop;
+			flags |= EnvelopeFlags::SustainLoop;
 		}
 		if (raw_flags & (1 << 3)) != 0 {
-			flags |= InstrumentFlags::Carried;
+			flags |= EnvelopeFlags::Carried;
 		}
-		if envelope_type == EnvelopeType::Pitch && (raw_flags & (1 << 7)) != 0 {
-			flags |= InstrumentFlags::AsFilterEnvelope;
+		if envelope_type == EnvelopeKind::Pitch && (raw_flags & (1 << 7)) != 0 {
+			flags |= EnvelopeFlags::AsFilterEnvelope;
 		}
 
 		Ok(Envelope {
