@@ -33,7 +33,7 @@ pub trait ModuleMixer
 	) -> bool;
 }
 
-struct MixState
+struct MixState<'a>
 {
 	module_type: ModuleType,
 	header_flags: HeaderFlags,
@@ -51,6 +51,7 @@ struct MixState
 	global_volume: u16,
 	global_volume_slide: u8,
 	pattern_delay: u8,
+	nna_channel: Option<Channel<'a>>,
 }
 
 trait Clip
@@ -420,6 +421,11 @@ impl ModuleMixer for ModuleFile<'_>
 				&mut break_row,
 				&mut pattern_loop_row,
 			);
+			// See if channel processing resulted in a new not action being handled
+			let nna_channel = mix_state.nna_channel.take();
+			if let Some(nna_channel) = nna_channel {
+				//
+			}
 		}
 		// Transfer back the updated mixer state we care about
 		self.start_tick = mix_state.start_tick;
@@ -475,7 +481,7 @@ impl ModuleMixer for ModuleFile<'_>
 	}
 }
 
-impl MixState
+impl MixState<'_>
 {
 	pub fn new(module: &ModuleFile) -> Self
 	{
@@ -496,6 +502,7 @@ impl MixState
 			global_volume: module.global_volume,
 			global_volume_slide: module.global_volume_slide,
 			pattern_delay: module.pattern_delay,
+			nna_channel: None,
 		}
 	}
 

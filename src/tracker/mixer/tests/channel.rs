@@ -8,7 +8,7 @@ use super::{Channel, ChannelFlags, I16d16, muldiv_u32};
 use crate::tracker::mixer::{HeaderFlags, MixKind, MixState, ModuleType};
 use crate::tracker::{Effect, EffectMod, Sample, SampleNative};
 
-fn make_mix_state() -> MixState
+fn make_mix_state<'a>() -> MixState<'a>
 {
 	MixState {
 		module_type: ModuleType::Mod,
@@ -27,6 +27,7 @@ fn make_mix_state() -> MixState
 		global_volume: 64,
 		global_volume_slide: 0,
 		pattern_delay: 0,
+		nna_channel: None,
 	}
 }
 

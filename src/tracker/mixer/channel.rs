@@ -14,13 +14,14 @@ use super::{
 };
 use crate::console;
 use crate::tracker::{
-	Command, Effect, EffectMod, EffectS3m, EnvelopeKind, Header, HeaderFlags, Instrument, MixKind, ModuleType, Sample,
-	SampleAllocation, VolumeEffect,
+	Command, Effect, EffectMod, EffectS3m, EnvelopeKind, Header, HeaderFlags, Instrument, MixKind, ModuleType,
+	NewNoteAction, Sample, SampleAllocation, VolumeEffect,
 };
 
 pub(crate) mod frequency_tables;
 mod mix_functions;
 
+#[derive(Clone)]
 pub struct Channel<'a>
 {
 	sample_data: SampleAllocation,
@@ -617,7 +618,7 @@ impl<'a> Channel<'a>
 	#[allow(clippy::too_many_arguments)]
 	pub(super) fn process_effects(
 		&mut self,
-		mix_state: &mut MixState,
+		mix_state: &mut MixState<'a>,
 		samples: &[Rc<dyn Sample + 'a>],
 		instruments: &[Rc<dyn Instrument + 'a>],
 		sample_data: &[SampleAllocation],
@@ -710,7 +711,7 @@ impl<'a> Channel<'a>
 				self.new_note = note;
 				// If we're not handling portamento, check if this should trigger a new note action
 				if !do_portamento {
-					self.handle_nna(mix_state, sample, note);
+					self.handle_new_note_action(mix_state, samples, instruments, sample, note);
 				}
 			}
 			// If we have a valid sample still
@@ -1338,7 +1339,7 @@ impl<'a> Channel<'a>
 			if value < 0 {
 				// Convert the value from the envelope into the actual pitch adjustment amount
 				let slide = {
-					let value = (-value as u16) << 3;
+					let value = ((-value) as u16) << 3;
 					if value > 255 {
 						255
 					} else {
@@ -2178,7 +2179,14 @@ impl<'a> Channel<'a>
 		}
 	}
 
-	fn handle_nna(&mut self, mix_state: &MixState, _instrument: u8, note: u8)
+	fn handle_new_note_action(
+		&mut self,
+		mix_state: &mut MixState<'a>,
+		samples: &[Rc<dyn Sample + 'a>],
+		instruments: &[Rc<dyn Instrument + 'a>],
+		instrument: u8,
+		note: u8,
+	)
 	{
 		if !(1..=128).contains(&note) {
 			return;
@@ -2189,8 +2197,73 @@ impl<'a> Channel<'a>
 			if self.length == 0 || self.left_volume == 0 || self.raw_volume == 0 || !mix_state.has_instruments {
 				return;
 			}
+			// Otherwise, clone the channel and set the clone up for fading the note out, resetting this channel's state
+			let mut channel = self.clone();
+			channel.flags &=
+				!(ChannelFlags::Vibrato | ChannelFlags::Tremolo | ChannelFlags::Panbrello | ChannelFlags::Portamento);
+			channel.row_effect = Effect::None;
+			channel.fade_out_volume = 0;
+			channel.flags |= ChannelFlags::NoteFade | ChannelFlags::FastVolumeRamp;
+			mix_state.nna_channel = Some(channel);
+			self.length = 0;
+			self.position_high = 0;
+			self.position_low = 0;
+			self.dc_offset_left = 0;
+			self.dc_offset_right = 0;
+			self.left_volume = 0;
+			self.right_volume = 0;
+			return;
 		}
-		// XXX: Actually need to flesh this out..
+		// If the instrument is not valid, we're also done
+		if instrument == 0 || instrument as usize >= instruments.len() {
+			return;
+		}
+		// Extract the instrument being used and its associated sample
+		let instrument = instruments[instrument as usize - 1].clone();
+		let _sample = if (1..=128).contains(&note) {
+			// Map the note being played to get the proper note and sample index
+			let (_mapped_note, sample_index) = instrument.map_note(note);
+			// note = mapped_note;
+			// Use the sample index to look up the sample to use
+			if sample_index == 0 {
+				None
+			} else {
+				Some(samples[sample_index - 1].clone())
+			}
+		} else {
+			None
+		};
+
+		// If there's a valid sample playing with non-zero volume
+		if self.raw_volume != 0 && self.length != 0 {
+			// Clone this channel and see what needs to happen on the clone to properly handle the new note
+			let mut channel = self.clone();
+			channel.flags &=
+				!(ChannelFlags::Vibrato | ChannelFlags::Tremolo | ChannelFlags::Panbrello | ChannelFlags::Portamento);
+			channel.row_effect = Effect::None;
+			// Dispatch the new note action
+			match instrument.new_note_action() {
+				NewNoteAction::NoteOff => channel.note_off(),
+				NewNoteAction::NoteCut => {
+					channel.fade_out_volume = 0;
+					channel.flags |= ChannelFlags::NoteFade;
+				},
+				NewNoteAction::NoteFade => channel.flags |= ChannelFlags::NoteFade,
+				NewNoteAction::Continue => {},
+			}
+			// The continue NNA is implicitly done by the channel duplication, so only cull already silent samples
+			if channel.raw_volume == 0 {
+				channel.fade_out_volume = 0;
+				channel.flags |= ChannelFlags::NoteFade | ChannelFlags::FastVolumeRamp;
+			}
+			// Now we've got the old note handled, clean up so this channel can be used for the new note
+			mix_state.nna_channel = Some(channel);
+			self.length = 0;
+			self.position_high = 0;
+			self.position_low = 0;
+			self.dc_offset_left = 0;
+			self.dc_offset_right = 0;
+		}
 	}
 
 	fn sample_change(
