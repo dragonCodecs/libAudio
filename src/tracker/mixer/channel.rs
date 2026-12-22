@@ -2233,16 +2233,18 @@ impl<'a> Channel<'a>
 			} else {
 				Some(samples[sample_index - 1].clone())
 			}
-		// Otherwise if we have instruments, and this is a note cut or note cut, we're done
-		} else if mix_state.has_instruments && self.note >= 0xfe {
-			return;
-		// Otherwise look up the sample to use normally
-		} else {
-			if sample_index < samples.len() {
-				Some(samples[sample_index].clone())
+		// Otherwise if we have instruments
+		} else if mix_state.has_instruments {
+			// Check this is a note cut or note off, if it is we're done
+			if self.note >= 0xfe {
+				return;
 			} else {
+				// Otherwise the sample is invalid
 				None
 			}
+		// Otherwise look up the sample to use normally
+		} else {
+			Some(samples[sample_index].clone())
 		};
 		// Grab the sample's volume, if it's a valid sample
 		self.raw_volume = sample.as_ref().map(|sample| sample.volume()).unwrap_or_default();
