@@ -297,38 +297,8 @@ public:
 	[[nodiscard]] bool GetPanned() final;
 };
 
-#pragma pack(push, 1)
-struct envelopeNode_t final
-{
-	uint8_t Value;
-	uint16_t Tick;
-};
-#pragma pack(pop)
-
-struct ModuleEnvelope final
-{
-private:
-	envelopeType_t Type;
-	uint8_t Flags;
-	uint8_t nNodes;
-	uint8_t LoopBegin;
-	uint8_t LoopEnd;
-	uint8_t SusLoopBegin;
-	uint8_t SusLoopEnd;
-	std::array<envelopeNode_t, 25> Nodes;
-};
-
 struct ModuleInstrument
 {
-private:
-	uint32_t _id;
-
-protected:
-	// NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes,misc-non-private-member-variables-in-classes)
-	std::array<uint8_t, 240> SampleMapping{};
-
-	ModuleInstrument(const uint32_t id) noexcept : _id{id} { }
-
 public:
 	ModuleInstrument(const ModuleInstrument &) noexcept = delete;
 	ModuleInstrument(ModuleInstrument &&) noexcept = default;
@@ -345,15 +315,8 @@ public:
 struct ModuleOldInstrument final : public ModuleInstrument
 {
 private:
-	std::unique_ptr<char []> FileName;
-	uint8_t Flags{};
-	uint16_t FadeOut{};
 	uint8_t NNA{};
 	uint8_t DNC{};
-	uint16_t TrackerVersion{};
-	uint8_t nSamples{};
-	std::unique_ptr<char []> Name;
-	std::unique_ptr<ModuleEnvelope> Envelope{};
 
 public:
 	ModuleOldInstrument(const ModuleOldInstrument &) noexcept = delete;
@@ -370,21 +333,13 @@ public:
 struct ModuleNewInstrument final : public ModuleInstrument
 {
 private:
-	std::unique_ptr<char []> FileName;
 	uint8_t NNA{};
 	uint8_t DCT{};
 	uint8_t DNA{};
-	uint16_t FadeOut{};
 	uint8_t PPS{};
 	uint8_t PPC{};
-	uint8_t Volume{};
-	uint8_t Panning{};
 	uint8_t RandVolume{};
 	uint8_t RandPanning{};
-	uint16_t TrackerVersion{};
-	uint8_t nSamples{};
-	std::unique_ptr<char []> Name;
-	std::array<std::unique_ptr<ModuleEnvelope>, static_cast<size_t>(envelopeType_t::count)> Envelopes{};
 
 public:
 	ModuleNewInstrument(const ModuleNewInstrument &) noexcept = delete;
