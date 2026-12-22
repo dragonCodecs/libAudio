@@ -628,7 +628,7 @@ impl<'a> Channel<'a>
 	)
 	{
 		// Extract the main channel parameters we need
-		let mut do_portamento = matches!(self.row_effect, Effect::TonePortamento | Effect::TonePortamentoVolume) ||
+		let mut handle_portamento = matches!(self.row_effect, Effect::TonePortamento | Effect::TonePortamentoVolume) ||
 			self.row_volume_effect == VolumeEffect::Portamento;
 
 		// Clear the fast volume ramp flag
@@ -710,21 +710,28 @@ impl<'a> Channel<'a>
 			if (1..=128).contains(&note) {
 				self.new_note = note;
 				// If we're not handling portamento, check if this should trigger a new note action
-				if !do_portamento {
+				if !handle_portamento {
 					self.handle_new_note_action(mix_state, samples, instruments, sample, note);
 				}
 			}
 			// If we have a valid sample still
 			if sample != 0 {
 				let current_sample = self.sample.clone();
-				self.sample_change(mix_state, samples, instruments, sample_data, sample as usize - 1, do_portamento);
+				self.sample_change(
+					mix_state,
+					samples,
+					instruments,
+					sample_data,
+					sample as usize - 1,
+					handle_portamento,
+				);
 				// Special case - if an Impulse Tracker or Scream Tracker 3 module tries to change note
 				// and also do a portamento simultaneously, ignore the portamento
 				if matches!(mix_state.module_type, ModuleType::S3m | ModuleType::It) &&
 					current_sample != self.sample &&
 					(1..128).contains(&note)
 				{
-					do_portamento = false;
+					handle_portamento = false;
 				}
 			}
 			// If we have a valid note
@@ -738,11 +745,11 @@ impl<'a> Channel<'a>
 						instruments,
 						sample_data,
 						self.new_sample as usize - 1,
-						do_portamento,
+						handle_portamento,
 					);
 				}
 				// Followed by a note change
-				self.note_change(mix_state, samples, sample_data, note, do_portamento);
+				self.note_change(mix_state, samples, sample_data, note, handle_portamento);
 			}
 			// Handle volume change volume effects
 			if self.row_volume_effect == VolumeEffect::Volume {
@@ -2301,7 +2308,7 @@ impl<'a> Channel<'a>
 		instruments: &[Rc<dyn Instrument + 'a>],
 		sample_data: &[SampleAllocation],
 		sample_index: usize,
-		do_portamento: bool,
+		handle_portamento: bool,
 	)
 	{
 		// Clear the new sample value
@@ -2376,7 +2383,7 @@ impl<'a> Channel<'a>
 		}
 		// If we don't need to do portamento, or this isn't an Impulse Tracker module, or there is no sample length
 		// set or any note fade running
-		if !do_portamento ||
+		if !handle_portamento ||
 			mix_state.module_type != ModuleType::It ||
 			self.length != 0 ||
 			(self.flags.contains(ChannelFlags::NoteFade) && self.fade_out_volume == 0)
@@ -2428,7 +2435,7 @@ impl<'a> Channel<'a>
 			return;
 		};
 		// If we're doing a portamento and the sample's the same
-		if do_portamento && Some(sample.clone()) == self.sample {
+		if handle_portamento && Some(sample.clone()) == self.sample {
 			// For Scream Tracker 3 and Impulse tracker modules, just exit
 			if matches!(mix_state.module_type, ModuleType::S3m | ModuleType::It) {
 				return;

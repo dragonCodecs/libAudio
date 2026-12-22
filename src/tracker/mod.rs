@@ -244,7 +244,9 @@ pub struct InstrumentOld
 	pub fade_out: u16,
 	pub new_note_action: NewNoteAction,
 	pub dnc: u8,
+	#[allow(unused)]
 	pub tracker_version: u16,
+	#[allow(unused)]
 	pub sample_count: u8,
 	#[allow(unused)]
 	pub name: String,
@@ -261,13 +263,19 @@ pub struct InstrumentNew
 	pub dct: u8,
 	pub dca: u8,
 	pub fade_out: u16,
+	#[allow(unused)]
 	pub pps: u8,
+	#[allow(unused)]
 	pub ppc: u8,
 	pub volume: u8,
 	pub panning: u8,
+	#[allow(unused)]
 	pub random_volume: u8,
+	#[allow(unused)]
 	pub random_panning: u8,
+	#[allow(unused)]
 	pub tracker_version: u16,
+	#[allow(unused)]
 	pub sample_count: u8,
 	#[allow(unused)]
 	pub name: String,
@@ -735,9 +743,7 @@ impl<'a> PartialEq for dyn Instrument + 'a
 {
 	fn eq(&self, other: &Self) -> bool
 	{
-		let this = self as *const Self;
-		let other = other as *const Self;
-		std::ptr::addr_eq(this, other)
+		self.data_index() == other.data_index()
 	}
 }
 
@@ -1003,9 +1009,7 @@ impl<'a> PartialEq for dyn Sample + 'a
 {
 	fn eq(&self, other: &Self) -> bool
 	{
-		let this = self as *const Self;
-		let other = other as *const Self;
-		std::ptr::addr_eq(this, other)
+		self.data_index() == other.data_index()
 	}
 }
 
