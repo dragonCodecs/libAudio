@@ -80,6 +80,27 @@ fn read_it()
 	assert_eq!(info.bits_per_sample, 16);
 	assert_eq!(info.channels, 2);
 	assert_eq!(info.title, "Moonlight Shadow");
+
+	let mut file = File::create_new(&file_name).unwrap();
+	assert!(
+		file.write_all(include_bytes!("impulse_tracker/daverd-turn_back_time.it"))
+			.is_ok()
+	);
+	// Now we're done, close the file
+	drop(file);
+	// Set up to read the file with the decoder
+	let file = ImpulseTracker::open_read(&file_name);
+	// Clean up and unpack the result
+	assert!(fs::remove_file(&file_name).is_ok());
+	let file = file.unwrap();
+	// Test the playback buffer is valid
+	assert_eq!(file.playback_buffer().len(), 8192);
+	// Extract the FileInfo that was created and validate it
+	let info = file.file_info();
+	assert_eq!(info.sample_rate, 44100);
+	assert_eq!(info.bits_per_sample, 16);
+	assert_eq!(info.channels, 2);
+	assert_eq!(info.title, "Turn Back Time");
 }
 
 #[test]
