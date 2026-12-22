@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // SPDX-FileCopyrightText: 2026 Rachel Mant <git@dragonmux.network>
 
+use std::array;
+
 use self::channel::Channel;
 use self::fixed_point::Fixed32d32;
 use super::loop_scanner::LoopScanner;
@@ -24,6 +26,7 @@ pub trait ModuleMixer
 
 	fn advance_tick(&mut self) -> bool;
 	fn tick(&mut self) -> bool;
+	fn find_free_channel(&self) -> usize;
 	fn process_effects(&mut self) -> bool;
 	fn handle_navigation_effects(
 		&mut self,
@@ -60,7 +63,7 @@ trait Clip
 	fn clip(self, min: Self, max: Self) -> Self;
 }
 
-impl ModuleMixer for ModuleFile<'_>
+impl<'a> ModuleMixer for ModuleFile<'a>
 {
 	fn init_mixer(&mut self, info: &mut FileInfo)
 	{
@@ -320,7 +323,11 @@ impl ModuleMixer for ModuleFile<'_>
 		self.active_mixer_channels = 0;
 		// If we're in a track that has instruments, allow the full 128 channel usage, otherwise restrict
 		// to the number of channels the song actually has
-		let channels_available = self.header.channels as usize;
+		let channels_available = if self.instruments.is_empty() {
+			self.header.channels as usize
+		} else {
+			128
+		};
 		// Extract some of the mixer state needed to pass to the channels so they can know where we're at
 		let mix_state = MixState::new(self);
 		// Loop through each one to update it
@@ -401,6 +408,37 @@ impl ModuleMixer for ModuleFile<'_>
 		self.process_effects()
 	}
 
+	fn find_free_channel(&self) -> usize
+	{
+		// Set up some tracking for our choices
+		let mut best_index = 0;
+		let mut current_weight = 64 << 16;
+		let mut envelope_position = u16::MAX;
+
+		// Start scrubbing through higher numbered channels
+		for index in self.header.channels as usize..128 {
+			let channel = &self.channels[index];
+			// Calculate a weighting for the channel as to whether to use it
+			if let Some(channel_weight) = channel.calculate_weighting() {
+				// If the calculated weight is less than the current, or the channel's volume envelope is
+				// more advanced than the current benchmark with and equal weight
+				let channel_envelope_position = channel.volume_envelope_position();
+				if channel_weight < current_weight ||
+					(channel_weight == current_weight && channel_envelope_position > envelope_position)
+				{
+					envelope_position = channel_envelope_position;
+					current_weight = channel_weight;
+					best_index = index;
+				}
+			// As the weighting came back None, this channel must be used next
+			} else {
+				return index;
+			}
+		}
+		// If we didn't find a conclusive channel, return the best index we did find
+		best_index
+	}
+
 	fn process_effects(&mut self) -> bool
 	{
 		// Set up navigation effect tracking
@@ -409,8 +447,10 @@ impl ModuleMixer for ModuleFile<'_>
 		let mut pattern_loop_row = None;
 		// Extract some of the mixer state needed to pass to the channels so they can know where we're at
 		let mut mix_state = MixState::new(self);
+		// Define some storage for new note action channels to go in pending processing
+		let mut nna_channels = array::from_fn::<Option<Channel<'_>>, 128, fn(usize) -> Option<Channel<'a>>>(|_| None);
 		// Loop through each of the channels
-		for channel in self.channels.iter_mut() {
+		for (index, channel) in self.channels.iter_mut().enumerate() {
 			// Have them process their individual effects and record any changes to the jump effects data
 			channel.process_effects(
 				&mut mix_state,
@@ -421,10 +461,16 @@ impl ModuleMixer for ModuleFile<'_>
 				&mut break_row,
 				&mut pattern_loop_row,
 			);
-			// See if channel processing resulted in a new not action being handled
-			let nna_channel = mix_state.nna_channel.take();
-			if let Some(nna_channel) = nna_channel {
-				//
+			// Store the new note action channel result
+			nna_channels[index] = mix_state.nna_channel.take();
+		}
+		// Process through any pending NNA channels
+		for channel in nna_channels.into_iter().flatten() {
+			// Start by locating a channel that's currently free above the core set
+			let index = self.find_free_channel();
+			// If we found one, store the channel at that position
+			if index != 0 {
+				self.channels[index] = channel;
 			}
 		}
 		// Transfer back the updated mixer state we care about

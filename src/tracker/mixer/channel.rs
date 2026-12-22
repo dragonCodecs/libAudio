@@ -2179,6 +2179,34 @@ impl<'a> Channel<'a>
 		}
 	}
 
+	pub fn volume_envelope_position(&self) -> u16
+	{
+		self.envelop_volume_position
+	}
+
+	pub fn calculate_weighting(&self) -> Option<u32>
+	{
+		// Start with the current output volume for the channel
+		let mut weight = self.raw_volume as u32;
+		// If this channel is already faded to silent, pick it
+		if self.fade_out_volume == 0 {
+			return None;
+		}
+		// Otherwise, if a note fade is in effect, take that into account
+		if self.flags.contains(ChannelFlags::NoteFade) {
+			weight *= self.fade_out_volume as u32;
+		} else {
+			// If there's no note fade, multply the weight up by the max fade volume
+			weight <<= 16;
+		}
+		// Next, if there's no loop in effect, half the weighting
+		if !self.flags.contains(ChannelFlags::Loop) {
+			weight >>= 1;
+		}
+		// That concludes weight calculation
+		Some(weight)
+	}
+
 	fn handle_new_note_action(
 		&mut self,
 		mix_state: &mut MixState<'a>,
