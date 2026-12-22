@@ -1039,7 +1039,7 @@ impl<'a> Channel<'a>
 		// Otherwise if the volume to fade to is 0, give 0
 		} else if self.fade_out_volume == 0 {
 			0
-		// Otherwise return the voume un-changed
+		// Otherwise return the volume un-changed
 		} else {
 			volume
 		}
@@ -2255,7 +2255,7 @@ impl<'a> Channel<'a>
 			if let Some(instrument) = &instrument {
 				// If the instrument has a volume setting, make use of it to scale the sample volume
 				if instrument.has_volume() {
-					self.sample_volume = (instrument.volume() * self.sample_volume) >> 6;
+					self.sample_volume = ((instrument.volume() as u16 * self.sample_volume as u16) >> 6) as u8;
 				}
 				// And if the instrument has panning, unpack and apply that
 				if instrument.is_panned() {
