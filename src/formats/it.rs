@@ -307,7 +307,7 @@ impl ImpulseTracker<'_>
 		// Allocate data for this sample and read it in
 		let mut sample_data = unsafe { Box::new_zeroed_slice(length * size_of::<T>()).assume_init() };
 		// If this sample is packed, we have to unpack it
-		if (packing_mode & (1 << 3)) != 0 {
+		if sample.is_compressed() {
 			// Get a slice to the data in the target format
 			let pcm_data = unsafe { slice::from_raw_parts_mut(sample_data.as_mut_ptr() as *mut T, length) };
 			// If it's from Impulse Tracker 2.15 or newer, and packing bit 2 is set, delta compression is in use
@@ -759,6 +759,9 @@ impl ModuleLoader for ImpulseTracker<'_>
 		}
 		if (raw_flags & (1 << 2)) != 0 {
 			flags |= SampleFlags::Stereo;
+		}
+		if (raw_flags & (1 << 3)) != 0 {
+			flags |= SampleFlags::Compressed;
 		}
 		if (raw_flags & (1 << 4)) != 0 {
 			flags |= SampleFlags::Loop;

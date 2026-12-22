@@ -337,13 +337,15 @@ pub trait Sample
 	#[must_use]
 	fn panning(&self) -> u16;
 
-	// These 3 are for loader use only
+	// These 4 are for loader use only
 	#[must_use]
 	fn data_offset(&self) -> u32;
 	#[must_use]
 	fn packing(&self) -> u8;
 	#[must_use]
 	fn is_present(&self) -> bool;
+	#[must_use]
+	fn is_compressed(&self) -> bool;
 
 	#[must_use]
 	fn is_16_bit(&self) -> bool;
@@ -410,7 +412,8 @@ pub enum SampleFlags
 	SustainLoop = 1 << 5,
 
 	// For loader use only
-	Present = (1 << 7),
+	Compressed = 1 << 6,
+	Present = 1 << 7,
 }
 
 pub struct Pattern
@@ -1101,6 +1104,11 @@ impl Sample for SampleNative
 	fn packing(&self) -> u8
 	{
 		self.packing
+	}
+
+	fn is_compressed(&self) -> bool
+	{
+		self.flags.contains(SampleFlags::Compressed)
 	}
 
 	fn is_present(&self) -> bool
