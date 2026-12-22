@@ -450,7 +450,7 @@ impl<'a> ModuleMixer for ModuleFile<'a>
 		// Define some storage for new note action channels to go in pending processing
 		let mut nna_channels = array::from_fn::<Option<Channel<'_>>, 128, fn(usize) -> Option<Channel<'a>>>(|_| None);
 		// Loop through each of the channels
-		for (index, channel) in self.channels.iter_mut().enumerate() {
+		for (index, channel) in self.channels[0..self.header.channels as usize].iter_mut().enumerate() {
 			// Have them process their individual effects and record any changes to the jump effects data
 			channel.process_effects(
 				&mut mix_state,
