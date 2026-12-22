@@ -2238,7 +2238,11 @@ impl<'a> Channel<'a>
 			return;
 		// Otherwise look up the sample to use normally
 		} else {
-			Some(samples[sample_index].clone())
+			if sample_index < samples.len() {
+				Some(samples[sample_index].clone())
+			} else {
+				None
+			}
 		};
 		// Grab the sample's volume, if it's a valid sample
 		self.raw_volume = sample.as_ref().map(|sample| sample.volume()).unwrap_or_default();
