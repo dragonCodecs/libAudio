@@ -14,8 +14,8 @@ use crate::FileInfo;
 use crate::tracker::dos_charset::DOS_CHARSET;
 use crate::tracker::{
 	Command, DecoderContext, Envelope, EnvelopeFlags, EnvelopeKind, EnvelopeNode, Header, HeaderFlags, Instrument,
-	InstrumentNew, InstrumentOld, LoaderError, MixerError, ModuleFile, ModuleLoader, ModuleType, Pattern, Sample,
-	SampleAllocation, SampleFlags, SampleNative,
+	InstrumentNew, InstrumentOld, LoaderError, MixerError, ModuleFile, ModuleLoader, ModuleType, NewNoteAction,
+	Pattern, Sample, SampleAllocation, SampleFlags, SampleNative,
 };
 
 pub struct ImpulseTracker<'a>
@@ -174,7 +174,7 @@ impl ImpulseTracker<'_>
 			data_index,
 			file_name: file_name.to_owned(),
 			fade_out,
-			nna: nna[0],
+			new_note_action: decode_new_note_action(nna[0]),
 			dnc: dnc[0],
 			tracker_version,
 			sample_count: sample_count[0],
@@ -269,7 +269,7 @@ impl ImpulseTracker<'_>
 		Ok(Rc::new(InstrumentNew {
 			data_index,
 			file_name: file_name.to_owned(),
-			nna: nna[0],
+			new_note_action: decode_new_note_action(nna[0]),
 			dct: dct[0],
 			dca: dca[0],
 			fade_out,
@@ -368,6 +368,17 @@ impl ImpulseTracker<'_>
 		} else {
 			Ok(0)
 		}
+	}
+}
+
+fn decode_new_note_action(action: u8) -> NewNoteAction
+{
+	match action {
+		0 => NewNoteAction::NoteCut,
+		1 => NewNoteAction::Continue,
+		2 => NewNoteAction::NoteOff,
+		3 => NewNoteAction::NoteFade,
+		_ => panic!("Invalid new note action in instrument"),
 	}
 }
 

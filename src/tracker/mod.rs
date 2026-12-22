@@ -191,6 +191,8 @@ pub trait Instrument
 	fn panning(&self) -> u16;
 	#[must_use]
 	fn volume(&self) -> u8;
+	#[must_use]
+	fn new_note_action(&self) -> NewNoteAction;
 
 	#[must_use]
 	fn sample_mapping(&self) -> &[u8; 240];
@@ -224,13 +226,23 @@ pub trait Instrument
 	}
 }
 
+#[derive(Clone, Copy)]
+#[repr(u8)]
+pub enum NewNoteAction
+{
+	NoteCut = 0,
+	Continue = 1,
+	NoteOff = 2,
+	NoteFade = 3,
+}
+
 pub struct InstrumentOld
 {
 	pub data_index: usize,
 	#[allow(unused)]
 	pub file_name: String,
 	pub fade_out: u16,
-	pub nna: u8,
+	pub new_note_action: NewNoteAction,
 	pub dnc: u8,
 	pub tracker_version: u16,
 	pub sample_count: u8,
@@ -245,7 +257,7 @@ pub struct InstrumentNew
 	pub data_index: usize,
 	#[allow(unused)]
 	pub file_name: String,
-	pub nna: u8,
+	pub new_note_action: NewNoteAction,
 	pub dct: u8,
 	pub dca: u8,
 	pub fade_out: u16,
@@ -795,6 +807,11 @@ impl Instrument for InstrumentOld
 		0
 	}
 
+	fn new_note_action(&self) -> NewNoteAction
+	{
+		self.new_note_action
+	}
+
 	fn sample_mapping(&self) -> &[u8; 240]
 	{
 		&self.sample_mapping
@@ -851,6 +868,11 @@ impl Instrument for InstrumentNew
 	fn volume(&self) -> u8
 	{
 		self.volume
+	}
+
+	fn new_note_action(&self) -> NewNoteAction
+	{
+		self.new_note_action
 	}
 
 	fn sample_mapping(&self) -> &[u8; 240]
