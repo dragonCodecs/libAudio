@@ -45,10 +45,7 @@ void ModuleFile::InitMixer(fileInfo_t &info)
 	MusicSpeed = p_Header->InitialSpeed;
 	MusicTempo = p_Header->InitialTempo;
 	TickCount = MusicSpeed;
-	if (ModuleType != MODULE_IT)
-		globalVolume = p_Header->GlobalVolume << 1U;
-	else
-		globalVolume = p_Header->GlobalVolume;
+	globalVolume = p_Header->GlobalVolume << 1U;
 	SamplesPerTick = (MixSampleRate * 640U) / (MusicTempo << 8U);
 	// If we have the possibility of NNAs, allocate a full set of channels.
 	if (p_Instruments != nullptr)
@@ -91,38 +88,12 @@ channel_t::channel_t() noexcept : SampleData{nullptr}, NewSampleData{nullptr}, N
 
 void ModuleFile::ResetChannelPanning()
 {
-	if (ModuleType == MODULE_MOD || ModuleType == MODULE_AON)
+	if (ModuleType == MODULE_AON)
 	{
 		for (uint8_t i = 0; i < p_Header->nChannels; i++)
 		{
 			uint8_t j = i % 4U;
 			if (j == 0 || j == 3U)
-				Channels[i].RawPanning = 64U;
-			else
-				Channels[i].RawPanning = 192U;
-		}
-	}
-	else if (ModuleType == MODULE_S3M || ModuleType == MODULE_IT)
-	{
-		if (p_Header->Panning == nullptr)
-		{
-			for (uint8_t i = 0; i < p_Header->nChannels; i++)
-				Channels[i].RawPanning = 128U;
-		}
-		else
-		{
-			for (uint8_t i = 0; i < p_Header->nChannels; i++)
-			{
-				Channels[i].RawPanning = p_Header->Panning[i];
-				Channels[i].Flags |= (p_Header->PanSurround[i] ? CHN_SURROUND : 0);
-			}
-		}
-	}
-	else if (ModuleType == MODULE_STM)
-	{
-		for (uint8_t i = 0; i < p_Header->nChannels; i++)
-		{
-			if (i % 2U)
 				Channels[i].RawPanning = 64U;
 			else
 				Channels[i].RawPanning = 192U;
@@ -169,46 +140,15 @@ void ModuleFile::ReloadSample(channel_t &channel)
 
 void ModuleFile::SampleChange(channel_t &channel, const uint32_t sampleIndex, const bool doPortamento)
 {
+	channel.NewSample = 0;
 	if ((p_Instruments && sampleIndex > totalInstruments()) ||
 		(!p_Instruments && sampleIndex > totalSamples()))
 		return;
-	auto *const instr = p_Instruments ? p_Instruments[sampleIndex - 1] : nullptr;
 	auto *sample = this->sample(static_cast<uint16_t>(sampleIndex));
-	auto note = channel.Note;
-	bool instrumentChanged = false;
-	if (instr && note && note <= 128U)
-	{
-		uint8_t _sampleIndex{};
-		std::tie(note, _sampleIndex) = instr->mapNote(note);
-		if (note >= 0xFEU)
-			return;
-		sample = this->sample(_sampleIndex);
-	}
-	else if (p_Instruments)
-	{
-		if (note >= 0xFEU)
-			return;
-	}
 	channel.RawVolume = sample ? sample->GetVolume() : 0;
-	if (channel.Instrument != instr)
-	{
-		instrumentChanged = true;
-		channel.Instrument = instr;
-	}
-	channel.NewSample = 0;
 	if (sample)
 	{
-		if (instr)
-		{
-			if (instr->HasVolume())
-				channel.sampleVolume = uint32_t(instr->GetVolume() * sample->GetSampleVolume()) >> 6U;
-			else
-				channel.sampleVolume = sample->GetSampleVolume();
-			if (instr->IsPanned())
-				channel.RawPanning = instr->GetPanning();
-		}
-		else
-			channel.sampleVolume = sample->GetSampleVolume();
+		channel.sampleVolume = sample->GetSampleVolume();
 		if (sample->GetPanned())
 			channel.RawPanning = sample->GetPanning();
 	}
@@ -216,27 +156,9 @@ void ModuleFile::SampleChange(channel_t &channel, const uint32_t sampleIndex, co
 		((channel.Flags & CHN_NOTEFADE) && !channel.FadeOutVol))
 	{
 		channel.Flags |= CHN_FASTVOLRAMP;
-		if (typeIs<MODULE_IT>() && !instrumentChanged && instr && !(channel.Flags & (CHN_NOTEOFF | CHN_NOTEFADE)))
-		{
-			if (!instr->GetEnvCarried(envelopeType_t::volume))
-				channel.EnvVolumePos = 0;
-			if (!instr->GetEnvCarried(envelopeType_t::panning))
-				channel.EnvPanningPos = 0;
-			if (!instr->GetEnvCarried(envelopeType_t::pitch))
-				channel.EnvPitchPos = 0;
-		}
-		else
-		{
-			channel.EnvVolumePos = 0;
-			channel.EnvPanningPos = 0;
-			channel.EnvPitchPos = 0;
-		}
-		channel.autoVibratoDepth = 0;
-		channel.autoVibratoPos = 0;
-	}
-	else if (instr && !instr->GetEnvEnabled(envelopeType_t::volume))
-	{
 		channel.EnvVolumePos = 0;
+		channel.EnvPanningPos = 0;
+		channel.EnvPitchPos = 0;
 		channel.autoVibratoDepth = 0;
 		channel.autoVibratoPos = 0;
 	}
@@ -342,18 +264,6 @@ void channel_t::noteChange(ModuleFile &module, uint8_t note, bool handlePorta)
 
 	if (!note)
 		return;
-	else if (Instrument)
-	{
-		uint8_t sampleIndex{};
-		std::tie(note, sampleIndex) = Instrument->mapNote(note);
-		if (sampleIndex && sampleIndex <= module.totalSamples())
-			sample = module.sample(sampleIndex);
-		if (sample)
-		{
-			FineTune = sample->GetFineTune();
-			C4Speed = sample->GetC4Speed();
-		}
-	}
 	if (note >= 0x80U)
 	{
 		if (note == 0xFFU || !module.typeIs<MODULE_IT>())
@@ -513,7 +423,8 @@ void ModuleFile::HandleNNA(channel_t *channel, uint32_t instrument, uint8_t note
 		if (instr)
 		{
 			uint8_t sampleIndex{};
-			std::tie(note, sampleIndex) = instr->mapNote(note);
+			//std::tie(note, sampleIndex) = instr->mapNote(note);
+			note = 0;
 			if (sampleIndex && sampleIndex <= totalSamples())
 				sample = this->sample(sampleIndex);
 		}
@@ -878,15 +789,7 @@ bool ModuleFile::ProcessEffects()
 				note = sample = 0;
 			}
 			if (!note && sample)
-			{
-				if (p_Instruments)
-				{
-					if (channel->Instrument)
-						channel->RawVolume = channel->Instrument->GetVolume();
-				}
-				else
-					channel->RawVolume = p_Samples[sample - 1]->GetVolume();
-			}
+				channel->RawVolume = p_Samples[sample - 1]->GetVolume();
 			if (note >= 0xFEU)
 				sample = 0;
 			if (note && note <= 128U)
@@ -1249,16 +1152,10 @@ bool ModuleFile::AdvanceTick()
 			/*clipInt<uint16_t>(vol, 0, 128);
 			//vol <<= 7;*/
 
-			vol = channel.applyVolumeEnvelope(*this, vol);
-			channel.applyPanningEnvelope();
 			if (channel.Flags & CHN_NOTEFADE)
 			{
-				vol = channel.applyNoteFade(vol);
-				if (!channel.Instrument)
-				{
-					channel.FadeOutVol = 0;
-					vol = 0;
-				}
+				channel.FadeOutVol = 0;
+				vol = 0;
 			}
 
 			vol = static_cast<uint16_t>(muldiv_t<uint32_t>{}(vol * globalVolume, channel.channelVolume * channel.sampleVolume, 1U << 19U));
@@ -1278,7 +1175,6 @@ bool ModuleFile::AdvanceTick()
 			}
 			if ((p_Header->Flags & FILE_FLAGS_AMIGA_LIMITS) != 0)
 				clipInt<uint32_t>(period, 452, 3424);
-			period = channel.applyPitchEnvelope(period);
 			period += channel.applyVibrato(*this, period);
 			channel.applyPanbrello();
 			int8_t fractionalPeriod{0};

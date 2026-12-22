@@ -51,162 +51,6 @@ uint16_t channel_t::applyTremor(const ModuleFile &module, const uint16_t newVolu
 	return result;
 }
 
-uint16_t channel_t::applyNoteFade(const uint16_t newVolume) noexcept
-{
-	if (!Instrument)
-		return newVolume;
-	const uint16_t FadeOut{Instrument->GetFadeOut()};
-	if (FadeOut)
-	{
-		if (FadeOutVol < (FadeOut << 1U))
-			FadeOutVol = 0;
-		else
-			FadeOutVol -= FadeOut << 1U;
-		return uint32_t(newVolume * FadeOutVol) >> 16U;
-	}
-	else if (FadeOutVol == 0U)
-		return 0U;
-	return newVolume;
-}
-
-uint16_t channel_t::applyVolumeEnvelope(const ModuleFile &module, const uint16_t newVolume) noexcept
-{
-	if (!Instrument)
-		return newVolume;
-	auto &envelope{Instrument->GetEnvelope(envelopeType_t::volume)};
-	if (!envelope.GetEnabled() || !envelope.HasNodes())
-		return newVolume;
-	uint8_t volValue{envelope.Apply(EnvVolumePos)};
-	auto result{uint16_t(muldiv_t<uint32_t>{}(newVolume, volValue, 1U << 6U))};
-	clipInt<uint16_t>(result, 0, 128);
-	++EnvVolumePos;
-	if (envelope.GetLooped())
-	{
-		uint16_t endTick = envelope.GetLoopEnd();
-		if (EnvVolumePos == ++endTick)
-		{
-			EnvVolumePos = envelope.GetLoopBegin();
-			if (envelope.IsZeroLoop() && envelope.Apply(EnvVolumePos) == 0)
-			{
-				Flags |= CHN_NOTEFADE;
-				FadeOutVol = 0;
-			}
-		}
-	}
-	if (envelope.GetSustained() && !(Flags & CHN_NOTEOFF))
-	{
-		uint16_t endTick = envelope.GetSustainEnd();
-		if (EnvVolumePos == ++endTick)
-			EnvVolumePos = envelope.GetSustainBegin();
-	}
-	else if (envelope.IsAtEnd(EnvVolumePos))
-	{
-		if (module.typeIs<MODULE_IT>() || (Flags & CHN_NOTEOFF))
-			Flags |= CHN_NOTEFADE;
-		EnvVolumePos = envelope.GetLastTick();
-		if (envelope.Apply(EnvVolumePos) == 0)
-		{
-			Flags |= CHN_NOTEFADE;
-			FadeOutVol = 0;
-			return 0;
-		}
-	}
-	return result;
-}
-
-void channel_t::applyPanningEnvelope() noexcept
-{
-	if (!Instrument)
-		return;
-	auto &envelope{Instrument->GetEnvelope(envelopeType_t::panning)};
-	if (!envelope.GetEnabled() || !envelope.HasNodes())
-		return;
-	uint16_t result{RawPanning};
-	auto panningValue{int8_t(envelope.Apply(EnvPanningPos) - 128)};
-	clipInt<int8_t>(panningValue, -32, 32);
-	if (result >= 128)
-		result += (panningValue * (256 - result)) / 32;
-	else
-		result += (panningValue * result) / 32;
-	clipInt<uint16_t>(result, 0, 256);
-	panning = result;
-	++EnvPanningPos;
-	if (envelope.GetLooped())
-	{
-		uint16_t endTick = envelope.GetLoopEnd();
-		if (EnvPanningPos == ++endTick)
-			EnvPanningPos = endTick;
-	}
-	if (envelope.GetSustained() && !(Flags & CHN_NOTEOFF))
-	{
-		uint16_t endTick = envelope.GetSustainEnd();
-		if (EnvPanningPos == ++endTick)
-			EnvPanningPos = envelope.GetSustainBegin();
-	}
-	else if (envelope.IsAtEnd(EnvPanningPos))
-		EnvPanningPos = envelope.GetLastTick();
-}
-
-uint32_t channel_t::applyPitchEnvelope(const uint32_t period) noexcept
-{
-	if (!Instrument)
-		return period;
-	auto &envelope{Instrument->GetEnvelope(envelopeType_t::pitch)};
-	if (!envelope.GetEnabled() || !envelope.HasNodes())
-		return period;
-	auto pitchValue{int8_t(envelope.Apply(EnvPitchPos) - 128)};
-	clipInt<int8_t>(pitchValue, -32, 32);
-	auto result{period};
-	if (envelope.IsFilter())
-	{
-	}
-	else
-	{
-		if (pitchValue < 0)
-		{
-			const auto adjust
-			{
-				[](const uint16_t value) -> uint8_t
-				{
-					if (value > 255U)
-						return 255U;
-					return static_cast<uint8_t>(value);
-				}(uint16_t(-pitchValue) << 3U)
-			};
-			result = linearSlideUp(period, adjust);
-		}
-		else if (pitchValue > 0)
-		{
-			const auto adjust
-			{
-				[](const uint16_t value) -> uint8_t
-				{
-					if (value > 255U)
-						return 255U;
-					return static_cast<uint8_t>(value);
-				}(uint16_t(pitchValue) << 3U)
-			};
-			result = linearSlideDown(period, adjust);
-		}
-	}
-	++EnvPitchPos;
-	if (envelope.GetLooped())
-	{
-		uint16_t endTick = envelope.GetLoopEnd();
-		if (EnvPitchPos == ++endTick)
-			EnvPitchPos = envelope.GetLoopBegin();
-	}
-	if (envelope.GetSustained() && (Flags & CHN_NOTEOFF) == 0)
-	{
-		uint16_t endTick = envelope.GetSustainEnd();
-		if (EnvPitchPos == ++endTick)
-			EnvPitchPos = envelope.GetSustainBegin();
-	}
-	else if (envelope.IsAtEnd(EnvPitchPos))
-		EnvPitchPos = envelope.GetLastTick();
-	return result;
-}
-
 int16_t channel_t::applyVibrato(const ModuleFile &module, const uint32_t period) noexcept
 {
 	if (Flags & CHN_VIBRATO)
@@ -349,8 +193,6 @@ void channel_t::noteOff() noexcept
 {
 	bool noteOn = !(Flags & CHN_NOTEOFF);
 	Flags |= CHN_NOTEOFF;
-	if (Instrument && !Instrument->GetEnvEnabled(envelopeType_t::volume))
-		Flags |= CHN_NOTEFADE;
 	if (!Length)
 		return;
 	if ((Flags & CHN_SUSTAINLOOP) && Sample && noteOn)
@@ -375,11 +217,6 @@ void channel_t::noteOff() noexcept
 			Flags &= ~(CHN_LOOP | CHN_LPINGPONG | CHN_FPINGPONG);
 			Length = Sample->GetLength();
 		}
-	}
-	if (Instrument)
-	{
-		if (Instrument->GetEnvLooped(envelopeType_t::volume) && Instrument->GetFadeOut())
-			Flags |= CHN_NOTEFADE;
 	}
 }
 

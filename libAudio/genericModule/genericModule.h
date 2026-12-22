@@ -316,22 +316,6 @@ private:
 	uint8_t SusLoopBegin;
 	uint8_t SusLoopEnd;
 	std::array<envelopeNode_t, 25> Nodes;
-
-public:
-	[[nodiscard]] uint8_t Apply(uint16_t Tick) noexcept;
-	[[nodiscard]] bool GetEnabled() const noexcept { return Flags & 0x01U; }
-	[[nodiscard]] bool GetLooped() const noexcept { return Flags & 0x02U; }
-	[[nodiscard]] bool GetSustained() const noexcept { return Flags & 0x04U; }
-	[[nodiscard]] bool GetCarried() const noexcept { return Flags & 0x08U; }
-	[[nodiscard]] bool IsFilter() const noexcept { return Flags & 0x80U; }
-	[[nodiscard]] bool HasNodes() const noexcept { return nNodes; }
-	[[nodiscard]] bool IsAtEnd(const uint16_t currentTick) const noexcept { return currentTick > GetLastTick(); }
-	[[nodiscard]] bool IsZeroLoop() const noexcept { return LoopEnd == LoopBegin; }
-	[[nodiscard]] uint16_t GetLoopBegin() const noexcept { return Nodes[LoopBegin].Tick; }
-	[[nodiscard]] uint16_t GetLoopEnd() const noexcept { return Nodes[LoopEnd].Tick; }
-	[[nodiscard]] uint16_t GetSustainBegin() const noexcept { return Nodes[SusLoopBegin].Tick; }
-	[[nodiscard]] uint16_t GetSustainEnd() const noexcept { return Nodes[SusLoopBegin].Tick; }
-	[[nodiscard]] uint16_t GetLastTick() const noexcept { return Nodes[nNodes - 1].Tick; }
 };
 
 struct ModuleInstrument
@@ -351,17 +335,8 @@ public:
 	ModuleInstrument &operator =(const ModuleInstrument &) noexcept = delete;
 	ModuleInstrument &operator =(ModuleInstrument &&) noexcept = default;
 
-	[[nodiscard]] std::pair<uint8_t, uint8_t> mapNote(uint8_t note) noexcept;
 	[[nodiscard]] virtual ~ModuleInstrument() noexcept = default;
-	[[nodiscard]] virtual uint16_t GetFadeOut() const noexcept = 0;
-	[[nodiscard]] virtual bool GetEnvEnabled(envelopeType_t env) const noexcept = 0;
-	[[nodiscard]] virtual bool GetEnvLooped(envelopeType_t env) const noexcept = 0;
-	[[nodiscard]] virtual bool GetEnvCarried(envelopeType_t env) const noexcept = 0;
-	[[nodiscard]] virtual ModuleEnvelope &GetEnvelope(envelopeType_t env) const = 0;
-	[[nodiscard]] virtual bool IsPanned() const noexcept = 0;
-	[[nodiscard]] virtual bool HasVolume() const noexcept = 0;
-	[[nodiscard]] virtual uint8_t GetPanning() const noexcept = 0;
-	[[nodiscard]] virtual uint8_t GetVolume() const noexcept = 0;
+
 	[[nodiscard]] virtual uint8_t GetNNA() const noexcept = 0;
 	[[nodiscard]] virtual uint8_t GetDCT() const noexcept = 0;
 	[[nodiscard]] virtual uint8_t GetDNA() const noexcept = 0;
@@ -387,15 +362,6 @@ public:
 	ModuleOldInstrument &operator =(const ModuleOldInstrument &) noexcept = delete;
 	ModuleOldInstrument &operator =(ModuleOldInstrument &&) noexcept = default;
 
-	[[nodiscard]] uint16_t GetFadeOut() const noexcept final;
-	[[nodiscard]] bool GetEnvEnabled(envelopeType_t env) const noexcept final;
-	[[nodiscard]] bool GetEnvLooped(envelopeType_t env) const noexcept final;
-	[[nodiscard]] bool GetEnvCarried(envelopeType_t env) const noexcept final;
-	[[nodiscard]] ModuleEnvelope &GetEnvelope(envelopeType_t env) const final;
-	[[nodiscard]] bool IsPanned() const noexcept final;
-	[[nodiscard]] bool HasVolume() const noexcept final;
-	[[nodiscard]] uint8_t GetPanning() const noexcept final;
-	[[nodiscard]] uint8_t GetVolume() const noexcept final;
 	[[nodiscard]] uint8_t GetNNA() const noexcept final;
 	[[nodiscard]] uint8_t GetDCT() const noexcept final;
 	[[nodiscard]] uint8_t GetDNA() const noexcept final;
@@ -427,15 +393,6 @@ public:
 	ModuleNewInstrument &operator =(const ModuleNewInstrument &) noexcept = delete;
 	ModuleNewInstrument &operator =(ModuleNewInstrument &&) noexcept = default;
 
-	[[nodiscard]] uint16_t GetFadeOut() const noexcept final;
-	[[nodiscard]] bool GetEnvEnabled(envelopeType_t env) const noexcept final;
-	[[nodiscard]] bool GetEnvLooped(envelopeType_t env) const noexcept final;
-	[[nodiscard]] bool GetEnvCarried(envelopeType_t env) const noexcept final;
-	[[nodiscard]] ModuleEnvelope &GetEnvelope(envelopeType_t env) const final;
-	[[nodiscard]] bool IsPanned() const noexcept final;
-	[[nodiscard]] bool HasVolume() const noexcept final;
-	[[nodiscard]] uint8_t GetPanning() const noexcept final;
-	[[nodiscard]] uint8_t GetVolume() const noexcept final;
 	[[nodiscard]] uint8_t GetNNA() const noexcept final;
 	[[nodiscard]] uint8_t GetDCT() const noexcept final;
 	[[nodiscard]] uint8_t GetDNA() const noexcept final;
@@ -577,10 +534,6 @@ public:
 
 	[[nodiscard]] int16_t applyTremolo(const ModuleFile &module, uint16_t volume) noexcept;
 	[[nodiscard]] uint16_t applyTremor(const ModuleFile &module, uint16_t volume) noexcept;
-	[[nodiscard]] uint16_t applyNoteFade(uint16_t volume) noexcept;
-	[[nodiscard]] uint16_t applyVolumeEnvelope(const ModuleFile &module, uint16_t volume) noexcept;
-	void applyPanningEnvelope() noexcept;
-	[[nodiscard]] uint32_t applyPitchEnvelope(uint32_t period) noexcept;
 	[[nodiscard]] int16_t applyVibrato(const ModuleFile &module, uint32_t period) noexcept;
 	[[nodiscard]] int16_t applyAutoVibrato(const ModuleFile &module, uint32_t period, int8_t &fractionalPeriod) noexcept;
 	void applyPanbrello() noexcept;
