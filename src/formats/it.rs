@@ -1052,12 +1052,13 @@ impl SampleData for u8
 		uses_delta_compression: bool,
 	) -> Result<(), LoaderError>
 	{
+		let file_length = file.metadata()?.len();
 		// Set up decompression state
 		let mut scratch_pad = [0];
 		let mut scratch_bits = 0;
 		let mut bit_count = 9;
-		let mut delta = 0;
-		let mut adjusted_delta = 0;
+		let mut delta = 0_i8;
+		let mut adjusted_delta = 0_i8;
 		let mut block_length = 0;
 		let mut offset = 0;
 
@@ -1077,6 +1078,10 @@ impl SampleData for u8
 			let bytes_remaining = block_length.clamp(0, sample_data.len() - offset);
 			let mut block_offset = 0;
 			while block_offset < bytes_remaining {
+				// If we're at EOF, we're done, by definition
+				if file.stream_position()? == file_length {
+					return Ok(());
+				}
 				// Read another up-to-16-bit chunk of data
 				let value =
 					ImpulseTracker::bitstream_read(file, &mut scratch_pad, &mut scratch_bits, bit_count)? as u16;
@@ -1096,6 +1101,7 @@ impl SampleData for u8
 							// Otherwise add 1 more to the count as an adjustment
 							bit_count = new_bit_count + 1;
 						}
+						continue;
 					}
 				// If the bit count is >= 7 but < 9
 				} else if bit_count < 9 {
@@ -1113,6 +1119,7 @@ impl SampleData for u8
 							// Otherwise add 1 more to the count as an adjustment
 							bit_count = new_bit_count + 1;
 						}
+						continue;
 					}
 				// If the bit count is more than 9 then we have to start skipping samples
 				} else if bit_count > 9 {
@@ -1132,8 +1139,8 @@ impl SampleData for u8
 					value as i8
 				};
 				// Calculate the next sample delta
-				delta += value;
-				adjusted_delta += delta;
+				delta = delta.wrapping_add(value);
+				adjusted_delta = adjusted_delta.wrapping_add(delta);
 				// If we're at or past the end as a result, return
 				if block_offset >= sample_data.len() - offset {
 					return Ok(());
@@ -1191,12 +1198,13 @@ impl SampleData for u16
 		uses_delta_compression: bool,
 	) -> Result<(), LoaderError>
 	{
+		let file_length = file.metadata()?.len();
 		// Set up decompression state
 		let mut scratch_pad = [0];
 		let mut scratch_bits = 0;
 		let mut bit_count = 17;
-		let mut delta = 0;
-		let mut adjusted_delta = 0;
+		let mut delta = 0_i16;
+		let mut adjusted_delta = 0_i16;
 		let mut block_length = 0;
 		let mut offset = 0;
 
@@ -1216,6 +1224,10 @@ impl SampleData for u16
 			let bytes_remaining = block_length.clamp(0, sample_data.len() - offset);
 			let mut block_offset = 0;
 			while block_offset < bytes_remaining {
+				// If we're at EOF, we're done, by definition
+				if file.stream_position()? == file_length {
+					return Ok(());
+				}
 				// Read another up-to-32-bit chunk of data
 				let value = ImpulseTracker::bitstream_read(file, &mut scratch_pad, &mut scratch_bits, bit_count)?;
 				// Handle a bunch of special cases - starting with if the bit count is under 7
@@ -1234,6 +1246,7 @@ impl SampleData for u16
 							// Otherwise add 1 more to the count as an adjustment
 							bit_count = new_bit_count + 1;
 						}
+						continue;
 					}
 				// If the bit count is >= 7 but < 17
 				} else if bit_count < 17 {
@@ -1251,6 +1264,7 @@ impl SampleData for u16
 							// Otherwise add 1 more to the count as an adjustment
 							bit_count = new_bit_count + 1;
 						}
+						continue;
 					}
 				// If the bit count is more than 17 then we have to start skipping samples
 				} else if bit_count > 17 {
@@ -1270,8 +1284,8 @@ impl SampleData for u16
 					value as i16
 				};
 				// Calculate the next sample delta
-				delta += value;
-				adjusted_delta += delta;
+				delta = delta.wrapping_add(value);
+				adjusted_delta = adjusted_delta.wrapping_add(delta);
 				// If we're at or past the end as a result, return
 				if block_offset >= sample_data.len() - offset {
 					return Ok(());
