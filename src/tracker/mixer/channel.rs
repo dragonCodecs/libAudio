@@ -1668,7 +1668,7 @@ impl<'a> Channel<'a>
 		}
 		self.flags |= ChannelFlags::Portamento;
 		// If we have valid parameters, and this is not the start tick for the effect
-		if self.period != 0 && self.portamento_target != 0 && !mix_state.is_start_tick() {
+		if self.period != 0 && self.portamento_target != 0 && mix_state.is_after_start_tick() {
 			// Determine if this should be a slide up or down
 			if self.period < self.portamento_target {
 				// Note is currently playing higher pitched than we're aiming for, slide down
