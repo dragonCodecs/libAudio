@@ -49,24 +49,6 @@ int64_t modMOD_t::fillBuffer(void *const buffer, const uint32_t length)
 	{ return mod_fill_buffer(self, buffer, length); }
 bool isMOD(const char *fileName) { return modMOD_t::isMOD(fileName); }
 bool modMOD_t::isMOD(const int32_t fd) noexcept { return is_mod(fd); }
-/*
-	(
-		std::equal(libAudio::mod::modMagicStartrekker.begin(), libAudio::mod::modMagicStartrekker.end(),
-			modMagic.cbegin()) && modMagic[3] >= '4' && modMagic[3] <= '9'
-	) ||
-	(
-		std::equal(libAudio::mod::modMagicChn.begin(), libAudio::mod::modMagicChn.end(), modMagic.cbegin() + 1) &&
-		modMagic[0] >= '4' && modMagic[0] <= '9'
-	) ||
-	(
-		std::equal(libAudio::mod::modMagicCh.begin(), libAudio::mod::modMagicCh.end(), modMagic.cbegin() + 2) &&
-		modMagic[0] >= '1' && modMagic[0] <= '3' && modMagic[1] >= '0' && modMagic[1] <= '9'
-	) ||
-	(
-		std::equal(libAudio::mod::modMagicTDZ.begin(), libAudio::mod::modMagicTDZ.end(), modMagic.cbegin()) &&
-		modMagic[3] >= '4' && modMagic[3] <= '9'
-	);
-*/
 
 bool modMOD_t::isMOD(const char *const fileName) noexcept
 {

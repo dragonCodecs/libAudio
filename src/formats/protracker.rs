@@ -75,7 +75,13 @@ impl Protracker<'_>
 				mod_magic == MOD_MAGIC_NEW_TRACKER ||
 				mod_magic == MOD_MAGIC_CD81 ||
 				mod_magic == MOD_MAGIC_OKTAMED ||
-				// XXX: Other trackers here, mrrow
+				(*mod_magic[0..3].as_array::<3>().unwrap() == MOD_MAGIC_STARTREKKER &&
+					(b'4'..=b'9').contains(&mod_magic[3])) ||
+				(*mod_magic[1..4].as_array::<3>().unwrap() == MOD_MAGIC_CHN && (b'4'..=b'9').contains(&mod_magic[0])) ||
+				(*mod_magic[2..4].as_array::<2>().unwrap() == MOD_MAGIC_CH &&
+					(b'1'..=b'3').contains(&mod_magic[0]) &&
+					mod_magic[1].is_ascii_digit()) ||
+				(*mod_magic[0..3].as_array::<3>().unwrap() == MOD_MAGIC_TDZ && (b'4'..=b'9').contains(&mod_magic[3])) ||
 				mod_magic == MOD_MAGIC_16_CHANNEL ||
 				mod_magic == MOD_MAGIC_32_CHANNEL
 		} else {
