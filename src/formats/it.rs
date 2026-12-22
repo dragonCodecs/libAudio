@@ -885,7 +885,7 @@ impl ModuleLoader for ImpulseTracker<'_>
 				(0, 0)
 			};
 			// Now put that all together and generate a command from all this
-			commands[channel][row as usize] = MaybeUninit::new(Command::from_it_data(
+			let command = Command::from_it_data(
 				control_mask,
 				note,
 				sample,
@@ -893,7 +893,11 @@ impl ModuleLoader for ImpulseTracker<'_>
 				effect,
 				param,
 				&mut last_command[channel],
-			));
+			);
+			// If the channel is active, then store the command to it
+			if channel < channels as usize {
+				commands[channel][row as usize] = MaybeUninit::new(command);
+			}
 		}
 
 		let commands = commands
