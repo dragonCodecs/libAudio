@@ -1039,7 +1039,7 @@ impl<'a> Channel<'a>
 		}
 	}
 
-	fn apply_s3m_extended(&mut self, _mix_state: &MixState, effect: EffectS3m)
+	fn apply_s3m_extended(&mut self, mix_state: &MixState, effect: EffectS3m)
 	{
 		let param = self.row_param;
 
@@ -1052,6 +1052,15 @@ impl<'a> Channel<'a>
 					self.flags &= !ChannelFlags::Glissando;
 				} else if param == 1 {
 					self.flags |= ChannelFlags::Glissando;
+				}
+			},
+			// If this is the starting tick for the effect, apply a fine tune
+			EffectS3m::Finetune if mix_state.is_start_tick() => {
+				self.c4_speed = S3M_SPEED_TABLE[param as usize] as u32;
+				self.fine_tune = param;
+				// If the note to be tuned is not silent, calculate its new tuning
+				if self.period != 0 {
+					self.period = self.period_from_note(mix_state, self.note);
 				}
 			},
 			_ => {},
