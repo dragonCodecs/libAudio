@@ -1564,7 +1564,7 @@ impl Command
 			last_command.param = param;
 			(effect, param)
 		// Have an existing one to re-use
-		} else if (control_mask & (1 << 5)) != 0 {
+		} else if (control_mask & (1 << 7)) != 0 {
 			(last_command.effect, last_command.param)
 		// Or don't have sample note at all to play
 		} else {
