@@ -35,6 +35,7 @@ pub struct Channel<'a>
 	length: u32,
 	raw_volume: u8,
 	volume: u8,
+	volume_parm: u8,
 	sample_volume_slide: u8,
 	fine_sample_volume_slide: u8,
 	pub channel_volume: u8,
@@ -772,6 +773,18 @@ impl<'a> Channel<'a>
 		if !(mix_state.is_start_tick() || mix_state.is_after_start_tick()) {
 			return;
 		}
+		// If this is not a tone portamento
+		let param = if self.row_volume_effect != VolumeEffect::Portamento {
+			// Reconstitute the parameter value if needed, store it otherwise
+			if self.row_volume_param == 0 {
+				self.volume_parm
+			} else {
+				self.volume_parm = self.row_volume_param;
+				self.row_volume_param
+			}
+		} else {
+			self.row_volume_param
+		};
 		// Otherwise look at what volume effect is in play and apply it
 		match self.row_volume_effect {
 			// Volume and panning are already handled
@@ -781,13 +794,11 @@ impl<'a> Channel<'a>
 				// slide machinery
 				if mix_state.module_type == ModuleType::It {
 					if mix_state.is_start_tick() {
-						self.sample_volume_slide(mix_state, (self.row_volume_param << 4) | 0x0f);
+						self.sample_volume_slide(mix_state, (param << 4) | 0x0f);
 					}
 				} else {
 					// Everyone else just uses the fine slide machinery
-					self.fine_sample_volume_slide(mix_state, self.row_volume_param, |volume, adjust| {
-						volume + adjust as u16
-					});
+					self.fine_sample_volume_slide(mix_state, param, |volume, adjust| volume + adjust as u16);
 				}
 			},
 			VolumeEffect::FineVolumeDown => {
@@ -795,15 +806,15 @@ impl<'a> Channel<'a>
 				// slide machinery
 				if mix_state.module_type == ModuleType::It {
 					if mix_state.is_start_tick() {
-						self.sample_volume_slide(mix_state, (self.row_volume_param & 0x0f) | 0xf0);
+						self.sample_volume_slide(mix_state, (param & 0x0f) | 0xf0);
 					}
 				} else {
 					// Everyone else just uses the fine slide machinery
-					self.fine_sample_volume_slide(mix_state, self.row_volume_param, |volume, adjust| {
-						volume - adjust as u16
-					});
+					self.fine_sample_volume_slide(mix_state, param, |volume, adjust| volume - adjust as u16);
 				}
 			},
+			VolumeEffect::VolumeSlideUp => self.sample_volume_slide(mix_state, param << 4),
+			VolumeEffect::VolumeSlideDown => self.sample_volume_slide(mix_state, param & 0x0f),
 			_ => todo!(),
 		}
 	}
@@ -2618,6 +2629,7 @@ impl Default for Channel<'_>
 			length: 0,
 			raw_volume: 0,
 			volume: 0,
+			volume_parm: 0,
 			sample_volume_slide: 0,
 			fine_sample_volume_slide: 0,
 			channel_volume: 64,
