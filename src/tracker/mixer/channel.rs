@@ -1087,6 +1087,12 @@ impl<'a> Channel<'a>
 				self.raw_panning = ((param & 0x0f) | (param << 4)) as u16;
 				self.flags |= ChannelFlags::FastVolumeRamp;
 			},
+
+			// If this is the starting tik for the effect and the note is valid
+			EffectS3m::Offset if mix_state.is_start_tick() && (1..128).contains(&self.row_note) => {
+				// Convert the parameter to an actual offset, and bound to the sample length
+				self.position_high = ((param as u32) << 16).clamp(0, self.length);
+			},
 			_ => {},
 		}
 	}
