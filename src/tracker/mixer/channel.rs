@@ -815,6 +815,10 @@ impl<'a> Channel<'a>
 			},
 			VolumeEffect::VolumeSlideUp => self.sample_volume_slide(mix_state, param << 4),
 			VolumeEffect::VolumeSlideDown => self.sample_volume_slide(mix_state, param & 0x0f),
+			VolumeEffect::PortamentoUp => self.portamento_up(mix_state, param << 2),
+			VolumeEffect::PortamentoDown => self.portamento_down(mix_state, param << 2),
+
+			VolumeEffect::Vibrato => self.vibrato(param, 4),
 			_ => todo!(),
 		}
 	}
