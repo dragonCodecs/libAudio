@@ -1063,6 +1063,23 @@ impl<'a> Channel<'a>
 					self.period = self.period_from_note(mix_state, self.note);
 				}
 			},
+			EffectS3m::VibratoWaveform => {
+				// Scream Tracker only allows 4 waveform types, everything else can have up to 8
+				if mix_state.module_type == ModuleType::S3m {
+					self.vibrato_type = param & 0x03
+				} else {
+					self.vibrato_type = param & 0x07
+				}
+			},
+			EffectS3m::TremeloWaveform => {
+				// Scream Tracker only allows 4 waveform types, everything else can have up to 8
+				if mix_state.module_type == ModuleType::S3m {
+					self.tremolo_type = param & 0x03
+				} else {
+					self.tremolo_type = param & 0x07
+				}
+			},
+			EffectS3m::PanningWaveform => self.panbrello_type = param & 0x07,
 			_ => {},
 		}
 	}
