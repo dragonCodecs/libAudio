@@ -1081,6 +1081,12 @@ impl<'a> Channel<'a>
 			},
 			EffectS3m::PanningWaveform => self.panbrello_type = param & 0x07,
 			EffectS3m::FrameDelay => mix_state.frame_delay = param,
+
+			// If this is the starting tick for the effect, apply the parameter as the panning
+			EffectS3m::Panning if mix_state.is_start_tick() => {
+				self.raw_panning = ((param & 0x0f) | (param << 4)) as u16;
+				self.flags |= ChannelFlags::FastVolumeRamp;
+			},
 			_ => {},
 		}
 	}
