@@ -27,6 +27,7 @@ fn make_mix_state<'a>() -> MixState<'a>
 		global_volume: 64,
 		global_volume_slide: 0,
 		pattern_delay: 0,
+		frame_delay: 0,
 		nna_channel: None,
 	}
 }

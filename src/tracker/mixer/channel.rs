@@ -1039,7 +1039,7 @@ impl<'a> Channel<'a>
 		}
 	}
 
-	fn apply_s3m_extended(&mut self, mix_state: &MixState, effect: EffectS3m)
+	fn apply_s3m_extended(&mut self, mix_state: &mut MixState, effect: EffectS3m)
 	{
 		let param = self.row_param;
 
@@ -1080,6 +1080,7 @@ impl<'a> Channel<'a>
 				}
 			},
 			EffectS3m::PanningWaveform => self.panbrello_type = param & 0x07,
+			EffectS3m::FrameDelay => mix_state.frame_delay = param,
 			_ => {},
 		}
 	}

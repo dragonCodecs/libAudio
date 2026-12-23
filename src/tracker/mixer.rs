@@ -54,6 +54,7 @@ struct MixState<'a>
 	global_volume: u16,
 	global_volume_slide: u8,
 	pattern_delay: u8,
+	frame_delay: u8,
 	nna_channel: Option<Channel<'a>>,
 }
 
@@ -476,6 +477,7 @@ impl<'a> ModuleMixer for ModuleFile<'a>
 		// Transfer back the updated mixer state we care about
 		self.start_tick = mix_state.start_tick;
 		self.pattern_delay = mix_state.pattern_delay;
+		self.frame_delay = mix_state.frame_delay;
 		self.speed = mix_state.speed;
 		self.tempo = mix_state.tempo;
 		self.global_volume = mix_state.global_volume;
@@ -548,6 +550,7 @@ impl MixState<'_>
 			global_volume: module.global_volume,
 			global_volume_slide: module.global_volume_slide,
 			pattern_delay: module.pattern_delay,
+			frame_delay: module.frame_delay,
 			nna_channel: None,
 		}
 	}
