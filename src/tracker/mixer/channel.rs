@@ -1029,10 +1029,7 @@ impl<'a> Channel<'a>
 				}
 			},
 			// If this is the tick the effect should be applied on, cut the playing note
-			EffectMod::Cut if mix_state.tick_count == param as u32 => {
-				self.raw_volume = 0;
-				self.flags |= ChannelFlags::FastVolumeRamp;
-			},
+			EffectMod::Cut => self.note_cut(mix_state, param as u32),
 			// If this is a Protracker module, invert the sample traversal direction on this command
 			EffectMod::InvertLoop if mix_state.module_type == ModuleType::Mod => self.increment.negate(),
 			_ => {},
@@ -1092,6 +1089,9 @@ impl<'a> Channel<'a>
 			EffectS3m::Offset if mix_state.is_start_tick() && (1..128).contains(&self.row_note) => {
 				// Convert the parameter to an actual offset, and bound to the sample length
 				self.position_high = ((param as u32) << 16).clamp(0, self.length);
+			},
+			EffectS3m::NoteCut => {
+				self.note_cut(mix_state, param as u32);
 			},
 			_ => {},
 		}
@@ -1520,6 +1520,16 @@ impl<'a> Channel<'a>
 			self.envelop_pitch_position = envelope.last_tick();
 		}
 		period
+	}
+
+	fn note_cut(&mut self, mix_state: &MixState, tick: u32)
+	{
+		// If it's the trigger tick for the effect
+		if mix_state.tick_count == tick {
+			// Cut the note's playback
+			self.raw_volume = 0;
+			self.flags |= ChannelFlags::FastVolumeRamp;
+		}
 	}
 
 	fn note_off(&mut self)
