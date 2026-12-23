@@ -762,7 +762,50 @@ impl<'a> Channel<'a>
 				self.flags |= ChannelFlags::FastVolumeRamp;
 			}
 		}
+		self.apply_volume_effects(mix_state);
 		self.apply_effects(mix_state, samples, sample_data, self.row_param, break_row, position_jump)
+	}
+
+	fn apply_volume_effects(&mut self, mix_state: &MixState)
+	{
+		// If we're before the start tick for this row, do nothing
+		if !(mix_state.is_start_tick() || mix_state.is_after_start_tick()) {
+			return;
+		}
+		// Otherwise look at what volume effect is in play and apply it
+		match self.row_volume_effect {
+			// Volume and panning are already handled
+			VolumeEffect::None | VolumeEffect::Volume | VolumeEffect::Panning => {},
+			VolumeEffect::FineVolumeUp => {
+				// Impulse Tracker modules only apply this effect on the first tick, and using the IT-specific
+				// slide machinery
+				if mix_state.module_type == ModuleType::It {
+					if mix_state.is_start_tick() {
+						self.sample_volume_slide(mix_state, (self.row_volume_param << 4) | 0x0f);
+					}
+				} else {
+					// Everyone else just uses the fine slide machinery
+					self.fine_sample_volume_slide(mix_state, self.row_volume_param, |volume, adjust| {
+						volume + adjust as u16
+					});
+				}
+			},
+			VolumeEffect::FineVolumeDown => {
+				// Impulse Tracker modules only apply this effect on the first tick, and using the IT-specific
+				// slide machinery
+				if mix_state.module_type == ModuleType::It {
+					if mix_state.is_start_tick() {
+						self.sample_volume_slide(mix_state, (self.row_volume_param & 0x0f) | 0xf0);
+					}
+				} else {
+					// Everyone else just uses the fine slide machinery
+					self.fine_sample_volume_slide(mix_state, self.row_volume_param, |volume, adjust| {
+						volume - adjust as u16
+					});
+				}
+			},
+			_ => todo!(),
+		}
 	}
 
 	fn apply_effects(
