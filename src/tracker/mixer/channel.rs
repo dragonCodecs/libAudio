@@ -13,6 +13,7 @@ use super::{
 	linear_slide_down_period, linear_slide_up, linear_slide_up_period,
 };
 use crate::console;
+use crate::tracker::mixer::wave_tables::IT_VOLUME_EFFECT_PORTAMENTO_TABLE;
 use crate::tracker::{
 	Command, Effect, EffectMod, EffectS3m, EnvelopeKind, Header, HeaderFlags, Instrument, MixKind, ModuleType,
 	NewNoteAction, Sample, SampleAllocation, VolumeEffect,
@@ -630,7 +631,7 @@ impl<'a> Channel<'a>
 	{
 		// Extract the main channel parameters we need
 		let mut handle_portamento = matches!(self.row_effect, Effect::TonePortamento | Effect::TonePortamentoVolume) ||
-			self.row_volume_effect == VolumeEffect::Portamento;
+			self.row_volume_effect == VolumeEffect::TonePortamento;
 
 		// Clear the fast volume ramp flag
 		self.flags &= !ChannelFlags::FastVolumeRamp;
@@ -774,7 +775,7 @@ impl<'a> Channel<'a>
 			return;
 		}
 		// If this is not a tone portamento
-		let param = if self.row_volume_effect != VolumeEffect::Portamento {
+		let param = if self.row_volume_effect != VolumeEffect::TonePortamento {
 			// Reconstitute the parameter value if needed, store it otherwise
 			if self.row_volume_param == 0 {
 				self.volume_parm
@@ -817,9 +818,16 @@ impl<'a> Channel<'a>
 			VolumeEffect::VolumeSlideDown => self.sample_volume_slide(mix_state, param & 0x0f),
 			VolumeEffect::PortamentoUp => self.portamento_up(mix_state, param << 2),
 			VolumeEffect::PortamentoDown => self.portamento_down(mix_state, param << 2),
-
+			VolumeEffect::TonePortamento => {
+				// If this is an Impulse Tracker module, map the volume parameter and apply the portamento
+				if mix_state.module_type == ModuleType::It {
+					self.tone_portamento(mix_state, IT_VOLUME_EFFECT_PORTAMENTO_TABLE[param as usize]);
+				} else {
+					// Otherwise just apply the portamento scaled up appropriately
+					self.tone_portamento(mix_state, param << 4);
+				}
+			},
 			VolumeEffect::Vibrato => self.vibrato(param, 4),
-			_ => todo!(),
 		}
 	}
 

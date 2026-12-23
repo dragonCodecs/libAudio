@@ -470,7 +470,7 @@ pub enum VolumeEffect
 	VolumeSlideDown,
 	PortamentoUp,
 	PortamentoDown,
-	Portamento,
+	TonePortamento,
 	Vibrato,
 }
 
@@ -1436,7 +1436,7 @@ impl Command
 				105..=114 => (VolumeEffect::PortamentoDown, volume_effect - 105),
 				115..=124 => (VolumeEffect::PortamentoUp, volume_effect - 115),
 				128..=192 => (VolumeEffect::Panning, volume_effect - 128),
-				193..=202 => (VolumeEffect::Portamento, volume_effect - 193),
+				193..=202 => (VolumeEffect::TonePortamento, volume_effect - 193),
 				203..=212 => (VolumeEffect::Vibrato, volume_effect - 203),
 				_ => (VolumeEffect::None, volume_effect),
 			};
