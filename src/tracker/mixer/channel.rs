@@ -2463,10 +2463,10 @@ impl<'a> Channel<'a>
 		};
 		// If we have an instrument, and a valid note, look up its sample
 		let sample = if let Some(instrument) = &instrument &&
-			(1..=128).contains(&self.note)
+			(1..=128).contains(&self.new_note)
 		{
 			// Ask the instrument what acutal note and sample should be played
-			let (note, sample_index) = instrument.map_note(self.note);
+			let (note, sample_index) = instrument.map_note(self.new_note);
 			// If the note is a note cut or note off, we're done
 			if note >= 0xfe {
 				return;
@@ -2480,7 +2480,7 @@ impl<'a> Channel<'a>
 		// Otherwise if we have instruments
 		} else if mix_state.has_instruments {
 			// Check this is a note cut or note off, if it is we're done
-			if self.note >= 0xfe {
+			if self.new_note >= 0xfe {
 				return;
 			} else {
 				// Otherwise the sample is invalid
