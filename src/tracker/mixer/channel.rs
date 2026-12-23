@@ -902,6 +902,7 @@ impl<'a> Channel<'a>
 			// If this is the first tick on the row, apply the speed change
 			Effect::Speed if mix_state.is_first_tick() => mix_state.apply_speed(param),
 			Effect::ModExtended(effect) => self.apply_mod_extended(mix_state, samples, sample_data, effect),
+			Effect::S3MExtended(effect) => self.apply_s3m_extended(mix_state, effect),
 			// If the parameter's not 0 and the tick count's a multiple of the parameter, apply retrigger
 			Effect::Retrigger if param != 0 && mix_state.tick_count.is_multiple_of(param as u32) => {
 				self.note_change(mix_state, samples, sample_data, self.new_note, false);
@@ -1034,6 +1035,25 @@ impl<'a> Channel<'a>
 			},
 			// If this is a Protracker module, invert the sample traversal direction on this command
 			EffectMod::InvertLoop if mix_state.module_type == ModuleType::Mod => self.increment.negate(),
+			_ => {},
+		}
+	}
+
+	fn apply_s3m_extended(&mut self, _mix_state: &MixState, effect: EffectS3m)
+	{
+		let param = self.row_param;
+
+		match effect {
+			// Filter commands are currently noop, but this should really be a 7kHz lowpass filter
+			EffectS3m::Filter => {},
+			EffectS3m::Glissando => {
+				// Interpret the parameter as a bool, and apply glisando accordingly
+				if param == 0 {
+					self.flags &= !ChannelFlags::Glissando;
+				} else if param == 1 {
+					self.flags |= ChannelFlags::Glissando;
+				}
+			},
 			_ => {},
 		}
 	}
