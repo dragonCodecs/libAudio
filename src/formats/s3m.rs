@@ -96,7 +96,10 @@ impl ScreamTracker3<'_>
 		let mut file_name = [0; 12];
 		file.read_exact(&mut file_name)?;
 		let end_index = file_name.iter().position(|&chr| chr == 0).unwrap_or(file_name.len());
-		let file_name = str::from_utf8(&file_name[0..end_index])?;
+		let file_name = file_name[0..end_index]
+			.iter()
+			.map(|&chr| DOS_CHARSET[chr as usize])
+			.collect();
 		// Read the sample data's file offset
 		let mut sample_offset = [0; 4];
 		// Only read 3 bytes - the last byte is always 0 as it's actually a 24-bit offset.
@@ -171,7 +174,7 @@ impl ScreamTracker3<'_>
 			instrument_volume: 64,
 			loop_start,
 			loop_end,
-			file_name: file_name.to_owned(),
+			file_name,
 			sample_offset,
 			packing: packing[0],
 			flags,
