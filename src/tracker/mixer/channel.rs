@@ -1093,6 +1093,7 @@ impl<'a> Channel<'a>
 			EffectS3m::NoteCut => {
 				self.note_cut(mix_state, param as u32);
 			},
+			EffectS3m::DelayPattern => mix_state.pattern_delay = param,
 			_ => {},
 		}
 	}
