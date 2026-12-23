@@ -165,8 +165,10 @@ pub unsafe fn it_open_read<'a>(file_name: *const c_char) -> *mut ImpulseTracker<
 #[unsafe(no_mangle)]
 pub unsafe fn it_drop(it: *mut ImpulseTracker<'_>)
 {
-	let it = unsafe { Box::from_raw(it) };
-	drop(it);
+	if !it.is_null() {
+		let it = unsafe { Box::from_raw(it) };
+		drop(it);
+	}
 }
 
 /// Using the pointer from `it_open_read`, extract the associated file info
@@ -235,8 +237,10 @@ pub unsafe fn mod_open_read<'a>(file_name: *const c_char) -> *mut Protracker<'a>
 #[unsafe(no_mangle)]
 pub unsafe fn mod_drop(protracker: *mut Protracker<'_>)
 {
-	let protracker = unsafe { Box::from_raw(protracker) };
-	drop(protracker);
+	if !protracker.is_null() {
+		let protracker = unsafe { Box::from_raw(protracker) };
+		drop(protracker);
+	}
 }
 
 /// Using the pointer from `mod_open_read`, extract the associated file info
@@ -305,8 +309,10 @@ pub unsafe fn s3m_open_read<'a>(file_name: *const c_char) -> *mut ScreamTracker3
 #[unsafe(no_mangle)]
 pub unsafe fn s3m_drop(s3m: *mut ScreamTracker3<'_>)
 {
-	let s3m = unsafe { Box::from_raw(s3m) };
-	drop(s3m);
+	if s3m.is_null() {
+		let s3m = unsafe { Box::from_raw(s3m) };
+		drop(s3m);
+	}
 }
 
 /// Using the pointer from `s3m_open_read`, extract the associated file info
@@ -375,8 +381,10 @@ pub unsafe fn stm_open_read<'a>(file_name: *const c_char) -> *mut ScreamTracker<
 #[unsafe(no_mangle)]
 pub unsafe fn stm_drop(stm: *mut ScreamTracker<'_>)
 {
-	let stm = unsafe { Box::from_raw(stm) };
-	drop(stm);
+	if !stm.is_null() {
+		let stm = unsafe { Box::from_raw(stm) };
+		drop(stm);
+	}
 }
 
 /// Using the pointer from `stm_open_read`, extract the associated file info
@@ -445,8 +453,10 @@ pub unsafe fn sndh_open_read<'a>(file_name: *const c_char) -> *mut Sndh<'a>
 #[unsafe(no_mangle)]
 pub unsafe fn sndh_drop(sndh: *mut Sndh<'_>)
 {
-	let sndh = unsafe { Box::from_raw(sndh) };
-	drop(sndh);
+	if !sndh.is_null() {
+		let sndh = unsafe { Box::from_raw(sndh) };
+		drop(sndh);
+	}
 }
 
 /// Using the pointer from `sndh_open_read`, extract the associated file info
@@ -516,8 +526,10 @@ pub unsafe fn wav_open_read(file_name: *const c_char) -> *mut Wav
 #[unsafe(no_mangle)]
 pub unsafe fn wav_drop(wav: *mut Wav)
 {
-	let wav = unsafe { Box::from_raw(wav) };
-	drop(wav);
+	if !wav.is_null() {
+		let wav = unsafe { Box::from_raw(wav) };
+		drop(wav);
+	}
 }
 
 /// Using the pointer from `wav_open_read`, extract the associated file info
