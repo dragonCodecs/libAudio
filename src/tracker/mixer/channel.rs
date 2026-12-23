@@ -1668,7 +1668,7 @@ impl<'a> Channel<'a>
 		}
 		self.flags |= ChannelFlags::Portamento;
 		// If we have valid parameters, and this is not the start tick for the effect
-		if self.period != 0 && self.portamento_target != 0 && mix_state.is_after_start_tick() {
+		if self.period != 0 && self.portamento_target != 0 && !mix_state.is_first_tick() {
 			// Determine if this should be a slide up or down
 			if self.period < self.portamento_target {
 				// Note is currently playing higher pitched than we're aiming for, slide down
@@ -1685,7 +1685,7 @@ impl<'a> Channel<'a>
 					// Convert the slide factor directly into an amount to apply
 					(self.portamento_slide as u32) << 2
 				};
-				// If this overshots, adjust so we hit the target exactly
+				// If this overshoots, adjust so we hit the target exactly
 				if self.portamento_target - self.period < delta {
 					self.period = self.portamento_target;
 				} else {
@@ -1707,7 +1707,7 @@ impl<'a> Channel<'a>
 					// Convert the slide factor directly into an amount to apply
 					(self.portamento_slide as u32) << 2
 				};
-				// If this overshots, adjust so we hit the target exactly
+				// If this overshoots, adjust so we hit the target exactly
 				if self.period - self.portamento_target < delta {
 					self.period = self.portamento_target;
 				} else {

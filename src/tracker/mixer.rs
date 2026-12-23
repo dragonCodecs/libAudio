@@ -555,7 +555,9 @@ impl MixState<'_>
 	#[must_use]
 	pub fn is_first_tick(&self) -> bool
 	{
-		self.tick_count == 0
+		// If this is a multple of the play speed, consider it a first tick again
+		// for purposes handling pattern delays and such
+		self.tick_count.is_multiple_of(self.speed as u32)
 	}
 
 	#[must_use]
