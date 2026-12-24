@@ -241,7 +241,7 @@ impl ModuleLoader for Protracker<'_>
 		})
 	}
 
-	fn load_sample<'a>(file: &mut File, data_index: usize) -> Result<Rc<dyn Sample + 'a>, LoaderError>
+	fn load_sample<'a>(file: &mut File, data_index: usize) -> Result<Option<Rc<dyn Sample + 'a>>, LoaderError>
 	{
 		// Read out the sample name and turn it into a string
 		let mut name = [0; 22];
@@ -271,7 +271,7 @@ impl ModuleLoader for Protracker<'_>
 			0
 		};
 
-		Ok(Rc::new(SampleNative {
+		Ok(Some(Rc::new(SampleNative {
 			data_index,
 			name: name.to_owned(),
 			length: length as u32 * 2,
@@ -287,7 +287,7 @@ impl ModuleLoader for Protracker<'_>
 			},
 			c4_speed: 8363,
 			..SampleNative::default()
-		}))
+		})))
 	}
 
 	fn load_pattern(file: &mut File, channels: u8) -> Result<Option<Pattern>, LoaderError>
@@ -322,12 +322,13 @@ impl ModuleLoader for Protracker<'_>
 	fn load_sample_data(
 		file: &mut File,
 		_header: &Header,
-		samples: &[Rc<dyn Sample>],
+		samples: &[Option<Rc<dyn Sample>>],
 	) -> Result<Box<[SampleAllocation]>, LoaderError>
 	{
 		// Allocate storage for the sample data
 		let mut sample_data = Box::new_uninit_slice(samples.len());
 		for (sample, sample_data) in samples.iter().zip(sample_data.iter_mut()) {
+			let sample = sample.as_ref().unwrap();
 			let length = sample.length();
 			// If there is a sample in this slot, allocate it and read its data from the file
 			if length != 0 {

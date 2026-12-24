@@ -621,7 +621,7 @@ impl<'a> Channel<'a>
 	pub(super) fn process_effects(
 		&mut self,
 		mix_state: &mut MixState<'a>,
-		samples: &[Rc<dyn Sample + 'a>],
+		samples: &[Option<Rc<dyn Sample + 'a>>],
 		instruments: &[Rc<dyn Instrument + 'a>],
 		sample_data: &[SampleAllocation],
 		position_jump: &mut Option<u8>,
@@ -697,7 +697,7 @@ impl<'a> Channel<'a>
 					// If it's an XM or MT2 module, apply a cut to the old note
 				} else {
 					// Otherwise look up the sample and extract its volume
-					self.raw_volume = samples[sample as usize - 1].volume();
+					self.raw_volume = samples[sample as usize - 1].as_ref().map_or_default(|sample| sample.volume());
 				}
 				// Unless it's an Impulse Tracker module, clear the sample selection now
 				if mix_state.module_type != ModuleType::It {
@@ -834,7 +834,7 @@ impl<'a> Channel<'a>
 	fn apply_effects(
 		&mut self,
 		mix_state: &mut MixState,
-		samples: &[Rc<dyn Sample + 'a>],
+		samples: &[Option<Rc<dyn Sample + 'a>>],
 		sample_data: &[SampleAllocation],
 		param: u8,
 		break_row: &mut Option<u16>,
@@ -953,7 +953,7 @@ impl<'a> Channel<'a>
 	fn apply_mod_extended(
 		&mut self,
 		mix_state: &MixState,
-		samples: &[Rc<dyn Sample + 'a>],
+		samples: &[Option<Rc<dyn Sample + 'a>>],
 		sample_data: &[SampleAllocation],
 		effect: EffectMod,
 	)
@@ -2149,7 +2149,7 @@ impl<'a> Channel<'a>
 	fn note_change(
 		&mut self,
 		mix_state: &MixState,
-		samples: &[Rc<dyn Sample + 'a>],
+		samples: &[Option<Rc<dyn Sample + 'a>>],
 		sample_data: &[SampleAllocation],
 		mut note: u8,
 		mut handle_portamento: bool,
@@ -2164,7 +2164,7 @@ impl<'a> Channel<'a>
 			let (mapped_note, sample_index) = instrument.map_note(note);
 			// If the sample given back from that is valid, use that in the note change
 			let sample = if (1..=samples.len()).contains(&sample_index) {
-				Some(samples[sample_index - 1].clone())
+				samples[sample_index - 1].clone()
 			} else {
 				self.sample.clone()
 			};
@@ -2353,7 +2353,7 @@ impl<'a> Channel<'a>
 	fn handle_new_note_action(
 		&mut self,
 		mix_state: &mut MixState<'a>,
-		samples: &[Rc<dyn Sample + 'a>],
+		samples: &[Option<Rc<dyn Sample + 'a>>],
 		instruments: &[Rc<dyn Instrument + 'a>],
 		instrument: u8,
 		note: u8,
@@ -2399,7 +2399,7 @@ impl<'a> Channel<'a>
 			if sample_index == 0 {
 				None
 			} else {
-				Some(samples[sample_index - 1].clone())
+				samples[sample_index - 1].clone()
 			}
 		} else {
 			None
@@ -2440,7 +2440,7 @@ impl<'a> Channel<'a>
 	fn sample_change(
 		&mut self,
 		mix_state: &MixState,
-		samples: &[Rc<dyn Sample + 'a>],
+		samples: &[Option<Rc<dyn Sample + 'a>>],
 		instruments: &[Rc<dyn Instrument + 'a>],
 		sample_data: &[SampleAllocation],
 		sample_index: usize,
@@ -2475,7 +2475,7 @@ impl<'a> Channel<'a>
 			if sample_index == 0 {
 				None
 			} else {
-				Some(samples[sample_index - 1].clone())
+				samples[sample_index - 1].clone()
 			}
 		// Otherwise if we have instruments
 		} else if mix_state.has_instruments {
@@ -2488,7 +2488,7 @@ impl<'a> Channel<'a>
 			}
 		// Otherwise look up the sample to use normally
 		} else {
-			Some(samples[sample_index].clone())
+			samples[sample_index].clone()
 		};
 		// Grab the sample's volume, if it's a valid sample
 		self.raw_volume = sample.as_ref().map(|sample| sample.volume()).unwrap_or_default();

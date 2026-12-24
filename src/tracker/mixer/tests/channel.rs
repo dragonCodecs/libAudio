@@ -1565,7 +1565,7 @@ fn apply_panbrello()
 	assert_eq!(channel.flags, ChannelFlags::Panbrello);
 }
 
-fn make_sample() -> (Rc<dyn Sample>, Rc<[u8]>)
+fn make_sample() -> (Option<Rc<dyn Sample>>, Rc<[u8]>)
 {
 	let sample = Rc::new(SampleNative {
 		data_index: 0,
@@ -1577,7 +1577,7 @@ fn make_sample() -> (Rc<dyn Sample>, Rc<[u8]>)
 		..SampleNative::default()
 	});
 	let sample_data = Rc::new([0, 64, 128, 192, 255]);
-	(sample, sample_data)
+	(Some(sample), sample_data)
 }
 
 #[test]
@@ -1648,7 +1648,7 @@ fn sample_change_no_note()
 	assert_eq!(channel.c4_speed, 8363);
 	assert_eq!(channel.fine_tune, 3);
 	assert_eq!(channel.new_sample_data, Some(sample_data));
-	assert_eq!(channel.sample, Some(sample));
+	assert_eq!(channel.sample, sample);
 	assert!(!channel.is_active());
 }
 
@@ -1881,7 +1881,7 @@ fn change_note_only()
 	assert_eq!(channel.fine_tune, 3);
 	assert_eq!(channel.sample_offset, 0);
 	assert_eq!(channel.new_sample_data, Some(sample_data.clone()));
-	assert_eq!(channel.sample, Some(sample.clone()));
+	assert_eq!(channel.sample, sample.clone());
 	assert!(!channel.is_active());
 	// Validate the note got set up properly
 	assert_eq!(channel.note, 60);
@@ -1917,7 +1917,7 @@ fn change_note_only()
 	assert_eq!(channel.fine_tune, 3);
 	assert_eq!(channel.sample_offset, 2);
 	assert_eq!(channel.new_sample_data, Some(sample_data.clone()));
-	assert_eq!(channel.sample, Some(sample.clone()));
+	assert_eq!(channel.sample, sample.clone());
 	assert!(!channel.is_active());
 	// Validate the note got set up properly
 	assert_eq!(channel.note, 66);

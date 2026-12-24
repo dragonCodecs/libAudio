@@ -90,7 +90,7 @@ impl ScreamTracker3<'_>
 		file: &mut File,
 		data_index: usize,
 		sample_type: u8,
-	) -> Result<Rc<dyn Sample + 'a>, LoaderError>
+	) -> Result<Option<Rc<dyn Sample + 'a>>, LoaderError>
 	{
 		// Read the DOS filename for this sample
 		let mut file_name = [0; 12];
@@ -165,7 +165,7 @@ impl ScreamTracker3<'_>
 			flags |= SampleFlags::Sample16Bit;
 		}
 
-		Ok(Rc::new(SampleNative {
+		Ok(Some(Rc::new(SampleNative {
 			sample_type,
 			data_index,
 			name,
@@ -180,14 +180,14 @@ impl ScreamTracker3<'_>
 			flags,
 			c4_speed,
 			..SampleNative::default()
-		}))
+		})))
 	}
 
 	fn load_adlib_sample<'a>(
 		_file: &mut File,
 		_data_index: usize,
 		_sample_type: u8,
-	) -> Result<Rc<dyn Sample + 'a>, LoaderError>
+	) -> Result<Option<Rc<dyn Sample + 'a>>, LoaderError>
 	{
 		Err(LoaderError::InvalidFile)
 	}
@@ -384,15 +384,17 @@ impl ModuleLoader for ScreamTracker3<'_>
 		})
 	}
 
-	fn load_sample<'a>(file: &mut File, data_index: usize) -> Result<Rc<dyn Sample + 'a>, LoaderError>
+	fn load_sample<'a>(file: &mut File, data_index: usize) -> Result<Option<Rc<dyn Sample + 'a>>, LoaderError>
 	{
 		// Start by reading the sample type byte
 		let mut sample_type = [0];
 		file.read_exact(&mut sample_type)?;
 		let sample_type = sample_type[0];
 		match sample_type {
-			// If this is a type 0 or 1 header, it's a normal old-fashioned simple sample
-			0 | 1 => Self::load_native_sample(file, data_index, sample_type),
+			// A type of 0 is used for samples that are intentionally missing
+			0 => Ok(None),
+			// If this is a type 1 header, it's a normal old-fashioned simple sample
+			1 => Self::load_native_sample(file, data_index, sample_type),
 			// Everything else is an Adlib sample
 			_ => Self::load_adlib_sample(file, data_index, sample_type),
 		}
@@ -488,12 +490,15 @@ impl ModuleLoader for ScreamTracker3<'_>
 	fn load_sample_data(
 		file: &mut File,
 		header: &Header,
-		samples: &[Rc<dyn Sample>],
+		samples: &[Option<Rc<dyn Sample>>],
 	) -> Result<Box<[SampleAllocation]>, LoaderError>
 	{
 		// Allocate storage for the sample data
 		let mut sample_data = Box::new_uninit_slice(samples.len());
 		for (sample, sample_data) in samples.iter().zip(sample_data.iter_mut()) {
+			let Some(sample) = sample else {
+				continue;
+			};
 			// Compute the total sample length (16-bit samples have twice as much data as indicated by this)
 			let is16Bit = sample.is_16_bit();
 			let length = sample.length() << is16Bit as usize;

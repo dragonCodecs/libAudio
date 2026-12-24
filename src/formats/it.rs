@@ -658,7 +658,7 @@ impl ModuleLoader for ImpulseTracker<'_>
 		}
 	}
 
-	fn load_sample<'a>(file: &mut File, data_index: usize) -> Result<Rc<dyn Sample + 'a>, LoaderError>
+	fn load_sample<'a>(file: &mut File, data_index: usize) -> Result<Option<Rc<dyn Sample + 'a>>, LoaderError>
 	{
 		// Read and validate the magic number for the sample
 		let mut magic = [0; 4];
@@ -790,7 +790,7 @@ impl ModuleLoader for ImpulseTracker<'_>
 			flags |= SampleFlags::PingPongLoop | SampleFlags::SustainLoop;
 		}
 
-		Ok(Rc::new(SampleNative {
+		Ok(Some(Rc::new(SampleNative {
 			data_index,
 			name,
 			length,
@@ -811,7 +811,7 @@ impl ModuleLoader for ImpulseTracker<'_>
 			vibrato_type: vibrato_type[0],
 			vibrato_rate,
 			..SampleNative::default()
-		}))
+		})))
 	}
 
 	fn load_pattern(file: &mut File, channels: u8) -> Result<Option<Pattern>, LoaderError>
@@ -925,12 +925,13 @@ impl ModuleLoader for ImpulseTracker<'_>
 	fn load_sample_data(
 		file: &mut File,
 		header: &Header,
-		samples: &[Rc<dyn Sample>],
+		samples: &[Option<Rc<dyn Sample>>],
 	) -> Result<Box<[SampleAllocation]>, LoaderError>
 	{
 		// Allocate storage for the sample data
 		let mut sample_data = Box::new_uninit_slice(samples.len());
 		for (sample, sample_data) in samples.iter().zip(sample_data.iter_mut()) {
+			let sample = sample.as_ref().unwrap();
 			*sample_data = MaybeUninit::new(
 				// If the sample is 16-bit it has to be loaded one way
 				if sample.is_16_bit() {
