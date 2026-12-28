@@ -66,6 +66,26 @@ fn muldiv_helper()
 }
 
 #[test]
+fn accessors()
+{
+	let mut channel = Channel::default();
+	assert!(channel.is_silent());
+	assert_eq!(channel.ramp_length(), 0);
+	channel.set_surround_sound();
+	assert_eq!(channel.flags, ChannelFlags::Surround);
+	channel.left_volume = 64;
+	assert!(!channel.is_silent());
+	channel.right_volume = 64;
+	assert!(!channel.is_silent());
+	channel.left_volume = 0;
+	assert!(!channel.is_silent());
+	channel.right_volume = 0;
+	assert!(channel.is_silent());
+	channel.ramp_length = 50;
+	assert_eq!(channel.ramp_length(), 50);
+}
+
+#[test]
 fn apply_modex_delay_sample()
 {
 	// Build our base state
