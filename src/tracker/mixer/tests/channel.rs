@@ -1342,6 +1342,35 @@ fn apply_s3mex_glissando()
 }
 
 #[test]
+fn apply_s3mex_finetune()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::S3MExtended(EffectS3m::Finetune),
+		c4_speed: 8363,
+		..Channel::default()
+	};
+	assert_eq!(channel.c4_speed, 8363);
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Try to set the fine tuning on the start tick and verify it works even for a 0 period note
+	channel.row_param = 3;
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.c4_speed, 8046);
+	assert_eq!(channel.fine_tune, 3);
+	assert_eq!(channel.period, 0);
+	// Now try that again for a different tunning, but this time with a valid note and period
+	channel.period = 4000;
+	channel.note = 60;
+	channel.row_param = 6;
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.c4_speed, 8232);
+	assert_eq!(channel.fine_tune, 6);
+	assert_eq!(channel.period, 1736);
+}
+
+#[test]
 fn apply_tempo()
 {
 	// Build our base state
