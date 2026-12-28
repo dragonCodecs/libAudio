@@ -2483,6 +2483,9 @@ fn calc_note_fade()
 	channel.instrument = Some(instrument.clone());
 	assert_eq!(channel.apply_note_fade(32), 0);
 	assert_eq!(channel.fade_out_volume, 0);
+	channel.fade_out_volume = 16384;
+	assert_eq!(channel.apply_note_fade(32), 32);
+	assert_eq!(channel.fade_out_volume, 16384);
 }
 
 #[test]
