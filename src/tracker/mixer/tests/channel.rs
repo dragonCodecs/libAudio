@@ -1519,6 +1519,38 @@ fn apply_s3mex_panning()
 }
 
 #[test]
+fn apply_s3mex_offset()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::S3MExtended(EffectS3m::Offset),
+		row_note: 60,
+		length: 215040,
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Check nothing happens after the start tick
+	mix_state.tick_count = 1;
+	channel.row_param = 8;
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.position_high, 0);
+	// But that it applies with clamping on the start tick
+	mix_state.tick_count = 0;
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.position_high, 215040);
+	channel.row_param = 1;
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.position_high, 65536);
+	// And that the effect does nothing for a row without a valid note
+	channel.row_note = 0;
+	channel.row_param = 0;
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.position_high, 65536);
+}
+
+#[test]
 fn apply_s3mex_note_cut()
 {
 	// Build our base state
