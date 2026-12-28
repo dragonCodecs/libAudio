@@ -2107,3 +2107,37 @@ fn calc_tremolo()
 	assert_eq!(channel.apply_tremolo(&mix_state, 16), 5);
 	assert_eq!(channel.tremolo_position, 9);
 }
+
+#[test]
+fn calc_tremor()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		tremor: 0x23,
+		tremor_tick: 10,
+		..Channel::default()
+	};
+	// Check that on the first tick nothing happens outside of Scream Tracker 3 or Impulse Tracker mode
+	assert_eq!(channel.apply_tremor(&mix_state, 16), 0);
+	assert_eq!(channel.tremor_tick, 10);
+	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
+	// But that we process when it's Scream Tracker 3 regardless
+	mix_state.module_type = ModuleType::S3m;
+	assert_eq!(channel.apply_tremor(&mix_state, 16), 0);
+	assert_eq!(channel.tremor_tick, 1);
+	// Now step a tick, and go back into ProTracker mode to validate that operates properly
+	mix_state.module_type = ModuleType::Mod;
+	mix_state.tick_count = 1;
+	assert_eq!(channel.apply_tremor(&mix_state, 16), 0);
+	assert_eq!(channel.tremor_tick, 2);
+	// Switch into Impusle tracker mode w/ new effects and check we tremor
+	mix_state.module_type = ModuleType::It;
+	assert_eq!(channel.apply_tremor(&mix_state, 16), 16);
+	assert_eq!(channel.tremor_tick, 3);
+	// But not in old effects mode
+	mix_state.header_flags = HeaderFlags::OldITEffects;
+	channel.tremor_tick = 2;
+	assert_eq!(channel.apply_tremor(&mix_state, 16), 0);
+	assert_eq!(channel.tremor_tick, 3);
+}
