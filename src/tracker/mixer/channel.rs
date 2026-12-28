@@ -36,7 +36,7 @@ pub struct Channel<'a>
 	length: u32,
 	raw_volume: u8,
 	volume: u8,
-	volume_parm: u8,
+	volume_param: u8,
 	sample_volume_slide: u8,
 	fine_sample_volume_slide: u8,
 	pub channel_volume: u8,
@@ -697,7 +697,9 @@ impl<'a> Channel<'a>
 					// If it's an XM or MT2 module, apply a cut to the old note
 				} else {
 					// Otherwise look up the sample and extract its volume
-					self.raw_volume = samples[sample as usize - 1].as_ref().map_or_default(|sample| sample.volume());
+					self.raw_volume = samples[sample as usize - 1]
+						.as_ref()
+						.map_or_default(|sample| sample.volume());
 				}
 				// Unless it's an Impulse Tracker module, clear the sample selection now
 				if mix_state.module_type != ModuleType::It {
@@ -778,9 +780,9 @@ impl<'a> Channel<'a>
 		let param = if self.row_volume_effect != VolumeEffect::TonePortamento {
 			// Reconstitute the parameter value if needed, store it otherwise
 			if self.row_volume_param == 0 {
-				self.volume_parm
+				self.volume_param
 			} else {
-				self.volume_parm = self.row_volume_param;
+				self.volume_param = self.row_volume_param;
 				self.row_volume_param
 			}
 		} else {
@@ -2711,7 +2713,7 @@ impl Default for Channel<'_>
 			length: 0,
 			raw_volume: 0,
 			volume: 0,
-			volume_parm: 0,
+			volume_param: 0,
 			sample_volume_slide: 0,
 			fine_sample_volume_slide: 0,
 			channel_volume: 64,
