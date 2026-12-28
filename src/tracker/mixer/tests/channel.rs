@@ -2547,6 +2547,41 @@ fn calc_vibrato()
 }
 
 #[test]
+fn calc_panbrello()
+{
+	// Build our base state
+	let mut channel = Channel {
+		panbrello_depth: 4,
+		panbrello_speed: 8,
+		panbrello_position: 4,
+		panning: 128,
+		..Channel::default()
+	};
+	// Try and apply a panbrello without the channel flag set and check it does nothing
+	channel.apply_panbrello();
+	assert_eq!(channel.panbrello_position, 4);
+	assert_eq!(channel.panning, 128);
+	// Now try with it actually enabled for the channel
+	channel.flags = ChannelFlags::Panbrello;
+	channel.apply_panbrello();
+	assert_eq!(channel.panbrello_position, 12);
+	assert_eq!(channel.panning, 134);
+	// Now switch types and check that's happy too for each other the other 3
+	channel.panbrello_type = 1;
+	channel.apply_panbrello();
+	assert_eq!(channel.panbrello_position, 20);
+	assert_eq!(channel.panning, 190);
+	channel.panbrello_type = 2;
+	channel.apply_panbrello();
+	assert_eq!(channel.panbrello_position, 28);
+	assert_eq!(channel.panning, 253);
+	channel.panbrello_type = 3;
+	channel.apply_panbrello();
+	assert_eq!(channel.panbrello_position, 36);
+	assert_eq!(channel.panning, 206);
+}
+
+#[test]
 fn calc_sample_count()
 {
 	// Build a channel and check that the calculation returns 0 in some certain conditions
