@@ -24,6 +24,7 @@ jobs:
         os:
           - { id: ubuntu-22.04, name: jammy }
           - { id: ubuntu-24.04, name: noble }
+          - { id: ubuntu-26.04, name: resolute }
         compiler:
           - 'gcc'
           - 'clang-18' # Use a specific version for now as the packaging on the snapshots got messed up again
@@ -68,11 +69,11 @@ jobs:
         run: |
           sudo apt purge llvm-{12,13,14,15}-linker-tools || true
       - name: Checkout libAudio
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           lfs: true
       - name: Checkout crunch
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           repository: dragonmux/crunch
           path: deps/crunch
@@ -131,14 +132,14 @@ jobs:
           cargo llvm-cov report --codecov --output-path `pwd`/build/meson-logs/codecov.json
       - name: Upload failure logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: logs-${{ matrix.os.id }}-${{ matrix.compiler }}
           path: ${{ github.workspace }}/build/meson-logs/*
           retention-days: 5
       - name: Codecov
         if: success() && github.repository == 'dragonCodecs/libAudio'
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           directory: ./build/meson-logs/
           files: coverage.xml,codecov.json
