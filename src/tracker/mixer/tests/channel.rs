@@ -2141,3 +2141,60 @@ fn calc_tremor()
 	assert_eq!(channel.apply_tremor(&mix_state, 16), 16);
 	assert_eq!(channel.tremor_tick, 3);
 }
+
+#[test]
+fn calc_sample_count()
+{
+	// Build a channel and check that the calculation returns 0 in some certain conditions
+	let mut channel = Channel::default();
+	assert_eq!(channel.calculate_sample_count(0), 0);
+	assert_eq!(channel.calculate_sample_count(512), 0);
+	channel.increment = I16d16 {
+		high: 2,
+		low: 1024,
+	};
+	assert_eq!(channel.calculate_sample_count(512), 0);
+	// Now set up a 840 point sample on the channel
+	channel.length = 840;
+	channel.loop_end = 840;
+	assert_eq!(channel.calculate_sample_count(512), 417);
+	// Define a loop about half way down the sample
+	channel.loop_start = 400;
+	channel.flags = ChannelFlags::Loop;
+	assert_eq!(channel.calculate_sample_count(512), 417);
+	assert_eq!(channel.position_high, 0);
+	// Check what happens when in the loop itself
+	channel.position_high = 420;
+	assert_eq!(channel.calculate_sample_count(512), 209);
+	assert_eq!(channel.position_high, 420);
+	// And what happens when we get to the end of the loop
+	channel.position_high = 840;
+	assert_eq!(channel.calculate_sample_count(512), 219);
+	assert_eq!(channel.position_high, 400);
+	assert_eq!(channel.increment.as_i32(), 0x00020400);
+	// Now turn it into a ping-pong loop and check what happens there
+	channel.position_high = 840;
+	channel.position_low = 0x6c00;
+	channel.flags |= ChannelFlags::PingPongLoop;
+	assert_eq!(channel.calculate_sample_count(512), 219);
+	assert_eq!(channel.position_high, 839);
+	assert_eq!(channel.position_low, 37888);
+	assert_eq!(channel.increment.as_i32(), 0xfffdfc00u32.cast_signed());
+	assert!(channel.flags.contains(ChannelFlags::PingPongReverse));
+	// Shuttle back to the start and make sure we do a turnaround nicely
+	channel.position_high = 399;
+	channel.position_low = 0;
+	assert_eq!(channel.calculate_sample_count(512), 218);
+	assert_eq!(channel.position_high, 401);
+	assert_eq!(channel.position_low, 0);
+	assert_eq!(channel.increment.as_i32(), 0x00020400);
+	assert!(!channel.flags.contains(ChannelFlags::PingPongReverse));
+	// Switch back out of ping-pong mode and set up a -ve traveling loop (reverse effect applied)
+	// that went past the start of the loop
+	channel.position_high = 399;
+	channel.flags = ChannelFlags::Loop;
+	channel.increment.negate();
+	assert_eq!(channel.calculate_sample_count(512), 218);
+	assert_eq!(channel.position_high, 401);
+	assert_eq!(channel.position_low, 0);
+}

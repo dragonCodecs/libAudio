@@ -240,7 +240,7 @@ impl<'a> Channel<'a>
 				}
 			}
 		}
-		// If we're before the start of the sample by position
+		// If we're before the start of the loop and traveling backwards
 		if self.position_high < loop_start && ((self.position_high & 0x80000000) != 0 || self.increment.as_i32() < 0) {
 			// Then we've no more samples to generate
 			return 0;
@@ -267,7 +267,9 @@ impl<'a> Channel<'a>
 		// If we're traveling backwards
 		if self.increment.as_i32() < 0 {
 			// Calculate the destination position in the sample
-			let position_destination = self.position_high - delta_high - ((delta_low - self.position_low) >> 16);
+			let position_destination = self
+				.position_high
+				.wrapping_sub(delta_high - ((delta_low - self.position_low) >> 16));
 			// If that went negative or is before the loop start
 			if (position_destination & 0x80000000) != 0 || position_destination < loop_start {
 				// Calculate a new sample count
