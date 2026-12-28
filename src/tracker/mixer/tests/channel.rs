@@ -1633,6 +1633,56 @@ fn apply_panbrello()
 	assert_eq!(channel.flags, ChannelFlags::Panbrello);
 }
 
+#[test]
+fn apply_volume_effects()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_volume_effect: VolumeEffect::Volume,
+		row_volume_param: 50,
+		..Channel::default()
+	};
+	// Check that the volume parameter is properly set up from this
+	channel.apply_volume_effects(&mix_state);
+	assert_eq!(channel.volume_param, 50);
+	// Next, set the parameter to 0 and check it's properly reconstituted applying a vibrato
+	channel.volume_param = 0x23;
+	channel.row_volume_effect = VolumeEffect::Vibrato;
+	channel.row_volume_param = 0;
+	channel.apply_volume_effects(&mix_state);
+	assert_eq!(channel.flags, ChannelFlags::Vibrato);
+	assert_eq!(channel.vibrato_depth, 12);
+	assert_eq!(channel.vibrato_speed, 2);
+	// Fine volume is only applied first tick for non-IT modules using the fine slides machinery, so check that's true
+	mix_state.tick_count = 1;
+	channel.flags = ChannelFlags::none();
+	channel.row_volume_effect = VolumeEffect::FineVolumeUp;
+	channel.row_volume_param = 5;
+	channel.apply_volume_effects(&mix_state);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	assert_eq!(channel.raw_volume, 0);
+	assert_eq!(channel.fine_sample_volume_slide, 5);
+	channel.row_volume_effect = VolumeEffect::FineVolumeDown;
+	channel.apply_volume_effects(&mix_state);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	assert_eq!(channel.raw_volume, 0);
+	// Now try on the first tick and make sure volume ramping is set up
+	mix_state.tick_count = 0;
+	channel.row_volume_effect = VolumeEffect::FineVolumeUp;
+	// Ensure the saved value from the last try is used in the fine volume machinery
+	channel.row_volume_param = 0;
+	channel.volume_param = 0;
+	channel.apply_volume_effects(&mix_state);
+	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
+	assert_eq!(channel.raw_volume, 10);
+	channel.flags = ChannelFlags::none();
+	channel.row_volume_effect = VolumeEffect::FineVolumeDown;
+	channel.apply_volume_effects(&mix_state);
+	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
+	assert_eq!(channel.raw_volume, 0);
+}
+
 fn make_sample() -> (Option<Rc<dyn Sample>>, Rc<[u8]>)
 {
 	let sample = Rc::new(SampleNative {
