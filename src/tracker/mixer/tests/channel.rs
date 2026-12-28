@@ -2073,3 +2073,37 @@ fn change_note_only()
 	assert_eq!(channel.position_high, 5);
 	assert_eq!(channel.position_low, 0);
 }
+
+#[test]
+fn calc_tremolo()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		tremolo_depth: 4,
+		tremolo_speed: 2,
+		tremolo_position: 1,
+		..Channel::default()
+	};
+	// Try and apply a tremolo on the first tick with no volume, check that does nothing
+	assert_eq!(channel.apply_tremolo(&mix_state, 0), 0);
+	assert_eq!(channel.tremolo_position, 1);
+	// Now on the next tick with some volume and check that advances properly
+	mix_state.tick_count = 1;
+	assert_eq!(channel.apply_tremolo(&mix_state, 16), 3);
+	assert_eq!(channel.tremolo_position, 3);
+	// Now switch types and check that's happy too for each other the other 3
+	channel.tremolo_type = 1;
+	assert_eq!(channel.apply_tremolo(&mix_state, 16), 28);
+	assert_eq!(channel.tremolo_position, 5);
+	channel.tremolo_type = 2;
+	assert_eq!(channel.apply_tremolo(&mix_state, 16), 31);
+	assert_eq!(channel.tremolo_position, 7);
+	channel.tremolo_type = 3;
+	assert_eq!(channel.apply_tremolo(&mix_state, 16), -24);
+	assert_eq!(channel.tremolo_position, 9);
+	// Also make sure that advancement really doesn't happen before or on the start tick
+	mix_state.tick_count = 0;
+	assert_eq!(channel.apply_tremolo(&mix_state, 16), 5);
+	assert_eq!(channel.tremolo_position, 9);
+}
