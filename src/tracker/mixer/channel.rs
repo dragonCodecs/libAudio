@@ -1214,7 +1214,7 @@ impl<'a> Channel<'a>
 				// If the delta is negative, apply a slide down
 				if delta < 0 {
 					let amount = -delta as u16;
-					delta = (linear_slide_down_period(period, (amount >> 2) as u8) - period) as i16;
+					delta = (linear_slide_down_period(period, (amount >> 2) as u8).wrapping_sub(period)) as i16;
 					let fine_slide = (amount & 3) as u8;
 					if fine_slide != 0 {
 						delta += (fine_linear_slide_down_period(period, fine_slide) - period) as i16;
@@ -1223,7 +1223,7 @@ impl<'a> Channel<'a>
 				// If the delta is positive, apply a slide up
 				else if delta > 0 {
 					let amount = delta as u16;
-					delta = (linear_slide_up_period(period, (amount >> 2) as u8) - period) as i16;
+					delta = (linear_slide_up_period(period, (amount >> 2) as u8).wrapping_sub(period)) as i16;
 					let fine_slide = (amount & 3) as u8;
 					if fine_slide != 0 {
 						delta += (fine_linear_slide_up_period(period, fine_slide) - period) as i16;

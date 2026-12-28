@@ -2512,18 +2512,38 @@ fn calc_vibrato()
 	assert_eq!(channel.vibrato_position, 3);
 	// Now switch types and check that's happy too for each other the other 3
 	channel.vibrato_type = 1;
-	assert_eq!(channel.apply_vibrato(&mix_state, 16), 10);
+	assert_eq!(channel.apply_vibrato(&mix_state, 1024), 10);
 	assert_eq!(channel.vibrato_position, 5);
 	channel.vibrato_type = 2;
-	assert_eq!(channel.apply_vibrato(&mix_state, 16), 11);
+	assert_eq!(channel.apply_vibrato(&mix_state, 1024), 11);
 	assert_eq!(channel.vibrato_position, 7);
 	channel.vibrato_type = 3;
-	assert_eq!(channel.apply_vibrato(&mix_state, 16), -9);
+	assert_eq!(channel.apply_vibrato(&mix_state, 1024), -9);
 	assert_eq!(channel.vibrato_position, 9);
 	// Also make sure that advancement really doesn't happen before or on the start tick
 	mix_state.tick_count = 0;
-	assert_eq!(channel.apply_vibrato(&mix_state, 16), 1);
+	assert_eq!(channel.apply_vibrato(&mix_state, 1024), 1);
 	assert_eq!(channel.vibrato_position, 9);
+	// Check we get the same results with old effects and double the depth
+	mix_state.module_type = ModuleType::It;
+	mix_state.header_flags = HeaderFlags::OldITEffects;
+	channel.vibrato_depth = 12;
+	assert_eq!(channel.apply_vibrato(&mix_state, 1024), 1);
+	assert_eq!(channel.vibrato_position, 11);
+	// Now try running linear slides
+	mix_state.header_flags = HeaderFlags::LinearSlides;
+	assert_eq!(channel.apply_vibrato(&mix_state, 1024), -14);
+	assert_eq!(channel.vibrato_position, 11);
+	channel.vibrato_depth = 6;
+	assert_eq!(channel.apply_vibrato(&mix_state, 1024), -7);
+	channel.vibrato_position = 3;
+	channel.vibrato_depth = 12;
+	assert_eq!(channel.apply_vibrato(&mix_state, 1024), 15);
+	assert_eq!(channel.vibrato_position, 3);
+	channel.vibrato_position = 0;
+	channel.vibrato_depth = 6;
+	assert_eq!(channel.apply_vibrato(&mix_state, 1024), 9);
+	assert_eq!(channel.vibrato_position, 0);
 }
 
 #[test]
