@@ -283,9 +283,10 @@ pub struct InstrumentNew
 	pub envelopes: [Envelope; 3],
 }
 
-#[allow(unused)]
+#[cfg_attr(test, derive(Default))]
 pub struct Envelope
 {
+	#[allow(unused)]
 	pub envelope_type: EnvelopeKind,
 	pub flags: EnvelopeFlags,
 	pub node_count: u8,
@@ -297,9 +298,11 @@ pub struct Envelope
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(Default))]
 #[repr(usize)]
 pub enum EnvelopeKind
 {
+	#[cfg_attr(test, default)]
 	Volume,
 	Panning,
 	Pitch,
@@ -1002,6 +1005,15 @@ impl Envelope
 		} else {
 			node1.value
 		}
+	}
+}
+
+#[cfg(test)]
+impl Default for EnvelopeFlags
+{
+	fn default() -> Self
+	{
+		EnvelopeFlags::none()
 	}
 }
 

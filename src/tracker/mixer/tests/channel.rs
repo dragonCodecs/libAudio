@@ -6,7 +6,10 @@ use std::slice;
 
 use super::{Channel, ChannelFlags, I16d16, muldiv_u32};
 use crate::tracker::mixer::{HeaderFlags, MixKind, MixState, ModuleType};
-use crate::tracker::{Command, Effect, EffectMod, EffectS3m, Header, Sample, SampleNative, VolumeEffect};
+use crate::tracker::{
+	Command, Effect, EffectMod, EffectS3m, Envelope, Header, InstrumentOld, NewNoteAction, Sample, SampleNative,
+	VolumeEffect,
+};
 
 fn make_mix_state<'a>() -> MixState<'a>
 {
@@ -2428,6 +2431,58 @@ fn calc_tremor()
 	channel.tremor_tick = 2;
 	assert_eq!(channel.apply_tremor(&mix_state, 16), 16);
 	assert_eq!(channel.tremor_tick, 3);
+}
+
+#[test]
+fn calc_note_fade()
+{
+	// Build our base state
+	let mut channel = Channel {
+		fade_out_volume: 16384,
+		..Channel::default()
+	};
+	// Check that this does nothing when not using an instrument
+	assert_eq!(channel.apply_note_fade(32), 32);
+	assert_eq!(channel.fade_out_volume, 16384);
+	// Build an instrument of sorts and assign it to the channel
+	let instrument = Rc::new(InstrumentOld {
+		data_index: 0,
+		file_name: "".to_owned(),
+		fade_out: 4096,
+		new_note_action: NewNoteAction::NoteCut,
+		dnc: 0,
+		tracker_version: 0,
+		sample_count: 0,
+		name: "".to_owned(),
+		sample_mapping: [0; 240],
+		envelope: Envelope::default(),
+	});
+	channel.instrument = Some(instrument.clone());
+	// See what happens applying that to the channel
+	assert_eq!(channel.apply_note_fade(32), 4);
+	assert_eq!(channel.fade_out_volume, 8192);
+	// And again
+	assert_eq!(channel.apply_note_fade(32), 0);
+	assert_eq!(channel.fade_out_volume, 0);
+	// And one last time for good measure
+	assert_eq!(channel.apply_note_fade(32), 0);
+	assert_eq!(channel.fade_out_volume, 0);
+	// Finally, describe a new instrument that has no fade out and apply that too
+	let instrument = Rc::new(InstrumentOld {
+		data_index: 0,
+		file_name: "".to_owned(),
+		fade_out: 0,
+		new_note_action: NewNoteAction::NoteCut,
+		dnc: 0,
+		tracker_version: 0,
+		sample_count: 0,
+		name: "".to_owned(),
+		sample_mapping: [0; 240],
+		envelope: Envelope::default(),
+	});
+	channel.instrument = Some(instrument.clone());
+	assert_eq!(channel.apply_note_fade(32), 0);
+	assert_eq!(channel.fade_out_volume, 0);
 }
 
 #[test]
