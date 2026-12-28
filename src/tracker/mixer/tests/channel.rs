@@ -6,7 +6,7 @@ use std::slice;
 
 use super::{Channel, ChannelFlags, I16d16, muldiv_u32};
 use crate::tracker::mixer::{HeaderFlags, MixKind, MixState, ModuleType};
-use crate::tracker::{Effect, EffectMod, Sample, SampleNative};
+use crate::tracker::{Command, Effect, EffectMod, Header, Sample, SampleNative, VolumeEffect};
 
 fn make_mix_state<'a>() -> MixState<'a>
 {
@@ -83,6 +83,54 @@ fn accessors()
 	assert!(channel.is_silent());
 	channel.ramp_length = 50;
 	assert_eq!(channel.ramp_length(), 50);
+}
+
+#[test]
+fn update_from_command()
+{
+	// Test that the channel defaults to the expected state
+	let mut channel = Channel::default();
+	assert_eq!(channel.row_note, 0);
+	assert_eq!(channel.row_sample, 0);
+	assert_eq!(channel.row_volume_effect, VolumeEffect::None);
+	assert_eq!(channel.row_volume_param, 0);
+	assert_eq!(channel.row_effect, Effect::None);
+	assert_eq!(channel.row_param, 0);
+	// Build a fake header and command to use to test with
+	let header = Header {
+		sample_count: 2,
+		..Header::default()
+	};
+	let mut command = Command {
+		sample: 1,
+		note: 60,
+		volume_effect: VolumeEffect::Volume,
+		volume_param: 50,
+		effect: Effect::Arpeggio,
+		param: 0x25,
+		arpeggio_index: 0,
+	};
+	// Set all the flags that should be cleared in the update call
+	channel.flags = ChannelFlags::Tremolo |
+		ChannelFlags::Arpeggio |
+		ChannelFlags::Portamento |
+		ChannelFlags::Glissando |
+		ChannelFlags::Tremor |
+		ChannelFlags::Panbrello;
+	// Update the channel from that and test everything set properly
+	channel.update_from_command(&command, &header);
+	assert_eq!(channel.row_note, 60);
+	assert_eq!(channel.row_sample, 1);
+	assert_eq!(channel.row_volume_effect, VolumeEffect::Volume);
+	assert_eq!(channel.row_volume_param, 50);
+	assert_eq!(channel.row_effect, Effect::Arpeggio);
+	assert_eq!(channel.row_param, 0x25);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Now set the sample to something outside what the header allows
+	command.sample = 5;
+	channel.update_from_command(&command, &header);
+	// Sample should wind up invalidated
+	assert_eq!(channel.row_sample, 0);
 }
 
 #[test]
