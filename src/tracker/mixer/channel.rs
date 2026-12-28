@@ -69,7 +69,7 @@ pub struct Channel<'a>
 	arpeggio: u8,
 	extended_command: u8,
 	tremor: u8,
-	tremor_count: u8,
+	tremor_tick: u8,
 	left_volume: u8,
 	right_volume: u8,
 	new_left_volume: u8,
@@ -1126,28 +1126,32 @@ impl<'a> Channel<'a>
 
 	fn apply_tremor(&mut self, mix_state: &MixState, volume: u16) -> u16
 	{
-		let mut adjustment = 0;
-		// if we've run at least one tick, or it's a Scream Tracker 3 module
-		if !mix_state.is_first_tick() || mix_state.module_type == ModuleType::S3m {
-			// Figure out the start tick for the tremor
-			let on_time = (self.tremor >> 4) + 1;
-			// Figure out where we are in the tremor
-			let count = {
-				let duration = on_time + (self.tremor & 0x0f) + 1;
-				let count = self.tremor_count;
-				if count > duration {
+		// if we've run at least one tick, or it's a Scream Tracker 3 or Impulse Tracker module
+		let adjustment =
+			if !mix_state.is_first_tick() || matches!(mix_state.module_type, ModuleType::S3m | ModuleType::It) {
+				// Determine whether we're applying tremor in old or new Impulse Tracker effects mode
+				let old_effects = mix_state.module_type != ModuleType::It ||
+					mix_state.header_flags.contains(HeaderFlags::OldITEffects);
+				// Calculate the start tick and tick duration of the tremor adjusted for that
+				let on_time = (self.tremor >> 4) + old_effects as u8;
+				let duration = on_time + (self.tremor & 0x0f) + old_effects as u8;
+				// If the tremor has been going for more ticks than the duration, wrap
+				let tick = if self.tremor_tick >= duration {
 					0
 				} else {
-					count
+					self.tremor_tick
+				};
+				// Update the tremor tick counter
+				self.tremor_tick = tick + 1;
+				// If we're past the onset point, reduce the volume to 0 as the adjustment
+				if tick >= on_time {
+					volume
+				} else {
+					0
 				}
+			} else {
+				0
 			};
-			// If we're past the onset point, double the volume as the adjustment
-			if count > on_time {
-				adjustment = volume;
-			}
-			// Update the tremor tick counter
-			self.tremor_count = count + 1;
-		}
 		// Mark the channel as needing a fast volume ramp, and return the adjustment
 		self.flags |= ChannelFlags::FastVolumeRamp;
 		adjustment
@@ -2318,7 +2322,7 @@ impl<'a> Channel<'a>
 		if !handle_portamento {
 			// Define a volume ramp to 0 with no tremor
 			self.flags |= ChannelFlags::FastVolumeRamp;
-			self.tremor_count = 0;
+			self.tremor_tick = 0;
 			self.left_volume = 0;
 			self.right_volume = 0;
 		}
@@ -2746,7 +2750,7 @@ impl Default for Channel<'_>
 			arpeggio: 0,
 			extended_command: 0,
 			tremor: 0,
-			tremor_count: 0,
+			tremor_tick: 0,
 			left_volume: 0,
 			right_volume: 0,
 			new_left_volume: 0,
