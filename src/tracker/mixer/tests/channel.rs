@@ -2541,3 +2541,41 @@ fn calc_sample_count()
 	assert_eq!(channel.position_high, 401);
 	assert_eq!(channel.position_low, 0);
 }
+
+#[test]
+fn calc_vibrato()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		vibrato_depth: 6,
+		vibrato_speed: 2,
+		vibrato_position: 1,
+		..Channel::default()
+	};
+	// Try and apply vibrato when vibrato is turned off on the channel
+	assert_eq!(channel.apply_vibrato(&mix_state, 0), 0);
+	assert_eq!(channel.vibrato_position, 1);
+	// Try and apply a vibrato on the first tick, check that does nothing to position
+	channel.flags = ChannelFlags::Vibrato;
+	assert_eq!(channel.apply_vibrato(&mix_state, 1024), 1);
+	assert_eq!(channel.vibrato_position, 1);
+	// Now on the next tick with some volume and check that advances properly
+	mix_state.tick_count = 1;
+	assert_eq!(channel.apply_vibrato(&mix_state, 1024), 1);
+	assert_eq!(channel.vibrato_position, 3);
+	// Now switch types and check that's happy too for each other the other 3
+	channel.vibrato_type = 1;
+	assert_eq!(channel.apply_vibrato(&mix_state, 16), 10);
+	assert_eq!(channel.vibrato_position, 5);
+	channel.vibrato_type = 2;
+	assert_eq!(channel.apply_vibrato(&mix_state, 16), 11);
+	assert_eq!(channel.vibrato_position, 7);
+	channel.vibrato_type = 3;
+	assert_eq!(channel.apply_vibrato(&mix_state, 16), -9);
+	assert_eq!(channel.vibrato_position, 9);
+	// Also make sure that advancement really doesn't happen before or on the start tick
+	mix_state.tick_count = 0;
+	assert_eq!(channel.apply_vibrato(&mix_state, 16), 1);
+	assert_eq!(channel.vibrato_position, 9);
+}
