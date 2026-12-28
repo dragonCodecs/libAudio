@@ -1462,6 +1462,27 @@ fn apply_s3mex_panning_waveform()
 }
 
 #[test]
+fn apply_s3mex_frame_delay()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::S3MExtended(EffectS3m::FrameDelay),
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Set up a frame delay
+	channel.row_param = 15;
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.frame_delay, 15);
+	// Reset it back to 0
+	channel.row_param = 0;
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(mix_state.frame_delay, 0);
+}
+
+#[test]
 fn apply_s3mex_note_cut()
 {
 	// Build our base state
