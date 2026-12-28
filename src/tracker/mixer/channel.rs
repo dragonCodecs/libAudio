@@ -1299,17 +1299,17 @@ impl<'a> Channel<'a>
 					// Turn the vibrato into a slide amount
 					let slide = ((-vibrato as u16) >> 8) as u8;
 					// Calculate two slide values for where the vibrato sits between
-					(slide, linear_slide_up(slide), linear_slide_up(slide + 1))
+					(-vibrato, linear_slide_up(slide), linear_slide_up(slide + 1))
 				// Otherwise it's positive
 				} else {
 					// Turn the vibrato into a slide amount
 					let slide = ((vibrato as u16) >> 8) as u8;
 					// Calculate two slide values for where the vibrato sits between
-					(slide, linear_slide_down(slide), linear_slide_down(slide + 1))
+					(vibrato, linear_slide_down(slide), linear_slide_down(slide + 1))
 				};
 				slide >>= 2;
 				// Rescale the note period to produce a finer vibrato amount via a LERP
-				let vibrato = muldiv_u32(period, a + (((b - a) * (slide & 0x3f) as u32) >> 6), 256);
+				let vibrato = muldiv_u32(period, a + (((b.wrapping_sub(a)) * (slide & 0x3f) as u32) >> 6), 256);
 				// Apply the result to the period to get a delta, and extract the bottom 8 bits for a fine adjust
 				((period - (vibrato >> 8)) as i16, vibrato as i8)
 			} else {

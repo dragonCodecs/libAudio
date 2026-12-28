@@ -2547,6 +2547,39 @@ fn calc_vibrato()
 }
 
 #[test]
+fn calc_auto_vibrato()
+{
+	// Start with a channel that has no sample associated with it, and check we get no auto-vibrato
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel::default();
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (0, 0));
+	// Now build a sample of sorts that has no auto-vibrato, and assign that
+	let sample = Rc::new(SampleNative::default());
+	channel.sample = Some(sample.clone());
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (0, 0));
+	// Now one *with* auto-vibrato
+	let sample = Rc::new(SampleNative {
+		vibrato_speed: 64,
+		vibrato_depth: 4,
+		vibrato_type: 1,
+		vibrato_rate: 0,
+		..SampleNative::default()
+	});
+	channel.sample = Some(sample.clone());
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-256, 0));
+	assert_eq!(channel.auto_vibrato_depth, 1024);
+	assert_eq!(channel.auto_vibrato_position, 64);
+	// Switch into Impulse Tracker mode and see how linear slides work
+	mix_state.module_type = ModuleType::It;
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (4, 76));
+	assert_eq!(channel.auto_vibrato_depth, 1024);
+	assert_eq!(channel.auto_vibrato_position, 128);
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (4, 76));
+	assert_eq!(channel.auto_vibrato_depth, 1024);
+	assert_eq!(channel.auto_vibrato_position, 192);
+}
+
+#[test]
 fn calc_panbrello()
 {
 	// Build our base state
