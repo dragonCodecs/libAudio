@@ -6,7 +6,7 @@ use std::slice;
 
 use super::{Channel, ChannelFlags, I16d16, muldiv_u32};
 use crate::tracker::mixer::{HeaderFlags, MixKind, MixState, ModuleType};
-use crate::tracker::{Command, Effect, EffectMod, Header, Sample, SampleNative, VolumeEffect};
+use crate::tracker::{Command, Effect, EffectMod, EffectS3m, Header, Sample, SampleNative, VolumeEffect};
 
 fn make_mix_state<'a>() -> MixState<'a>
 {
@@ -1310,6 +1310,35 @@ fn apply_modex_invert_loop()
 	// And again and make sure it's now positive
 	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
 	assert_eq!(channel.increment.as_i32(), 65536);
+}
+
+#[test]
+fn apply_s3mex_glissando()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::S3MExtended(EffectS3m::Glissando),
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Enable the glissando effect
+	channel.row_param = 1;
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.flags, ChannelFlags::Glissando);
+	// Provide something that's not 0 or 1 and check it's a no-op
+	channel.row_param = 2;
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.flags, ChannelFlags::Glissando);
+	// Disable the glissando effect
+	channel.row_param = 0;
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Provide something that's not 0 or 1 and check it's a no-op
+	channel.row_param = 2;
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.flags, ChannelFlags::none());
 }
 
 #[test]
