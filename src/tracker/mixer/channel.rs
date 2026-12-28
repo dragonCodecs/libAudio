@@ -440,7 +440,7 @@ impl<'a> Channel<'a>
 			}
 			// Then tremor, which is subtractive
 			if self.flags.contains(ChannelFlags::Tremor) {
-				volume -= self.apply_tremor(mix_state, volume);
+				volume = self.apply_tremor(mix_state, volume);
 			}
 
 			// Now apply envelopes to the channel
@@ -1127,34 +1127,34 @@ impl<'a> Channel<'a>
 	fn apply_tremor(&mut self, mix_state: &MixState, volume: u16) -> u16
 	{
 		// if we've run at least one tick, or it's a Scream Tracker 3 or Impulse Tracker module
-		let adjustment =
-			if !mix_state.is_first_tick() || matches!(mix_state.module_type, ModuleType::S3m | ModuleType::It) {
-				// Determine whether we're applying tremor in old or new Impulse Tracker effects mode
-				let old_effects = mix_state.module_type != ModuleType::It ||
-					mix_state.header_flags.contains(HeaderFlags::OldITEffects);
-				// Calculate the start tick and tick duration of the tremor adjusted for that
-				let on_time = (self.tremor >> 4) + old_effects as u8;
-				let duration = on_time + (self.tremor & 0x0f) + old_effects as u8;
-				// If the tremor has been going for more ticks than the duration, wrap
-				let tick = if self.tremor_tick >= duration {
-					0
-				} else {
-					self.tremor_tick
-				};
-				// Update the tremor tick counter
-				self.tremor_tick = tick + 1;
-				// If we're past the onset point, reduce the volume to 0 as the adjustment
-				if tick >= on_time {
-					volume
-				} else {
-					0
-				}
-			} else {
+		let volume = if !mix_state.is_first_tick() || matches!(mix_state.module_type, ModuleType::S3m | ModuleType::It)
+		{
+			// Determine whether we're applying tremor in old or new Impulse Tracker effects mode
+			let old_effects =
+				mix_state.module_type != ModuleType::It || mix_state.header_flags.contains(HeaderFlags::OldITEffects);
+			// Calculate the start tick and tick duration of the tremor adjusted for that
+			let on_time = (self.tremor >> 4) + old_effects as u8;
+			let duration = on_time + (self.tremor & 0x0f) + old_effects as u8;
+			// If the tremor has been going for more ticks than the duration, wrap
+			let tick = if self.tremor_tick >= duration {
 				0
+			} else {
+				self.tremor_tick
 			};
+			// Update the tremor tick counter
+			self.tremor_tick = tick + 1;
+			// If we're past the onset point, reduce the volume to 0 as the adjustment
+			if tick >= on_time {
+				0
+			} else {
+				volume
+			}
+		} else {
+			volume
+		};
 		// Mark the channel as needing a fast volume ramp, and return the adjustment
 		self.flags |= ChannelFlags::FastVolumeRamp;
-		adjustment
+		volume
 	}
 
 	fn apply_note_fade(&mut self, volume: u16) -> u16
