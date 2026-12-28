@@ -1681,6 +1681,35 @@ fn apply_volume_effects()
 	channel.apply_volume_effects(&mix_state);
 	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
 	assert_eq!(channel.raw_volume, 0);
+	// Now do it again.. but this time, Impulse Tracker mode
+	mix_state.module_type = ModuleType::It;
+	channel.row_volume_effect = VolumeEffect::FineVolumeUp;
+	channel.row_volume_param = 7;
+	channel.flags = ChannelFlags::none();
+	channel.apply_volume_effects(&mix_state);
+	assert_eq!(channel.sample_volume_slide, 0x7f);
+	assert_eq!(channel.fine_sample_volume_slide, 7);
+	assert_eq!(channel.raw_volume, 14);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	channel.row_volume_effect = VolumeEffect::FineVolumeDown;
+	channel.apply_volume_effects(&mix_state);
+	assert_eq!(channel.sample_volume_slide, 0xf7);
+	assert_eq!(channel.fine_sample_volume_slide, 7);
+	assert_eq!(channel.raw_volume, 0);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Now do normal slides in Impulse Tracker fast slides mode to check those apply okay
+	mix_state.header_flags = HeaderFlags::FastSlides;
+	channel.row_volume_effect = VolumeEffect::VolumeSlideUp;
+	channel.row_volume_param = 3;
+	channel.apply_volume_effects(&mix_state);
+	assert_eq!(channel.sample_volume_slide, 0x30);
+	assert_eq!(channel.raw_volume, 6);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	channel.row_volume_effect = VolumeEffect::VolumeSlideDown;
+	channel.apply_volume_effects(&mix_state);
+	assert_eq!(channel.sample_volume_slide, 0x03);
+	assert_eq!(channel.raw_volume, 0);
+	assert_eq!(channel.flags, ChannelFlags::none());
 }
 
 fn make_sample() -> (Option<Rc<dyn Sample>>, Rc<[u8]>)
