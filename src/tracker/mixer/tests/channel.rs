@@ -1483,6 +1483,42 @@ fn apply_s3mex_frame_delay()
 }
 
 #[test]
+fn apply_s3mex_panning()
+{
+	// Build our base state
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel {
+		row_effect: Effect::S3MExtended(EffectS3m::Panning),
+		..Channel::default()
+	};
+	let mut break_row = None;
+	let mut position_jump = None;
+	// Check nothing happens after the start tick
+	mix_state.tick_count = 1;
+	channel.row_param = 8;
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_panning, 0);
+	assert_eq!(channel.flags, ChannelFlags::none());
+	// Set the panning hard left on the start tick
+	mix_state.tick_count = 0;
+	channel.row_param = 0;
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_panning, 0);
+	assert_eq!(channel.flags, ChannelFlags::FastVolumeRamp);
+	// Set the panning hard right
+	channel.row_param = 15;
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_panning, 255);
+	// And back to dead center
+	channel.row_param = 8;
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_panning, 136);
+	channel.row_param = 7;
+	channel.apply_effects(&mut mix_state, &[], &[], 0, &mut break_row, &mut position_jump);
+	assert_eq!(channel.raw_panning, 119);
+}
+
+#[test]
 fn apply_s3mex_note_cut()
 {
 	// Build our base state
