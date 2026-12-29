@@ -2686,7 +2686,7 @@ fn calc_panbrello()
 fn calc_volume_envelope()
 {
 	// Build a mix state and channel and validate that withuot an instrument the volume is returned unchanged
-	let mix_state = make_mix_state();
+	let mut mix_state = make_mix_state();
 	let mut channel = Channel::default();
 	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 64);
 	// Now build an "instrument" with a volume envelope
@@ -2787,11 +2787,60 @@ fn calc_volume_envelope()
 		envelope.loop_begin = 4;
 		Some(instrument.clone())
 	};
+	channel.fade_out_volume = 16384;
 	channel.envelop_volume_position = 30;
 	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 0);
 	assert_eq!(channel.envelop_volume_position, 30);
 	assert_eq!(channel.flags, ChannelFlags::NoteFade);
 	assert_eq!(channel.fade_out_volume, 0);
+	// Now set up a sustain loop on node 2
+	channel.instrument = {
+		let envelope = &mut Rc::make_mut(&mut instrument).envelopes[0];
+		envelope.flags = EnvelopeFlags::Enabled | EnvelopeFlags::SustainLoop;
+		envelope.sustain_loop_begin = 2;
+		envelope.sustain_loop_end = 2;
+		Some(instrument.clone())
+	};
+	channel.flags = ChannelFlags::none();
+	// Check we stay in place, looping ad-infinitum till a note off event
+	channel.envelop_volume_position = 15;
+	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 104);
+	assert_eq!(channel.envelop_volume_position, 15);
+	channel.flags |= ChannelFlags::NoteOff;
+	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 104);
+	assert_eq!(channel.envelop_volume_position, 16);
+	// Now check to see how the envelope reacts to reaching the end with, and without, a note off
+	// and in Impusle Tracker mode vs otherwise
+	channel.instrument = {
+		let envelope = &mut Rc::make_mut(&mut instrument).envelopes[0];
+		envelope.flags = EnvelopeFlags::Enabled;
+		Some(instrument.clone())
+	};
+	channel.flags = ChannelFlags::none();
+	channel.fade_out_volume = 16384;
+	channel.envelop_volume_position = 30;
+	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 0);
+	assert_eq!(channel.envelop_volume_position, 30);
+	assert_eq!(channel.flags, ChannelFlags::NoteFade);
+	assert_eq!(channel.fade_out_volume, 0);
+	channel.flags = ChannelFlags::NoteOff;
+	channel.instrument = {
+		let envelope = &mut Rc::make_mut(&mut instrument).envelopes[0];
+		envelope.node_count = 4;
+		Some(instrument.clone())
+	};
+	channel.fade_out_volume = 16384;
+	channel.envelop_volume_position = 20;
+	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 16);
+	assert_eq!(channel.envelop_volume_position, 20);
+	assert!(channel.flags.contains(ChannelFlags::NoteFade));
+	assert_eq!(channel.fade_out_volume, 16384);
+	mix_state.module_type = ModuleType::It;
+	channel.flags = ChannelFlags::none();
+	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 16);
+	assert_eq!(channel.envelop_volume_position, 20);
+	assert_eq!(channel.flags, ChannelFlags::NoteFade);
+	assert_eq!(channel.fade_out_volume, 16384);
 }
 
 #[test]
