@@ -407,20 +407,15 @@ pub struct SampleNative
 	#[allow(unused)]
 	pub file_name: String,
 	pub sample_offset: u32,
-	#[allow(unused)]
 	pub packing: u8,
 	pub flags: SampleFlags,
 	pub c4_speed: u32,
 	pub default_panning: u8,
 	pub sustain_loop_begin: u32,
 	pub sustain_loop_end: u32,
-	#[allow(unused)]
 	pub vibrato_speed: u8,
-	#[allow(unused)]
 	pub vibrato_depth: u8,
-	#[allow(unused)]
 	pub vibrato_type: u8,
-	#[allow(unused)]
 	pub vibrato_rate: u8,
 }
 
@@ -1111,22 +1106,22 @@ impl Sample for SampleNative
 
 	fn vibrato_speed(&self) -> u8
 	{
-		0
+		self.vibrato_speed
 	}
 
 	fn vibrato_depth(&self) -> u8
 	{
-		0
+		self.vibrato_depth
 	}
 
 	fn vibrato_type(&self) -> u8
 	{
-		0
+		self.vibrato_type
 	}
 
 	fn vibrato_rate(&self) -> u8
 	{
-		0
+		self.vibrato_rate
 	}
 
 	fn panning(&self) -> u16
