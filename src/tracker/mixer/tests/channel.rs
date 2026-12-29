@@ -7,8 +7,8 @@ use std::slice;
 use super::{Channel, ChannelFlags, I16d16, muldiv_u32};
 use crate::tracker::mixer::{HeaderFlags, MixKind, MixState, ModuleType};
 use crate::tracker::{
-	Command, Effect, EffectMod, EffectS3m, Envelope, Header, InstrumentOld, NewNoteAction, Sample, SampleNative,
-	VolumeEffect,
+	Command, Effect, EffectMod, EffectS3m, Envelope, EnvelopeFlags, EnvelopeKind, EnvelopeNode, Header, InstrumentNew,
+	InstrumentOld, NewNoteAction, Sample, SampleNative, VolumeEffect,
 };
 
 fn make_mix_state<'a>() -> MixState<'a>
@@ -2641,8 +2641,9 @@ fn calc_auto_vibrato()
 	assert_eq!(channel.auto_vibrato_position, 96);
 	// Now switch into Impulse Tracker mode one last time to finish the depth coverage
 	mix_state.module_type = ModuleType::It;
+	channel.auto_vibrato_depth = 3327;
 	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1, -4));
-	assert_eq!(channel.auto_vibrato_depth, 1568);
+	assert_eq!(channel.auto_vibrato_depth, 3072);
 	assert_eq!(channel.auto_vibrato_position, 128);
 }
 
@@ -2679,6 +2680,91 @@ fn calc_panbrello()
 	channel.apply_panbrello();
 	assert_eq!(channel.panbrello_position, 36);
 	assert_eq!(channel.panning, 206);
+}
+
+#[test]
+fn calc_volume_envelope()
+{
+	// Build a mix state and channel and validate that withuot an instrument the volume is returned unchanged
+	let mix_state = make_mix_state();
+	let mut channel = Channel::default();
+	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 64);
+	// Now build an "instrument" with a volume envelope
+	let mut instrument = Rc::new(InstrumentNew {
+		data_index: 0,
+		file_name: "".to_string(),
+		new_note_action: NewNoteAction::NoteCut,
+		dct: 0,
+		dca: 0,
+		fade_out: 16384,
+		pps: 0,
+		ppc: 0,
+		volume: 0,
+		panning: 64,
+		random_volume: 0,
+		random_panning: 0,
+		tracker_version: 0,
+		sample_count: 0,
+		name: "".to_string(),
+		sample_mapping: [0; 240],
+		envelopes: [
+			Envelope {
+				envelope_type: EnvelopeKind::Volume,
+				..Envelope::default()
+			},
+			Envelope::default(),
+			Envelope::default(),
+		],
+	});
+	channel.instrument = Some(instrument.clone());
+	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 64);
+	assert_eq!(channel.envelop_volume_position, 0);
+	// Now actually enable the volume envelope
+	channel.instrument = {
+		Rc::make_mut(&mut instrument).envelopes[0].flags = EnvelopeFlags::Enabled;
+		Some(instrument.clone())
+	};
+	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 64);
+	assert_eq!(channel.envelop_volume_position, 0);
+	// And also provide some nodes so it's functional
+	channel.instrument = {
+		let envelope = &mut Rc::make_mut(&mut instrument).envelopes[0];
+		envelope.node_count = 5;
+		envelope.nodes[0] = EnvelopeNode {
+			value: 0,
+			tick: 0,
+		};
+		envelope.nodes[1] = EnvelopeNode {
+			value: 128,
+			tick: 10,
+		};
+		envelope.nodes[2] = EnvelopeNode {
+			value: 104,
+			tick: 15,
+		};
+		envelope.nodes[3] = EnvelopeNode {
+			value: 16,
+			tick: 20,
+		};
+		envelope.nodes[4] = EnvelopeNode {
+			value: 0,
+			tick: 30,
+		};
+		Some(instrument.clone())
+	};
+	// Test applying the volume envelope over a couple key areas
+	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 0);
+	assert_eq!(channel.envelop_volume_position, 1);
+	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 12);
+	assert_eq!(channel.envelop_volume_position, 2);
+	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 25);
+	assert_eq!(channel.envelop_volume_position, 3);
+	channel.envelop_volume_position = 10;
+	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 128);
+	assert_eq!(channel.envelop_volume_position, 11);
+	channel.envelop_volume_position = 15;
+	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 104);
+	assert_eq!(channel.envelop_volume_position, 16);
 }
 
 #[test]

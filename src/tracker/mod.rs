@@ -254,6 +254,7 @@ pub struct InstrumentOld
 	pub envelope: Envelope,
 }
 
+#[cfg_attr(test, derive(Clone))]
 pub struct InstrumentNew
 {
 	pub data_index: usize,
@@ -283,7 +284,7 @@ pub struct InstrumentNew
 	pub envelopes: [Envelope; 3],
 }
 
-#[cfg_attr(test, derive(Default))]
+#[cfg_attr(test, derive(Clone, Default))]
 pub struct Envelope
 {
 	#[allow(unused)]
