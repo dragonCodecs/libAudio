@@ -44,7 +44,7 @@ jobs:
           arch: x86_64
       - name: Install OpenCppCoverage
         if: github.repository == 'dragonCodecs/libAudio'
-        uses: crazy-max/ghaction-chocolatey@v3
+        uses: crazy-max/ghaction-chocolatey@v4
         with:
           args: install OpenCppCoverage
       - name: Setup OpenCppCoverage
@@ -52,7 +52,7 @@ jobs:
         run: |
           echo "C:\Program Files\OpenCppCoverage" >> $GITHUB_PATH
       - name: Checkout libAudio
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           lfs: true
       - name: Setup Meson + Ninja
@@ -97,7 +97,7 @@ jobs:
           meson test -C build
       - name: Upload failure logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: logs-${{ matrix.os }}-${{ matrix.arch }}
           path: |
@@ -106,7 +106,7 @@ jobs:
           retention-days: 5
       - name: Codecov
         if: success() && github.repository == 'dragonCodecs/libAudio'
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
 
@@ -151,7 +151,7 @@ jobs:
         run: |
           echo "GCOV=llvm-cov gcov" >> $GITHUB_ENV
       - name: Checkout libAudio
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           lfs: true
       - name: Setup Meson + Ninja + gcovr
@@ -190,14 +190,14 @@ jobs:
           ninja -C build coverage-xml
       - name: Upload failure logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: logs-${{ matrix.os }}-${{ matrix.sys }}
           path: ${{ github.workspace }}/build/meson-logs/*
           retention-days: 5
       - name: Codecov
         if: success() && github.repository == 'dragonCodecs/libAudio'
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           directory: ./build/meson-logs/
           files: coverage.xml
