@@ -41,11 +41,11 @@ jobs:
           echo "GITHUB_WORKSPACE=`pwd`" >> $GITHUB_ENV
           echo "PKG_CONFIG_PATH=$HOME/.local/lib/pkgconfig" >> $GITHUB_ENV
       - name: Checkout libAudio
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           lfs: true
       - name: Checkout crunch
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           repository: dragonmux/crunch
           path: deps/crunch
@@ -92,14 +92,14 @@ jobs:
           gcovr -r . -x -o `pwd`/build/meson-logs/coverage.xml -e `pwd`/deps -e `pwd`/test --exclude-directories `pwd`/build/deps
       - name: Upload failure logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: logs-${{ matrix.os }}-appleclang
           path: ${{ github.workspace }}/build/meson-logs/*
           retention-days: 5
       - name: Codecov
         if: success() && github.repository == 'dragonCodecs/libAudio'
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           directory: ./build/meson-logs/
           files: coverage.xml
@@ -145,11 +145,11 @@ jobs:
         env:
           COMPILER: ${{ matrix.compiler }}
       - name: Checkout libAudio
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           lfs: true
       - name: Checkout crunch
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           repository: dragonmux/crunch
           path: deps/crunch
@@ -198,14 +198,14 @@ jobs:
           gcovr -r . -x -o `pwd`/build/meson-logs/coverage.xml --gcov-executable "$GCOV" -e `pwd`/deps -e `pwd`/test --exclude-directories `pwd`/build/deps
       - name: Upload failure logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: logs-${{ matrix.os }}-homebrew-${{ matrix.compiler }}
           path: ${{ github.workspace }}/build/meson-logs/*
           retention-days: 5
       - name: Codecov
         if: success() && github.repository == 'dragonCodecs/libAudio'
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           directory: ./build/meson-logs/
           files: coverage.xml
