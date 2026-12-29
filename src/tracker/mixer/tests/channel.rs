@@ -2609,6 +2609,17 @@ fn calc_auto_vibrato()
 	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (192, 0));
 	assert_eq!(channel.auto_vibrato_depth, 1024);
 	assert_eq!(channel.auto_vibrato_position, 160);
+	channel.sample = Some({
+		Rc::make_mut(&mut sample).vibrato_type = 4;
+		sample.clone()
+	});
+	channel.auto_vibrato_position = 64;
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-92, 0));
+	assert_eq!(channel.auto_vibrato_depth, 1024);
+	assert_eq!(channel.auto_vibrato_position, 97);
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-508, 0));
+	assert_eq!(channel.auto_vibrato_depth, 1024);
+	assert_eq!(channel.auto_vibrato_position, 130);
 }
 
 #[test]
