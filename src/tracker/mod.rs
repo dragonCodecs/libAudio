@@ -392,6 +392,7 @@ pub enum SampleType
 	Adlib(u8),
 }
 
+#[cfg_attr(test, derive(Clone))]
 pub struct SampleNative
 {
 	pub sample_type: u8,

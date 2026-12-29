@@ -1278,9 +1278,9 @@ impl<'a> Channel<'a>
 					}
 				},
 				// Ramp up
-				2 => ((0x40 + (self.auto_vibrato_position >> 1)) & 0x7f) as i8 - 0x40,
+				2 => (0x40_u8.wrapping_add(self.auto_vibrato_position >> 1) & 0x7f) as i8 - 0x40,
 				// Ramp down
-				3 => ((0x40 - (self.auto_vibrato_position >> 1)) & 0x7f) as i8 - 0x40,
+				3 => (0x40_u8.wrapping_sub(self.auto_vibrato_position >> 1) & 0x7f) as i8 - 0x40,
 				// Random
 				4 => {
 					let delta = RANDOM_TABLE[self.auto_vibrato_position as usize & 0x3f];

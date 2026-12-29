@@ -2558,7 +2558,7 @@ fn calc_auto_vibrato()
 	channel.sample = Some(sample.clone());
 	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (0, 0));
 	// Now one *with* auto-vibrato
-	let sample = Rc::new(SampleNative {
+	let mut sample = Rc::new(SampleNative {
 		vibrato_speed: 64,
 		vibrato_depth: 4,
 		vibrato_type: 1,
@@ -2578,6 +2578,37 @@ fn calc_auto_vibrato()
 	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (4, 76));
 	assert_eq!(channel.auto_vibrato_depth, 1024);
 	assert_eq!(channel.auto_vibrato_position, 128);
+	// Switch to Scream Tracker 3 mode for simpler calculations and run the other 5 waveform types
+	mix_state.module_type = ModuleType::S3m;
+	channel.sample = Some({
+		Rc::make_mut(&mut sample).vibrato_speed = 32;
+		Rc::make_mut(&mut sample).vibrato_type = 2;
+		sample.clone()
+	});
+	channel.auto_vibrato_position = 64;
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (192, 0));
+	assert_eq!(channel.auto_vibrato_depth, 1024);
+	assert_eq!(channel.auto_vibrato_position, 96);
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-256, 0));
+	assert_eq!(channel.auto_vibrato_depth, 1024);
+	assert_eq!(channel.auto_vibrato_position, 128);
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-192, 0));
+	assert_eq!(channel.auto_vibrato_depth, 1024);
+	assert_eq!(channel.auto_vibrato_position, 160);
+	channel.sample = Some({
+		Rc::make_mut(&mut sample).vibrato_type = 3;
+		sample.clone()
+	});
+	channel.auto_vibrato_position = 64;
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-192, 0));
+	assert_eq!(channel.auto_vibrato_depth, 1024);
+	assert_eq!(channel.auto_vibrato_position, 96);
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-256, 0));
+	assert_eq!(channel.auto_vibrato_depth, 1024);
+	assert_eq!(channel.auto_vibrato_position, 128);
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (192, 0));
+	assert_eq!(channel.auto_vibrato_depth, 1024);
+	assert_eq!(channel.auto_vibrato_position, 160);
 }
 
 #[test]
