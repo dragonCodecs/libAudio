@@ -27,7 +27,7 @@ jobs:
           - { id: ubuntu-26.04, name: resolute }
         compiler:
           - 'gcc'
-          - 'clang-18' # Use a specific version for now as the packaging on the snapshots got messed up again
+          - 'clang'
       fail-fast: false
     steps:
       - name: Runtime environment
@@ -52,11 +52,11 @@ jobs:
         if: startsWith(matrix.compiler, 'clang')
         run: |
           wget https://apt.llvm.org/llvm-snapshot.gpg.key
-          sudo apt-key add llvm-snapshot.gpg.key
+          sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/llvm-snapshot.gpg llvm-snapshot.gpg.key
           rm llvm-snapshot.gpg.key
-          sudo apt-add-repository "deb https://apt.llvm.org/${{ matrix.os.name }}/ llvm-toolchain-${{ matrix.os.name }}${CC/#clang/} main"
+          sudo apt-add-repository "deb https://apt.llvm.org/${{ matrix.os.name }}/ llvm-toolchain-${{ matrix.os.name }} main"
           sudo apt-get update
-          sudo apt-get install $CC llvm
+          sudo apt-get install clang llvm
           CXX=${CC/#clang/clang++}
           echo "CC=$CC" >> $GITHUB_ENV
           echo "CXX=$CXX" >> $GITHUB_ENV
