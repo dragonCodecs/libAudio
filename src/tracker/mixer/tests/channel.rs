@@ -2571,12 +2571,13 @@ fn calc_auto_vibrato()
 	assert_eq!(channel.auto_vibrato_position, 64);
 	// Switch into Impulse Tracker mode and see how linear slides work
 	mix_state.module_type = ModuleType::It;
+	channel.auto_vibrato_position = 0;
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-3, -76));
+	assert_eq!(channel.auto_vibrato_depth, 1024);
+	assert_eq!(channel.auto_vibrato_position, 64);
 	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (4, 76));
 	assert_eq!(channel.auto_vibrato_depth, 1024);
 	assert_eq!(channel.auto_vibrato_position, 128);
-	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (4, 76));
-	assert_eq!(channel.auto_vibrato_depth, 1024);
-	assert_eq!(channel.auto_vibrato_position, 192);
 }
 
 #[test]

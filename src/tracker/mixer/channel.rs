@@ -1311,7 +1311,7 @@ impl<'a> Channel<'a>
 				// Rescale the note period to produce a finer vibrato amount via a LERP
 				let vibrato = muldiv_u32(period, a + (((b.wrapping_sub(a)) * (slide & 0x3f) as u32) >> 6), 256);
 				// Apply the result to the period to get a delta, and extract the bottom 8 bits for a fine adjust
-				((period - (vibrato >> 8)) as i16, vibrato as i8)
+				((period.wrapping_sub(vibrato >> 8)) as i16, vibrato as i8)
 			} else {
 				// Otherwise we're done, just return the simple vibrato value
 				(vibrato, 0)
