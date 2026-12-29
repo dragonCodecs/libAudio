@@ -1253,12 +1253,11 @@ impl<'a> Channel<'a>
 			} else {
 				// Otherwise if this is an Impulse Tracker module add the rate to accumulate depth
 				if mix_state.module_type == ModuleType::It {
-					self.auto_vibrato_depth += sample.vibrato_rate() as u16;
+					self.auto_vibrato_depth += (sample.vibrato_rate() as u16) << 3;
 				// Otherwise if we're not handling a note off command
 				} else if !self.flags.contains(ChannelFlags::NoteOff) {
 					// Accumulate depth it as a fraction of the depth to rate
-					self.auto_vibrato_depth +=
-						((sample.vibrato_depth() as u16) << 8) / (sample.vibrato_rate() >> 3) as u16;
+					self.auto_vibrato_depth += ((sample.vibrato_depth() as u16) << 8) / sample.vibrato_rate() as u16;
 				}
 				// If the auto vibrato depth is more than the main vibrato depth, clamp to the vibrato depth
 				if (self.auto_vibrato_depth >> 8) as u8 > self.vibrato_depth {

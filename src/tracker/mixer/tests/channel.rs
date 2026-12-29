@@ -2620,6 +2620,30 @@ fn calc_auto_vibrato()
 	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-508, 0));
 	assert_eq!(channel.auto_vibrato_depth, 1024);
 	assert_eq!(channel.auto_vibrato_position, 130);
+	channel.sample = Some({
+		Rc::make_mut(&mut sample).vibrato_type = 0;
+		Rc::make_mut(&mut sample).vibrato_rate = 4;
+		sample.clone()
+	});
+	// While testing the FT2 sine table, might as well also test the non-zero rate handling
+	channel.vibrato_depth = 12;
+	channel.auto_vibrato_position = 0;
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-225, 0));
+	assert_eq!(channel.auto_vibrato_depth, 1280);
+	assert_eq!(channel.auto_vibrato_position, 32);
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-384, 0));
+	assert_eq!(channel.auto_vibrato_depth, 1536);
+	assert_eq!(channel.auto_vibrato_position, 64);
+	// Run that with a note off and check no depth change happens
+	channel.flags = ChannelFlags::NoteOff;
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-270, 0));
+	assert_eq!(channel.auto_vibrato_depth, 1536);
+	assert_eq!(channel.auto_vibrato_position, 96);
+	// Now switch into Impulse Tracker mode one last time to finish the depth coverage
+	mix_state.module_type = ModuleType::It;
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1, -4));
+	assert_eq!(channel.auto_vibrato_depth, 1568);
+	assert_eq!(channel.auto_vibrato_position, 128);
 }
 
 #[test]
