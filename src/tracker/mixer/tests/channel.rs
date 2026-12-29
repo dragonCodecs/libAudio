@@ -2781,6 +2781,17 @@ fn calc_volume_envelope()
 	assert_eq!(channel.envelop_volume_position, 20);
 	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 16);
 	assert_eq!(channel.envelop_volume_position, 21);
+	// Now a 0 tick loop and check that triggers a fade-out
+	channel.instrument = {
+		let envelope = &mut Rc::make_mut(&mut instrument).envelopes[0];
+		envelope.loop_begin = 4;
+		Some(instrument.clone())
+	};
+	channel.envelop_volume_position = 30;
+	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 0);
+	assert_eq!(channel.envelop_volume_position, 30);
+	assert_eq!(channel.flags, ChannelFlags::NoteFade);
+	assert_eq!(channel.fade_out_volume, 0);
 }
 
 #[test]
