@@ -2765,6 +2765,22 @@ fn calc_volume_envelope()
 	channel.envelop_volume_position = 15;
 	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 104);
 	assert_eq!(channel.envelop_volume_position, 16);
+	// Define a loop through the last 10 ticks
+	channel.instrument = {
+		let envelope = &mut Rc::make_mut(&mut instrument).envelopes[0];
+		envelope.flags |= EnvelopeFlags::Loop;
+		envelope.loop_begin = 3;
+		envelope.loop_end = 4;
+		Some(instrument.clone())
+	};
+	// Run the last couple ticks of the loop and check it wraps properly
+	channel.envelop_volume_position = 29;
+	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 2);
+	assert_eq!(channel.envelop_volume_position, 30);
+	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 0);
+	assert_eq!(channel.envelop_volume_position, 20);
+	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 16);
+	assert_eq!(channel.envelop_volume_position, 21);
 }
 
 #[test]

@@ -997,7 +997,7 @@ impl Envelope
 			let mut value = current_tick as i32 - node1.tick as i32;
 			value *= (node2.value as i16 - node1.value as i16) as i32;
 			let tick_distance = node2.tick - node1.tick;
-			node1.value + (value / tick_distance as i32) as u8
+			node1.value.strict_add_signed((value / tick_distance as i32) as i8)
 		// Otherwise just use the first node's value
 		} else {
 			node1.value
