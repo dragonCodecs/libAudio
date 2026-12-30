@@ -1416,17 +1416,20 @@ impl<'a> Channel<'a>
 			return;
 		}
 		// Apply the panning envelope and get a new multiplier value, converting it to a signed value
-		let value = (envelope.apply(self.envelop_panning_position) - 128)
+		let value = envelope
+			.apply(self.envelop_panning_position)
+			.wrapping_sub(128)
 			.cast_signed()
 			.clamp(-32, 32);
 		// Calculate the resulting panning to use and step the envelope position
 		// If we're center-or-right panned, convert to apply the adjustment
-		let panning = self.raw_panning +
+		let panning = self.raw_panning.wrapping_add_signed(
 			if self.raw_panning >= 128 {
-				(value as i16 * (256 - self.raw_panning) as i16) as u16 / 32
+				(value as i16 * (256 - self.raw_panning) as i16) / 32
 			} else {
-				(value as i16 * self.raw_panning as i16) as u16 / 32
-			};
+				(value as i16 * self.raw_panning as i16) / 32
+			},
+		);
 		self.panning = panning.clip(0, 256);
 		self.envelop_panning_position += 1;
 		// If the envelope is looped, check and see if we need to handle that
