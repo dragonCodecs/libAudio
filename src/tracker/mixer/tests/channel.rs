@@ -2926,6 +2926,63 @@ fn calc_panning_envelope()
 	channel.apply_panning_envelope();
 	assert_eq!(channel.panning, 104);
 	assert_eq!(channel.envelop_panning_position, 3);
+	channel.envelop_panning_position = 10;
+	channel.apply_panning_envelope();
+	assert_eq!(channel.panning, 0);
+	assert_eq!(channel.envelop_panning_position, 11);
+	channel.envelop_panning_position = 20;
+	channel.apply_panning_envelope();
+	assert_eq!(channel.panning, 256);
+	assert_eq!(channel.envelop_panning_position, 21);
+	// Define a loop through the envelope
+	channel.instrument = {
+		let envelope = &mut Rc::make_mut(&mut instrument).envelopes[1];
+		envelope.flags |= EnvelopeFlags::Loop;
+		envelope.loop_begin = 0;
+		envelope.loop_end = 3;
+		Some(instrument.clone())
+	};
+	// Run the last couple ticks of the loop and check it wraps properly
+	channel.raw_panning = 96;
+	channel.envelop_panning_position = 29;
+	channel.apply_panning_envelope();
+	assert_eq!(channel.panning, 108);
+	assert_eq!(channel.envelop_panning_position, 30);
+	channel.apply_panning_envelope();
+	assert_eq!(channel.panning, 96);
+	assert_eq!(channel.envelop_panning_position, 0);
+	channel.apply_panning_envelope();
+	assert_eq!(channel.panning, 96);
+	assert_eq!(channel.envelop_panning_position, 1);
+	// Now set up a sustain loop on node 2
+	channel.instrument = {
+		let envelope = &mut Rc::make_mut(&mut instrument).envelopes[1];
+		envelope.flags = EnvelopeFlags::Enabled | EnvelopeFlags::SustainLoop;
+		envelope.sustain_loop_begin = 2;
+		envelope.sustain_loop_end = 2;
+		Some(instrument.clone())
+	};
+	channel.raw_panning = 128;
+	// Check we stay in place, looping ad-infinitum till a note off event
+	channel.envelop_panning_position = 20;
+	channel.apply_panning_envelope();
+	assert_eq!(channel.panning, 256);
+	assert_eq!(channel.envelop_panning_position, 20);
+	channel.flags |= ChannelFlags::NoteOff;
+	channel.apply_panning_envelope();
+	assert_eq!(channel.panning, 256);
+	assert_eq!(channel.envelop_panning_position, 21);
+	// Now check to see how the envelope reacts to reaching the end
+	channel.instrument = {
+		let envelope = &mut Rc::make_mut(&mut instrument).envelopes[1];
+		envelope.flags = EnvelopeFlags::Enabled;
+		Some(instrument.clone())
+	};
+	channel.flags = ChannelFlags::none();
+	channel.envelop_panning_position = 30;
+	channel.apply_panning_envelope();
+	assert_eq!(channel.panning, 128);
+	assert_eq!(channel.envelop_panning_position, 30);
 }
 
 #[test]
