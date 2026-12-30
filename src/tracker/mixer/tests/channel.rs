@@ -2685,7 +2685,7 @@ fn calc_panbrello()
 #[test]
 fn calc_volume_envelope()
 {
-	// Build a mix state and channel and validate that withuot an instrument the volume is returned unchanged
+	// Build a mix state and channel and validate that without an instrument the volume is returned unchanged
 	let mut mix_state = make_mix_state();
 	let mut channel = Channel::default();
 	assert_eq!(channel.apply_volume_envelope(&mix_state, 64), 64);
@@ -2841,6 +2841,91 @@ fn calc_volume_envelope()
 	assert_eq!(channel.envelop_volume_position, 20);
 	assert_eq!(channel.flags, ChannelFlags::NoteFade);
 	assert_eq!(channel.fade_out_volume, 16384);
+}
+
+#[test]
+fn calc_panning_envelope()
+{
+	// Build a channel and validate that without an instrument the panning is returned unchanged
+	let mut channel = Channel {
+		raw_panning: 128,
+		panning: 128,
+		..Channel::default()
+	};
+	channel.apply_panning_envelope();
+	assert_eq!(channel.panning, 128);
+	assert_eq!(channel.envelop_panning_position, 0);
+	// Now build an "instrument" with a panning envelope
+	let mut instrument = Rc::new(InstrumentNew {
+		data_index: 0,
+		file_name: "".to_string(),
+		new_note_action: NewNoteAction::NoteCut,
+		dct: 0,
+		dca: 0,
+		fade_out: 16384,
+		pps: 0,
+		ppc: 0,
+		volume: 0,
+		panning: 64,
+		random_volume: 0,
+		random_panning: 0,
+		tracker_version: 0,
+		sample_count: 0,
+		name: "".to_string(),
+		sample_mapping: [0; 240],
+		envelopes: [
+			Envelope::default(),
+			Envelope {
+				envelope_type: EnvelopeKind::Panning,
+				..Envelope::default()
+			},
+			Envelope::default(),
+		],
+	});
+	channel.instrument = Some(instrument.clone());
+	channel.apply_panning_envelope();
+	assert_eq!(channel.panning, 128);
+	assert_eq!(channel.envelop_panning_position, 0);
+	// Now actually enable the panning envelope
+	channel.instrument = {
+		Rc::make_mut(&mut instrument).envelopes[1].flags = EnvelopeFlags::Enabled;
+		Some(instrument.clone())
+	};
+	channel.apply_panning_envelope();
+	assert_eq!(channel.panning, 128);
+	assert_eq!(channel.envelop_panning_position, 0);
+	// And also provide some nodes so it's functional
+	channel.instrument = {
+		let envelope = &mut Rc::make_mut(&mut instrument).envelopes[1];
+		envelope.node_count = 4;
+		envelope.nodes[0] = EnvelopeNode {
+			value: 128,
+			tick: 0,
+		};
+		envelope.nodes[1] = EnvelopeNode {
+			value: 96,
+			tick: 10,
+		};
+		envelope.nodes[2] = EnvelopeNode {
+			value: 160,
+			tick: 20,
+		};
+		envelope.nodes[3] = EnvelopeNode {
+			value: 128,
+			tick: 30,
+		};
+		Some(instrument.clone())
+	};
+	// Test applying the panning envelope over a couple key areas
+	channel.apply_panning_envelope();
+	assert_eq!(channel.panning, 128);
+	assert_eq!(channel.envelop_panning_position, 1);
+	channel.apply_panning_envelope();
+	assert_eq!(channel.panning, 116);
+	assert_eq!(channel.envelop_panning_position, 2);
+	channel.apply_panning_envelope();
+	assert_eq!(channel.panning, 104);
+	assert_eq!(channel.envelop_panning_position, 3);
 }
 
 #[test]
