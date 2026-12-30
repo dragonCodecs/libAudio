@@ -2986,6 +2986,82 @@ fn calc_panning_envelope()
 }
 
 #[test]
+fn calc_pitch_envelope()
+{
+	// Build a channel and validate that without an instrument the pitch (period) is returned unchanged
+	let mut channel = Channel::default();
+	assert_eq!(channel.apply_pitch_envelope(1024), 1024);
+	// Now build an "instrument" with a pitch (period) envelope
+	let mut instrument = Rc::new(InstrumentNew {
+		data_index: 0,
+		file_name: "".to_string(),
+		new_note_action: NewNoteAction::NoteCut,
+		dct: 0,
+		dca: 0,
+		fade_out: 16384,
+		pps: 0,
+		ppc: 0,
+		volume: 0,
+		panning: 64,
+		random_volume: 0,
+		random_panning: 0,
+		tracker_version: 0,
+		sample_count: 0,
+		name: "".to_string(),
+		sample_mapping: [0; 240],
+		envelopes: [Envelope::default(), Envelope::default(), Envelope {
+			envelope_type: EnvelopeKind::Pitch,
+			..Envelope::default()
+		}],
+	});
+	channel.instrument = Some(instrument.clone());
+	assert_eq!(channel.apply_pitch_envelope(1024), 1024);
+	assert_eq!(channel.envelop_pitch_position, 0);
+	// Now actually enable the pitch envelope
+	channel.instrument = {
+		Rc::make_mut(&mut instrument).envelopes[2].flags = EnvelopeFlags::Enabled;
+		Some(instrument.clone())
+	};
+	assert_eq!(channel.apply_pitch_envelope(1024), 1024);
+	assert_eq!(channel.envelop_pitch_position, 0);
+	// And also provide some nodes so it's functional
+	channel.instrument = {
+		let envelope = &mut Rc::make_mut(&mut instrument).envelopes[2];
+		envelope.node_count = 4;
+		envelope.nodes[0] = EnvelopeNode {
+			value: 128,
+			tick: 0,
+		};
+		envelope.nodes[1] = EnvelopeNode {
+			value: 96,
+			tick: 10,
+		};
+		envelope.nodes[2] = EnvelopeNode {
+			value: 160,
+			tick: 20,
+		};
+		envelope.nodes[3] = EnvelopeNode {
+			value: 128,
+			tick: 30,
+		};
+		Some(instrument.clone())
+	};
+	// Test applying the pitch envelope over a couple key areas
+	assert_eq!(channel.apply_pitch_envelope(1024), 1024);
+	assert_eq!(channel.envelop_pitch_position, 1);
+	assert_eq!(channel.apply_pitch_envelope(1024), 1117);
+	assert_eq!(channel.envelop_pitch_position, 2);
+	assert_eq!(channel.apply_pitch_envelope(1024), 1218);
+	assert_eq!(channel.envelop_pitch_position, 3);
+	channel.envelop_pitch_position = 10;
+	assert_eq!(channel.apply_pitch_envelope(1024), 2572);
+	assert_eq!(channel.envelop_pitch_position, 11);
+	channel.envelop_pitch_position = 20;
+	assert_eq!(channel.apply_pitch_envelope(1024), 408);
+	assert_eq!(channel.envelop_pitch_position, 21);
+}
+
+#[test]
 fn calc_sample_count()
 {
 	// Build a channel and check that the calculation returns 0 in some certain conditions

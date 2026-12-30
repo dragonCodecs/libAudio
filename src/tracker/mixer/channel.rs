@@ -1473,7 +1473,9 @@ impl<'a> Channel<'a>
 			return period;
 		}
 		// Apply the pitch envelope and get a new multiplier value, converting it to a signed value
-		let value = (envelope.apply(self.envelop_pitch_position) - 128)
+		let value = envelope
+			.apply(self.envelop_pitch_position)
+			.wrapping_sub(128)
 			.cast_signed()
 			.clamp(-32, 32);
 		// If this envelope should be being applied to the filter rather than pitch
