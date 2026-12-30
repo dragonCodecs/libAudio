@@ -493,8 +493,7 @@ impl<'a> Channel<'a>
 			period = self.apply_pitch_envelope(period);
 			period = period.wrapping_add_signed(self.apply_vibrato(mix_state, period) as i32);
 			self.apply_panbrello();
-			let (amount, mut fractional_period) = self.apply_auto_vibrato(mix_state, period);
-			period = period.wrapping_add_signed(amount as i32);
+			let (mut period, mut fractional_period) = self.apply_auto_vibrato(mix_state, period);
 			// If the period value has gone below the minimum or went negative
 			if period <= mix_state.min_period || (period & 0x80000000) != 0 {
 				// If it's a Scream Tracker 3 module, reset the sample length
@@ -1241,7 +1240,7 @@ impl<'a> Channel<'a>
 		}
 	}
 
-	fn apply_auto_vibrato(&mut self, mix_state: &MixState, period: u32) -> (i16, i8)
+	fn apply_auto_vibrato(&mut self, mix_state: &MixState, period: u32) -> (u32, i8)
 	{
 		// If the channel has a valid sample and that has a vibrato requirement
 		if let Some(sample) = &self.sample &&
@@ -1290,33 +1289,37 @@ impl<'a> Channel<'a>
 				_ => FT2_VIBRATO_TABLE[self.auto_vibrato_position as usize],
 			};
 			// Apply the vibrato depth to the delta
-			let vibrato = ((delta as i32 * self.auto_vibrato_depth as i32) >> 8) as i16;
+			let vibrato = (delta as i32 * self.auto_vibrato_depth as i32) >> 8;
 			// If this is an Impulse Tracker module
 			if mix_state.module_type == ModuleType::It {
 				// If the vibrato is for a negative amount
 				let (mut slide, a, b) = if vibrato < 0 {
 					// Turn the vibrato into a slide amount
-					let slide = ((-vibrato as u16) >> 8) as u8;
+					let slide = ((-vibrato as u32) >> 8) as u8;
 					// Calculate two slide values for where the vibrato sits between
 					(-vibrato, linear_slide_up(slide), linear_slide_up(slide + 1))
 				// Otherwise it's positive
 				} else {
 					// Turn the vibrato into a slide amount
-					let slide = ((vibrato as u16) >> 8) as u8;
+					let slide = ((vibrato as u32) >> 8) as u8;
 					// Calculate two slide values for where the vibrato sits between
 					(vibrato, linear_slide_down(slide), linear_slide_down(slide + 1))
 				};
 				slide >>= 2;
 				// Rescale the note period to produce a finer vibrato amount via a LERP
-				let vibrato = muldiv_u32(period, a + (((b.wrapping_sub(a)) * (slide & 0x3f) as u32) >> 6), 256);
+				let period = muldiv_u32(
+					period,
+					a.wrapping_add_signed((b.wrapping_sub(a) as i32 * (slide & 0x3f)) >> 6),
+					256,
+				);
 				// Apply the result to the period to get a delta, and extract the bottom 8 bits for a fine adjust
-				((period.wrapping_sub(vibrato >> 8)) as i16, vibrato as i8)
+				(period >> 8, period as i8)
 			} else {
 				// Otherwise we're done, just return the simple vibrato value
-				(vibrato, 0)
+				(period.wrapping_add_signed(vibrato >> 6), 0)
 			}
 		} else {
-			(0, 0)
+			(period, 0)
 		}
 	}
 

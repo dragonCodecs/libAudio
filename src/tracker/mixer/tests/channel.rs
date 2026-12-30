@@ -2552,11 +2552,11 @@ fn calc_auto_vibrato()
 	// Start with a channel that has no sample associated with it, and check we get no auto-vibrato
 	let mut mix_state = make_mix_state();
 	let mut channel = Channel::default();
-	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (0, 0));
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1024, 0));
 	// Now build a sample of sorts that has no auto-vibrato, and assign that
 	let sample = Rc::new(SampleNative::default());
 	channel.sample = Some(sample.clone());
-	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (0, 0));
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1024, 0));
 	// Now one *with* auto-vibrato
 	let mut sample = Rc::new(SampleNative {
 		vibrato_speed: 64,
@@ -2566,16 +2566,16 @@ fn calc_auto_vibrato()
 		..SampleNative::default()
 	});
 	channel.sample = Some(sample.clone());
-	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-256, 0));
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1020, 0));
 	assert_eq!(channel.auto_vibrato_depth, 1024);
 	assert_eq!(channel.auto_vibrato_position, 64);
 	// Switch into Impulse Tracker mode and see how linear slides work
 	mix_state.module_type = ModuleType::It;
 	channel.auto_vibrato_position = 0;
-	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-3, -76));
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1027, -76));
 	assert_eq!(channel.auto_vibrato_depth, 1024);
 	assert_eq!(channel.auto_vibrato_position, 64);
-	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (4, 76));
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1020, 76));
 	assert_eq!(channel.auto_vibrato_depth, 1024);
 	assert_eq!(channel.auto_vibrato_position, 128);
 	// Switch to Scream Tracker 3 mode for simpler calculations and run the other 5 waveform types
@@ -2586,13 +2586,13 @@ fn calc_auto_vibrato()
 		sample.clone()
 	});
 	channel.auto_vibrato_position = 64;
-	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (192, 0));
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1027, 0));
 	assert_eq!(channel.auto_vibrato_depth, 1024);
 	assert_eq!(channel.auto_vibrato_position, 96);
-	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-256, 0));
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1020, 0));
 	assert_eq!(channel.auto_vibrato_depth, 1024);
 	assert_eq!(channel.auto_vibrato_position, 128);
-	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-192, 0));
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1021, 0));
 	assert_eq!(channel.auto_vibrato_depth, 1024);
 	assert_eq!(channel.auto_vibrato_position, 160);
 	channel.sample = Some({
@@ -2600,13 +2600,13 @@ fn calc_auto_vibrato()
 		sample.clone()
 	});
 	channel.auto_vibrato_position = 64;
-	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-192, 0));
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1021, 0));
 	assert_eq!(channel.auto_vibrato_depth, 1024);
 	assert_eq!(channel.auto_vibrato_position, 96);
-	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-256, 0));
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1020, 0));
 	assert_eq!(channel.auto_vibrato_depth, 1024);
 	assert_eq!(channel.auto_vibrato_position, 128);
-	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (192, 0));
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1027, 0));
 	assert_eq!(channel.auto_vibrato_depth, 1024);
 	assert_eq!(channel.auto_vibrato_position, 160);
 	channel.sample = Some({
@@ -2614,10 +2614,10 @@ fn calc_auto_vibrato()
 		sample.clone()
 	});
 	channel.auto_vibrato_position = 64;
-	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-92, 0));
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1022, 0));
 	assert_eq!(channel.auto_vibrato_depth, 1024);
 	assert_eq!(channel.auto_vibrato_position, 97);
-	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-508, 0));
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1016, 0));
 	assert_eq!(channel.auto_vibrato_depth, 1024);
 	assert_eq!(channel.auto_vibrato_position, 130);
 	channel.sample = Some({
@@ -2628,21 +2628,21 @@ fn calc_auto_vibrato()
 	// While testing the FT2 sine table, might as well also test the non-zero rate handling
 	channel.vibrato_depth = 12;
 	channel.auto_vibrato_position = 0;
-	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-225, 0));
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1020, 0));
 	assert_eq!(channel.auto_vibrato_depth, 1280);
 	assert_eq!(channel.auto_vibrato_position, 32);
-	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-384, 0));
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1018, 0));
 	assert_eq!(channel.auto_vibrato_depth, 1536);
 	assert_eq!(channel.auto_vibrato_position, 64);
 	// Run that with a note off and check no depth change happens
 	channel.flags = ChannelFlags::NoteOff;
-	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (-270, 0));
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1019, 0));
 	assert_eq!(channel.auto_vibrato_depth, 1536);
 	assert_eq!(channel.auto_vibrato_position, 96);
 	// Now switch into Impulse Tracker mode one last time to finish the depth coverage
 	mix_state.module_type = ModuleType::It;
 	channel.auto_vibrato_depth = 3327;
-	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1, -4));
+	assert_eq!(channel.apply_auto_vibrato(&mix_state, 1024), (1023, -4));
 	assert_eq!(channel.auto_vibrato_depth, 3072);
 	assert_eq!(channel.auto_vibrato_position, 128);
 }
