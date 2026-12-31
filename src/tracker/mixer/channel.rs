@@ -457,6 +457,8 @@ impl<'a> Channel<'a>
 					volume = 0;
 				}
 			}
+			// Handle pitch/panning seperation
+			self.apply_pitch_panning_seperation();
 
 			// Apply global and channel volume scaling on the result
 			let volume = muldiv_u32(
@@ -1344,6 +1346,30 @@ impl<'a> Channel<'a>
 				.saturating_add_signed(((delta * self.panbrello_depth as i16) + 2) >> 3)
 				.clip(0, 256);
 		}
+	}
+
+	fn apply_pitch_panning_seperation(&mut self)
+	{
+		// If this channel doesn't have an assigned instrument, there's nothing to do
+		let instrument = if let Some(instrument) = &self.instrument {
+			instrument
+		} else {
+			return;
+		};
+		// If we have seperation required, and a valid note
+		if instrument.pitch_panning_seperation() == 0 || self.note == 0 {
+			return;
+		}
+		// Calculate the distance between the instrument speration center note and the channel note
+		let note_delta = (self.note as u16 - 1)
+			.wrapping_sub(instrument.pitch_panning_center_note() as u16)
+			.cast_signed();
+		// Now apply the seperation factor and apply the result to the panning scaled down
+		let panning = self
+			.panning
+			.saturating_add_signed((note_delta * instrument.pitch_panning_seperation() as i16) / 8);
+		// Clamp the result and assign it back as the channel panning
+		self.panning = panning.clip(0, 256);
 	}
 
 	fn apply_volume_envelope(&mut self, mix_state: &MixState, volume: u16) -> u16

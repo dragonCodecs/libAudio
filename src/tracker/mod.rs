@@ -193,6 +193,10 @@ pub trait Instrument
 	fn volume(&self) -> u8;
 	#[must_use]
 	fn new_note_action(&self) -> NewNoteAction;
+	#[must_use]
+	fn pitch_panning_seperation(&self) -> u8;
+	#[must_use]
+	fn pitch_panning_center_note(&self) -> u8;
 
 	#[must_use]
 	fn sample_mapping(&self) -> &[u8; 240];
@@ -264,10 +268,8 @@ pub struct InstrumentNew
 	pub dct: u8,
 	pub dca: u8,
 	pub fade_out: u16,
-	#[allow(unused)]
-	pub pps: u8,
-	#[allow(unused)]
-	pub ppc: u8,
+	pub pitch_panning_seperation: u8,
+	pub pitch_panning_center_note: u8,
 	pub volume: u8,
 	pub panning: u8,
 	#[allow(unused)]
@@ -818,6 +820,16 @@ impl Instrument for InstrumentOld
 		self.new_note_action
 	}
 
+	fn pitch_panning_seperation(&self) -> u8
+	{
+		0
+	}
+
+	fn pitch_panning_center_note(&self) -> u8
+	{
+		0
+	}
+
 	fn sample_mapping(&self) -> &[u8; 240]
 	{
 		&self.sample_mapping
@@ -879,6 +891,16 @@ impl Instrument for InstrumentNew
 	fn new_note_action(&self) -> NewNoteAction
 	{
 		self.new_note_action
+	}
+
+	fn pitch_panning_seperation(&self) -> u8
+	{
+		self.pitch_panning_seperation
+	}
+
+	fn pitch_panning_center_note(&self) -> u8
+	{
+		self.pitch_panning_center_note
 	}
 
 	fn sample_mapping(&self) -> &[u8; 240]
