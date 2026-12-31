@@ -59,14 +59,6 @@ constexpr static inline uint8_t SAMPLE_FLAGS_LPINGPONG{0x08U};
 constexpr static inline uint8_t SAMPLE_FLAGS_LREVERSE{0x10U};
 constexpr static inline uint8_t SAMPLE_FLAGS_SUSTAINLOOP{0x20U};
 
-enum class envelopeType_t : uint8_t
-{
-	volume = 0,
-	panning = 1,
-	pitch = 2,
-	count = 3
-};
-
 class ModuleLoaderError : public std::exception
 {
 private:
@@ -307,7 +299,6 @@ public:
 
 	[[nodiscard]] virtual ~ModuleInstrument() noexcept = default;
 
-	[[nodiscard]] virtual uint8_t GetNNA() const noexcept = 0;
 	[[nodiscard]] virtual uint8_t GetDCT() const noexcept = 0;
 	[[nodiscard]] virtual uint8_t GetDNA() const noexcept = 0;
 };
@@ -315,7 +306,6 @@ public:
 struct ModuleOldInstrument final : public ModuleInstrument
 {
 private:
-	uint8_t NNA{};
 	uint8_t DNC{};
 
 public:
@@ -325,7 +315,6 @@ public:
 	ModuleOldInstrument &operator =(const ModuleOldInstrument &) noexcept = delete;
 	ModuleOldInstrument &operator =(ModuleOldInstrument &&) noexcept = default;
 
-	[[nodiscard]] uint8_t GetNNA() const noexcept final;
 	[[nodiscard]] uint8_t GetDCT() const noexcept final;
 	[[nodiscard]] uint8_t GetDNA() const noexcept final;
 };
@@ -333,13 +322,8 @@ public:
 struct ModuleNewInstrument final : public ModuleInstrument
 {
 private:
-	uint8_t NNA{};
 	uint8_t DCT{};
 	uint8_t DNA{};
-	uint8_t PPS{};
-	uint8_t PPC{};
-	uint8_t RandVolume{};
-	uint8_t RandPanning{};
 
 public:
 	ModuleNewInstrument(const ModuleNewInstrument &) noexcept = delete;
@@ -348,7 +332,6 @@ public:
 	ModuleNewInstrument &operator =(const ModuleNewInstrument &) noexcept = delete;
 	ModuleNewInstrument &operator =(ModuleNewInstrument &&) noexcept = default;
 
-	[[nodiscard]] uint8_t GetNNA() const noexcept final;
 	[[nodiscard]] uint8_t GetDCT() const noexcept final;
 	[[nodiscard]] uint8_t GetDNA() const noexcept final;
 };
@@ -542,8 +525,6 @@ private:
 	void ResetChannelPanning();
 	void SampleChange(channel_t &channel, uint32_t sample, bool doPortamento);
 	void ReloadSample(channel_t &channel);
-	void HandleNNA(channel_t *channel, uint32_t sample, uint8_t note);
-	[[nodiscard]] uint8_t FindFreeNNAChannel() const;
 	[[nodiscard]] bool handleNavigationEffects(std::optional<uint16_t> patternLoopRow, std::optional<uint16_t> breakRow,
 		std::optional<uint8_t> positionJump) noexcept;
 	[[nodiscard]] uint32_t GetPeriodFromNote(uint8_t Note, uint8_t fineTune, uint32_t C4Speed);
