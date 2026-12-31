@@ -3059,6 +3059,47 @@ fn calc_pitch_envelope()
 	channel.envelop_pitch_position = 20;
 	assert_eq!(channel.apply_pitch_envelope(1024), 408);
 	assert_eq!(channel.envelop_pitch_position, 21);
+	// Define a loop through the envelope
+	channel.instrument = {
+		let envelope = &mut Rc::make_mut(&mut instrument).envelopes[2];
+		envelope.flags |= EnvelopeFlags::Loop;
+		envelope.loop_begin = 0;
+		envelope.loop_end = 3;
+		Some(instrument.clone())
+	};
+	// Run the last couple ticks of the loop and check it wraps properly
+	channel.envelop_pitch_position = 29;
+	assert_eq!(channel.apply_pitch_envelope(1024), 913);
+	assert_eq!(channel.envelop_pitch_position, 30);
+	assert_eq!(channel.apply_pitch_envelope(1024), 1024);
+	assert_eq!(channel.envelop_pitch_position, 0);
+	assert_eq!(channel.apply_pitch_envelope(1024), 1024);
+	assert_eq!(channel.envelop_pitch_position, 1);
+	// Now set up a sustain loop on node 2
+	channel.instrument = {
+		let envelope = &mut Rc::make_mut(&mut instrument).envelopes[2];
+		envelope.flags = EnvelopeFlags::Enabled | EnvelopeFlags::SustainLoop;
+		envelope.sustain_loop_begin = 2;
+		envelope.sustain_loop_end = 2;
+		Some(instrument.clone())
+	};
+	// Check we stay in place, looping ad-infinitum till a note off event
+	channel.envelop_pitch_position = 20;
+	assert_eq!(channel.apply_pitch_envelope(1024), 408);
+	assert_eq!(channel.envelop_pitch_position, 20);
+	channel.flags |= ChannelFlags::NoteOff;
+	assert_eq!(channel.apply_pitch_envelope(1024), 408);
+	assert_eq!(channel.envelop_pitch_position, 21);
+	// Now check to see how the envelope reacts to reaching the end
+	channel.instrument = {
+		let envelope = &mut Rc::make_mut(&mut instrument).envelopes[2];
+		envelope.flags = EnvelopeFlags::Enabled;
+		Some(instrument.clone())
+	};
+	channel.flags = ChannelFlags::none();
+	channel.envelop_pitch_position = 30;
+	assert_eq!(channel.apply_pitch_envelope(1024), 1024);
+	assert_eq!(channel.envelop_pitch_position, 30);
 }
 
 #[test]
