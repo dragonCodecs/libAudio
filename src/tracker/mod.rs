@@ -560,7 +560,7 @@ pub enum EffectS3m
 	NoteCut,
 	DelaySample,
 	DelayPattern,
-	// FunkRepeat?
+	FunkRepeat,
 }
 
 #[cfg_attr(test, derive(Debug))]
@@ -1675,8 +1675,7 @@ impl From<u8> for EffectS3m
 			0xc0 => Self::NoteCut,
 			0xd0 => Self::DelaySample,
 			0xe0 => Self::DelayPattern,
-			// 0xf0 => Self::FunkRepeat,
-			0xf0 => unimplemented!(),
+			0xf0 => Self::FunkRepeat,
 			_ => unreachable!(),
 		}
 	}
