@@ -829,7 +829,7 @@ impl ModuleLoader for ImpulseTracker<'_>
 		// Allocate all the storage needed for this pattern, and mark the outer box as initialised
 		let mut commands = Box::new_uninit_slice(channels as usize);
 		for channel in commands.iter_mut() {
-			*channel = MaybeUninit::new(Box::new_uninit_slice(rows as usize));
+			*channel = MaybeUninit::new(Vec::from_iter((0..rows).map(|_| Command::default())).into_boxed_slice());
 		}
 		let mut commands = unsafe { commands.assume_init() };
 
@@ -907,14 +907,9 @@ impl ModuleLoader for ImpulseTracker<'_>
 			);
 			// If the channel is active, then store the command to it
 			if channel < channels as usize {
-				commands[channel][row as usize] = MaybeUninit::new(command);
+				commands[channel][row as usize] = command;
 			}
 		}
-
-		let commands = commands
-			.into_iter()
-			.map(|channel| unsafe { channel.assume_init() })
-			.collect();
 
 		Ok(Some(Pattern {
 			commands,
