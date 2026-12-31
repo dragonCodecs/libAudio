@@ -405,7 +405,7 @@ impl ModuleLoader for ScreamTracker3<'_>
 		// Allocate all the storage needed for this pattern, and mark the outer box as initialised
 		let mut commands = Box::new_uninit_slice(channels as usize);
 		for channel in commands.iter_mut() {
-			*channel = MaybeUninit::new(Box::new_uninit_slice(64));
+			*channel = MaybeUninit::new(Vec::from_iter((0..64).map(|_| Command::default())).into_boxed_slice());
 		}
 		let mut commands = unsafe { commands.assume_init() };
 
@@ -471,15 +471,9 @@ impl ModuleLoader for ScreamTracker3<'_>
 			};
 			// If the channel is a valid channel, store the results of that
 			if channel < channels {
-				commands[channel as usize][row] =
-					MaybeUninit::new(Command::from_s3m_data(note, sample, volume, effect, param));
+				commands[channel as usize][row] = Command::from_s3m_data(note, sample, volume, effect, param);
 			}
 		}
-
-		let commands = commands
-			.into_iter()
-			.map(|channel| unsafe { channel.assume_init() })
-			.collect();
 
 		Ok(Some(Pattern {
 			commands,
