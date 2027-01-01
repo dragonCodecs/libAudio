@@ -3158,3 +3158,18 @@ fn calc_sample_count()
 	assert_eq!(channel.position_high, 401);
 	assert_eq!(channel.position_low, 0);
 }
+
+#[test]
+fn period_from_note()
+{
+	let mix_state = make_mix_state();
+	let channel = Channel::default();
+	// Test that invalid notes return 0 periods
+	assert_eq!(channel.period_from_note(&mix_state, 0), 0);
+	assert_eq!(channel.period_from_note(&mix_state, 254), 0);
+	assert_eq!(channel.period_from_note(&mix_state, 255), 0);
+	assert_eq!(channel.period_from_note(&mix_state, 241), 0);
+	// Test what the minimum and maximum ProTracker notes give without fine tune
+	assert_eq!(channel.period_from_note(&mix_state, 36), 7256);
+	assert_eq!(channel.period_from_note(&mix_state, 107), 120);
+}
