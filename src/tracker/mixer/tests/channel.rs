@@ -3162,8 +3162,8 @@ fn calc_sample_count()
 #[test]
 fn period_from_note()
 {
-	let mix_state = make_mix_state();
-	let channel = Channel::default();
+	let mut mix_state = make_mix_state();
+	let mut channel = Channel::default();
 	// Test that invalid notes return 0 periods
 	assert_eq!(channel.period_from_note(&mix_state, 0), 0);
 	assert_eq!(channel.period_from_note(&mix_state, 254), 0);
@@ -3172,4 +3172,27 @@ fn period_from_note()
 	// Test what the minimum and maximum ProTracker notes give without fine tune
 	assert_eq!(channel.period_from_note(&mix_state, 36), 7256);
 	assert_eq!(channel.period_from_note(&mix_state, 107), 120);
+	// And the extended octaves
+	assert_eq!(channel.period_from_note(&mix_state, 1), 54784);
+	assert_eq!(channel.period_from_note(&mix_state, 240), 0);
+	assert_eq!(channel.period_from_note(&mix_state, 143), 15);
+	// Now switch into Scream Tracker 3 mode and check what happens with 0 middle-C speed
+	mix_state.module_type = ModuleType::S3m;
+	assert_eq!(channel.period_from_note(&mix_state, 72), 907);
+	// Check that standard middle-C speed gives the same result
+	channel.c4_speed = 8363;
+	assert_eq!(channel.period_from_note(&mix_state, 72), 907);
+	// Then detuned down a little
+	channel.c4_speed = 8046;
+	assert_eq!(channel.period_from_note(&mix_state, 72), 942);
+	// And then up a little
+	channel.c4_speed = 8581;
+	assert_eq!(channel.period_from_note(&mix_state, 72), 883);
+	// Next enable linear slides and check those for a few different notes
+	mix_state.header_flags = HeaderFlags::LinearSlides;
+	assert_eq!(channel.period_from_note(&mix_state, 36), 7256);
+	assert_eq!(channel.period_from_note(&mix_state, 107), 120);
+	assert_eq!(channel.period_from_note(&mix_state, 1), 54784);
+	assert_eq!(channel.period_from_note(&mix_state, 240), 0);
+	assert_eq!(channel.period_from_note(&mix_state, 143), 15);
 }
